@@ -10,8 +10,16 @@ import { rm, readFile } from 'node:fs/promises'
 import path from 'node:path'
 import {
   isLocalStorageMode, isR2Configured, uploadImageToR2, deleteImageFromR2, copyR2Object, isR2Url,
-  localPathForKey, LOCAL_UPLOADS_DIR, LOCAL_UPLOADS_URL,
+  localPathForKey, LOCAL_UPLOADS_DIR, LOCAL_UPLOADS_URL, withTextCharset,
 } from './r2.js'
+
+describe('withTextCharset (bug 2026-12-02 : .md lu en Latin-1)', () => {
+  it('ajoute charset=utf-8 aux types texte qui n\'en ont pas, laisse les autres', () => {
+    expect(withTextCharset('text/markdown')).toBe('text/markdown; charset=utf-8')
+    expect(withTextCharset('text/plain; charset=windows-1252')).toBe('text/plain; charset=windows-1252')
+    expect(withTextCharset('application/pdf')).toBe('application/pdf')
+  })
+})
 import { localUploadsRoutes } from '../routes/local-uploads.js'
 
 const R2_KEYS = ['R2_ACCOUNT_ID', 'R2_ACCESS_KEY_ID', 'R2_SECRET_ACCESS_KEY', 'R2_BUCKET_NAME', 'R2_PUBLIC_URL'] as const

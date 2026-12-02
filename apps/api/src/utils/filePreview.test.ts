@@ -117,4 +117,16 @@ describe('toExcerpt', () => {
   it('vide → null', () => {
     expect(toExcerpt('  \n ')).toBeNull()
   })
+  it('retire les caractères nuls et de contrôle, refusés par PostgreSQL (bug 2026-12-02)', () => {
+    expect(toExcerpt('Bud\u0000get\u0007 2026')).toBe('Budget 2026')
+  })
+  it('texte UTF-16 lu en UTF-8 : plus aucun caractère nul', async () => {
+    const utf16 = Buffer.from('﻿Caractéristiques', 'utf16le')
+    const { excerpt } = await buildFilePreview(utf16, 'text/plain', 'notes.txt')
+    expect(excerpt).not.toContain('\u0000')
+  })
+  it('ne coupe pas un émoji en deux', () => {
+    const cut = toExcerpt('a'.repeat(EXCERPT_MAX - 2) + '😀'.repeat(10))!
+    expect(cut).not.toMatch(/[\uD800-\uDBFF]…$/)
+  })
 })

@@ -9,7 +9,8 @@
  *                                        schéma (son url) au lieu d'un nouveau contenu (lot 2).
  *                                        kind=file : aperçu calculé (utils/filePreview.ts) → previewUrl (page 1) et
  *                                        excerpt (début du texte), absents si le format ne s'y prête pas ; jamais
- *                                        bloquant (aperçu des fichiers, 2026-11-11).
+ *                                        bloquant (aperçu des fichiers, 2026-11-11). Enregistrement en base en échec →
+ *                                        fichier et aperçu effacés du stockage (pas d'orphelin, 2026-12-02).
  * - PATCH  /:id/contents/:contentId      { name?, url? (LINK/IMAGE), xml? (DIAGRAM) }.
  * - DELETE /:id/contents/:contentId      → le fichier stocké (et son aperçu) part à la corbeille du stockage
  *                                        (utils/storageTrash.ts, 2026-11-26 : adresse coupée, effacé après 60 jours)
@@ -220,12 +221,20 @@ export const itemContentRoutes: FastifyPluginAsync = async (fastify) => {
       await deleteIfUnused(fastify.prisma, diagram.url, item.id);
       return updated;
     }
-    const content = await fastify.prisma.itemContent.create({
-      data: {
-        itemId: item.id, kind: contentKind, url, name: file.filename || null, mimeType, size, previewUrl, excerpt,
-        position, createdById: request.user.userId,
-      },
-    });
+    // Enregistrement en échec : le fichier et son aperçu déjà stockés sont effacés, sinon ils restent orphelins
+    // (bug 2026-12-02), puis l'erreur suit son cours
+    let content;
+    try {
+      content = await fastify.prisma.itemContent.create({
+        data: {
+          itemId: item.id, kind: contentKind, url, name: file.filename || null, mimeType, size, previewUrl, excerpt,
+          position, createdById: request.user.userId,
+        },
+      });
+    } catch (e) {
+      await Promise.all([url, previewUrl].filter((u): u is string => !!u).map((u) => deleteFileFromR2(u).catch(() => {})));
+      throw e;
+    }
     await touchItem(fastify.prisma, item.id, request.user.userId);
     await logContentChange(fastify.prisma, request, item.id, { op: 'add', kind: content.kind, name: contentLabel(content) });
     return reply.status(201).send(content);

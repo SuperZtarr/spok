@@ -33,11 +33,18 @@ const TEXT_EXT = new Set(['txt', 'md', 'markdown', 'csv', 'tsv', 'log']);
 
 const extOf = (fileName: string | null | undefined) => (fileName?.split('.').pop() ?? '').toLowerCase();
 
-/** Texte resserré, coupé à EXCERPT_MAX ; vide → null */
+/** Texte resserré, coupé à EXCERPT_MAX ; vide → null. Caractères de contrôle retirés (bug 2026-12-02 : un caractère
+ *  nul — PDF, texte UTF-16 — fait refuser l'enregistrement par PostgreSQL, « invalid byte sequence 0x00 ») ; coupe
+ *  jamais au milieu d'un caractère sur deux unités (émoji), lui aussi refusé. */
 export function toExcerpt(text: string | null | undefined): string | null {
-  const clean = (text ?? '').replace(/\s+/g, ' ').trim();
+  // eslint-disable-next-line no-control-regex
+  const clean = (text ?? '').replace(/[\u0000-\u0008\u000B\u000C\u000E-\u001F\u007F�]/g, '')
+    .replace(/\s+/g, ' ').trim();
   if (!clean) return null;
-  return clean.length > EXCERPT_MAX ? `${clean.slice(0, EXCERPT_MAX - 1).trimEnd()}…` : clean;
+  if (clean.length <= EXCERPT_MAX) return clean;
+  let cut = EXCERPT_MAX - 1;
+  if (/[\uD800-\uDBFF]/.test(clean[cut - 1])) cut -= 1;
+  return `${clean.slice(0, cut).trimEnd()}…`;
 }
 
 /** Image quelconque → webp de PREVIEW_WIDTH au plus, fond blanc (pages transparentes) */

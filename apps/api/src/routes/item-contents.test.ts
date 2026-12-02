@@ -120,6 +120,14 @@ describe('Routes contenus', () => {
       kind: 'FILE', url: 'https://r2.test/items/i1/doc.pdf', name: 'rapport.pdf', mimeType: 'application/pdf', size: 7 }) })
   })
 
+  it('envoi d\'un fichier : enregistrement en échec → fichier effacé du stockage, pas d\'orphelin (bug 2026-12-02)', async () => {
+    prisma.itemContent.create.mockRejectedValue(new Error('invalid byte sequence for encoding "UTF8": 0x00'))
+    const mp = multipart('rapport.pdf', 'application/pdf', 'PDFDATA')
+    const res = await app.inject({ method: 'POST', url: `${BASE}/upload?kind=file`, headers: { ...auth(), ...mp.headers }, payload: mp.payload })
+    expect(res.statusCode).toBe(500)
+    expect(r2.deleteFileFromR2).toHaveBeenCalledWith('https://r2.test/items/i1/doc.pdf')
+  })
+
   it('envoi d\'un fichier : aperçu calculé (extrait d\'un texte), jamais bloquant sur un fichier illisible', async () => {
     const txt = multipart('notes.txt', 'text/plain', 'Ordre du jour\nBudget')
     const res = await app.inject({ method: 'POST', url: `${BASE}/upload?kind=file`, headers: { ...auth(), ...txt.headers }, payload: txt.payload })

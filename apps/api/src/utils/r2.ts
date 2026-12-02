@@ -16,6 +16,8 @@
  * aléatoire empêche de deviner l'adresse dans la corbeille, le bucket étant public), restoreFromTrash le remet à sa clé,
  * deleteStorageKey efface, storageObjectExists teste, listStorageObjects(prefix) liste (clé, taille, date).
  * storageKeyFromUrl / storageUrlForKey : passage adresse publique ⇄ clé du stockage actif.
+ * uploadFileToR2 : un type text/* sans charset est enregistré « ; charset=utf-8 » (withTextCharset, 2026-12-02), sinon
+ * le navigateur lit le fichier en Latin-1. Les objets envoyés avant cette date gardent leur ancien type.
  */
 import {
   S3Client, PutObjectCommand, DeleteObjectCommand, CopyObjectCommand, HeadObjectCommand, ListObjectsV2Command,
@@ -139,6 +141,14 @@ export async function uploadImageToR2(buffer: Buffer, itemId: string): Promise<s
   return `${publicBase()}/${key}`;
 }
 
+/** Type d'un fichier texte servi en UTF-8 (bug 2026-12-02) : sans charset, le navigateur lit un .md / .txt / .csv
+ *  envoyé sur R2 en Latin-1 (« CaractÃ©ristiques »). Autres types inchangés. */
+export function withTextCharset(contentType: string): string {
+  const type = (contentType || '').trim();
+  if (!/^text\//i.test(type) || /;\s*charset=/i.test(type)) return type;
+  return `${type}; charset=utf-8`;
+}
+
 export async function uploadFileToR2(
   buffer: Buffer,
   itemId: string,
@@ -148,7 +158,7 @@ export async function uploadFileToR2(
   // Sanitize filename: keep only alphanumeric, dots, hyphens, underscores
   const sanitized = originalFilename.replace(/[^a-zA-Z0-9.\-_]/g, '_');
   const key = `items/${itemId}/${Date.now()}-${sanitized}`;
-  await putObject(key, buffer, contentType, `inline; filename="${sanitized}"`);
+  await putObject(key, buffer, withTextCharset(contentType), `inline; filename="${sanitized}"`);
   return `${publicBase()}/${key}`;
 }
 
