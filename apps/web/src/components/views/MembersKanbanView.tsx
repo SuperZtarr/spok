@@ -5,7 +5,10 @@
  * Noms saisis librement (assignedToName, personne sans compte, 2026-11-12) : une colonne « sans compte » par nom, après
  * les membres, même si un membre porte le même nom (décision Thomas : deux colonnes). Deux saisies ne différant que par
  * la casse ou les espaces vont dans la même colonne (freeNameKey) ; les accents comptent. Déposer une carte sur une
- * colonne de nom libre enregistre ce nom (sans notification) ; sur « Non assigné », efface membre ET nom. */
+ * colonne de nom libre enregistre ce nom (sans notification) ; sur « Non assigné », efface membre ET nom.
+ * Colonnes, case « Masquer les colonnes vides » (repère members:colonnes-vides) et cadre des cartes (contour = priorité,
+ * fond = statut) : règles communes des vues en colonnes (./kanbanBoard, 2026-12-02). Un seul tableau remplit la vue
+ * (barre horizontale toujours visible en bas) ; avec des portails, chaque tableau garde sa hauteur réglable. */
 import { useState, useMemo, useCallback, useRef } from 'react';
 import { Link } from 'react-router-dom';
 import { useQuery } from '@tanstack/react-query';
@@ -34,6 +37,8 @@ import { TagBadge } from '../ui/TagBadge';
 import { ItemActionMenu } from '../ui/ItemActionMenu';
 import { buildItemMenuGroups, hasHeadings, hasChildItems } from '../../lib/itemMenuGroups';
 import { EmptyHelp } from '../../help/EmptyHelp';
+import { help as membersHelp } from './help/members.help';
+import { KANBAN_COLUMN_CLASS, HideEmptyColumnsToggle, cardFrameClass, statusColorOf, useHideEmptyColumns, visibleColumns } from './kanbanBoard';
 
 // ---------------------------------------------------------------------------
 // Types
@@ -171,7 +176,7 @@ function MemberKanbanCard({
     <div data-help-zone="members:carte"
       ref={setNodeRef}
       style={style}
-      className={`relative bg-card border rounded-lg p-3 cursor-pointer hover:shadow-md transition-shadow group ${
+      className={`relative ${cardFrameClass(item, statusColorOf(item.status, referentiels?.statuses))} rounded-lg p-3 cursor-pointer hover:shadow-md transition-shadow group ${
         isDragging ? 'opacity-50' : ''
       }`}
       onClick={() => onEdit(item.id)}
@@ -280,7 +285,7 @@ function MemberColumnComponent({
 
   return (
     <div data-help-zone="members:colonne"
-      className={`flex-1 min-w-[200px] bg-muted/50 rounded-lg border-t-4 flex flex-col transition-colors ${
+      className={`${KANBAN_COLUMN_CLASS} bg-muted/50 rounded-lg border-t-4 flex flex-col transition-colors ${
         isUnassigned ? 'border-gray-300' : isFreeName ? 'border-dashed border-gray-400' : 'border-blue-400'
       } ${isOver ? 'bg-primary/5' : ''}`}
     >
@@ -540,6 +545,8 @@ export function MembersKanbanView({
 
   const draggedItem = draggedItemId ? items.find(i => i.id === draggedItemId) : null;
   const hasMultipleSections = spaceSections.length > 1;
+  // Colonnes vides masquées sur demande ; toutes visibles pendant un glisser-déposer
+  const [hideEmpty, setHideEmpty] = useHideEmptyColumns('members');
 
   return (
     <DndContext
@@ -552,6 +559,9 @@ export function MembersKanbanView({
     >
       {/* ViewHeader */}
       <div id="view-header" data-devzone="contenu-barre-vue" className="flex items-center gap-1 px-2 py-1 border-b border-border bg-background flex-shrink-0">
+        <span data-help-zone="members:colonnes-vides">
+          <HideEmptyColumnsToggle checked={hideEmpty} onChange={setHideEmpty} hint={membersHelp.hints?.['colonnes-vides']} />
+        </span>
         <div className="flex-1" />
         <ViewHelpButton viewMode="members" onStartTour={onStartTour} pulse={pulseHelp} />
         {exportSpaceName && viewContainerRef && (
@@ -559,11 +569,13 @@ export function MembersKanbanView({
         )}
       </div>
       {items.length === 0 && <EmptyHelp mode="members" title="Aucun élément" banner />}
-      <div className="p-4 overflow-y-auto h-full space-y-2">
+      {/* Un seul tableau : il remplit la vue (barre horizontale en bas, colonnes qui défilent) ; plusieurs (portails) :
+          hauteur réglable chacun, la zone défile verticalement */}
+      <div className="p-4 overflow-y-auto flex-1 min-h-0 flex flex-col gap-2">
         {spaceSections.map((section, idx) => {
-          const cols = columnsBySpace[section.spaceId] || [];
+          const cols = visibleColumns(columnsBySpace[section.spaceId] || [], (c) => itemsByColumn.get(c.id)?.length ?? 0, hideEmpty, !!draggedItemId);
           return (
-            <div key={section.spaceId}>
+            <div key={section.spaceId} className={hasMultipleSections ? 'flex-shrink-0' : 'flex flex-col flex-1 min-h-0'}>
               {/* Resize handle between boards */}
               {idx > 0 && (
                 <ResizeHandle onResize={(delta) => handleResize(spaceSections[idx - 1].spaceId, delta)} />
@@ -587,10 +599,10 @@ export function MembersKanbanView({
 
               {/* Board */}
               <div
-                className={`overflow-x-auto ${section.isPortal ? 'border border-dashed border-primary/20 rounded-lg p-2' : ''}`}
+                className={`overflow-x-auto overflow-y-hidden ${hasMultipleSections ? '' : 'flex-1 min-h-0'} ${section.isPortal ? 'border border-dashed border-primary/20 rounded-lg p-2' : ''}`}
                 style={{ height: hasMultipleSections ? getHeight(section.spaceId) : undefined }}
               >
-                <div className="flex gap-3 h-full min-h-0 min-w-min" {...(idx === 0 ? { 'data-tour': 'members-column' } : {})}>
+                <div className="flex gap-3 h-full min-h-0" {...(idx === 0 ? { 'data-tour': 'members-column' } : {})}>
                   {cols.map(col => (
                     <MemberColumnComponent
                       key={col.id}

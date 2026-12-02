@@ -1,11 +1,12 @@
 /*
  * Modale de choix, partie par partie, avant « Éclater en sous-éléments » ou « Absorber les enfants »
  * (demande Thomas 2026-11-26 : confirmer partie par partie au lieu d'une exécution immédiate).
- * - mode 'split' (premier niveau H2, demande Thomas 2026-11-27) : sections lues par splitDescriptionSections
- *   (@spok/shared, même découpage que l'API).
- *   · une ligne par H2, cochée à l'ouverture : cochée = sous-élément, décochée = reste dans la description ;
- *   · sous chaque H2, ses H3 en retrait, décochés à l'ouverture : coché = sous-élément de son H2, décoché = reste dans la
- *     description du H2 ; case grisée si le H2 est décoché ;
+ * - mode 'split' (arbre H1 › H2 › H3, H1 ajouté 2026-12-02) : sections lues par splitDescriptionSections
+ *   (@spok/shared, même découpage que l'API ; premier niveau = titre le plus haut présent).
+ *   · une ligne par titre de premier niveau, cochée à l'ouverture : cochée = sous-élément, décochée = reste dans la
+ *     description ; le niveau du titre (H1, H2, H3) est affiché devant ;
+ *   · sous chaque titre, ses sous-titres en retrait, décochés à l'ouverture : coché = sous-élément de son parent,
+ *     décoché = reste dans la description du parent ; case grisée si un parent n'est pas éclaté ;
  *   · bloc Contenus (si l'élément en a) : une destination par contenu, « Reste sur l'élément » par défaut ou l'un des
  *     sous-éléments cochés ; une destination devenue décochée revient à « Reste ». Données sécurisées : jamais listées.
  * - mode 'absorb' : une ligne par enfant direct (childItems, déjà triés) ; les enfants non cochés restent enfants.
@@ -16,8 +17,8 @@
  */
 import { useEffect, useMemo, useState } from 'react';
 import { useQuery } from '@tanstack/react-query';
-import type { DescriptionSplitRequest, Item } from '@spok/shared';
-import { splitDescriptionSections, sortItemContents, itemContentKindDef } from '@spok/shared';
+import type { DescriptionSection, DescriptionSplitRequest, Item } from '@spok/shared';
+import { splitDescriptionSections, descriptionPathKey, sortItemContents, itemContentKindDef } from '@spok/shared';
 import { Modal } from './ui/Modal';
 import { Button } from './ui/Button';
 import { itemsApi } from '../lib/api';
@@ -46,8 +47,13 @@ function textPreview(html?: string | null): string {
   return text.length > 120 ? `${text.slice(0, 120)}…` : text;
 }
 
-/** Clé d'un sous-élément : « i » pour un H2, « i.j » pour un H3 ; '' = reste sur l'élément (contenus). */
-const subKey = (i: number, j: number) => `${i}.${j}`;
+/** Arbre de titres aplati dans l'ordre d'affichage ; clé = chemin (« 0 », « 0.1 »…), '' = reste sur l'élément (contenus). */
+function flattenSections(sections: DescriptionSection[], parent: number[] = []): { key: string; path: number[]; section: DescriptionSection }[] {
+  return sections.flatMap((section, i) => {
+    const path = [...parent, i];
+    return [{ key: descriptionPathKey(path), path, section }, ...flattenSections(section.subsections, path)];
+  });
+}
 
 export function ItemPartsPickModal({
   mode, itemId, itemSpaceId, itemTitle, childItems, onClose, onConfirm, isPending,
@@ -63,17 +69,16 @@ export function ItemPartsPickModal({
     staleTime: 0,
   });
 
-  // ── Éclater : H2, H3, contenus ──
+  // ── Éclater : arbre de titres, contenus ──
   const sections = useMemo(() => splitDescriptionSections(item?.description).sections, [item?.description]);
+  const rows = useMemo(() => flattenSections(sections), [sections]);
   const contents = useMemo(() => sortItemContents(item?.contents ?? []), [item?.contents]);
-  const [h2, setH2] = useState<Set<number>>(new Set());
-  const [h3, setH3] = useState<Set<string>>(new Set());
+  const [picked, setPicked] = useState<Set<string>>(new Set());
   const [targets, setTargets] = useState<Record<string, string>>({});
   const splitKey = `${item?.id}|${item?.description}`;
-  // Ouverture ou fiche relue : tous les H2, aucun H3, contenus laissés sur l'élément
+  // Ouverture ou fiche relue : tout le premier niveau, aucun sous-titre, contenus laissés sur l'élément
   useEffect(() => {
-    setH2(new Set(sections.map((_, i) => i)));
-    setH3(new Set());
+    setPicked(new Set(sections.map((_, i) => descriptionPathKey([i]))));
     setTargets({});
   }, [splitKey, isOpen]); // eslint-disable-line react-hooks/exhaustive-deps
 
@@ -82,34 +87,24 @@ export function ItemPartsPickModal({
     if (next.has(value)) next.delete(value); else next.add(value);
     return next;
   };
-  /** H3 réellement éclatés : cochés ET dont le H2 l'est. */
-  const activeH3 = useMemo(
-    () => sections.flatMap((s, i) => (h2.has(i) ? s.subsections.map((_, j) => subKey(i, j)).filter((k) => h3.has(k)) : [])),
-    [sections, h2, h3],
-  );
+  /** Titre réellement éclaté : coché ET tous ses parents aussi. */
+  const isActive = (path: number[]) => path.every((_, d) => picked.has(descriptionPathKey(path.slice(0, d + 1))));
+  const activeRows = rows.filter((r) => isActive(r.path));
   /** Destinations proposées aux contenus : sous-éléments qui seront créés, dans l'ordre. */
-  const destinations = useMemo(() => sections.flatMap((s, i) => (!h2.has(i) ? [] : [
-    { key: String(i), label: s.title || 'Sans titre' },
-    ...s.subsections.map((sub, j) => ({ key: subKey(i, j), label: `— ${sub.title || 'Sans titre'}` }))
-      .filter((d) => h3.has(d.key)),
-  ])), [sections, h2, h3]);
+  const destinations = activeRows.map((r) => ({ key: r.key, label: `${'— '.repeat(r.path.length - 1)}${r.section.title || 'Sans titre'}` }));
   const destinationKeys = new Set(destinations.map((d) => d.key));
   const effectiveTarget = (contentId: string) => (destinationKeys.has(targets[contentId] ?? '') ? targets[contentId] : '');
-  const allH3Keys = sections.flatMap((s, i) => (h2.has(i) ? s.subsections.map((_, j) => subKey(i, j)) : []));
-  const allH3Checked = allH3Keys.length > 0 && allH3Keys.every((k) => h3.has(k));
+  /** Sous-titres des titres de premier niveau cochés (bouton « Éclater tous les sous-titres »). */
+  const allSubKeys = rows.filter((r) => r.path.length > 1 && picked.has(descriptionPathKey([r.path[0]]))).map((r) => r.key);
+  const allSubChecked = allSubKeys.length > 0 && allSubKeys.every((k) => picked.has(k));
+  const topKeys = sections.map((_, i) => descriptionPathKey([i]));
 
   const confirmSplit = () => {
     const movedContents = contents.flatMap((c) => {
       const target = effectiveTarget(c.id);
-      if (!target) return [];
-      const [section, subsection] = target.split('.').map(Number);
-      return [{ contentId: c.id, section, ...(subsection === undefined ? {} : { subsection }) }];
+      return target ? [{ contentId: c.id, path: target.split('.').map(Number) }] : [];
     });
-    onConfirm({
-      sections: [...h2].sort((a, b) => a - b),
-      subsections: activeH3.map((k) => k.split('.').map(Number) as [number, number]),
-      contents: movedContents,
-    });
+    onConfirm({ paths: activeRows.map((r) => r.path), contents: movedContents });
   };
 
   // ── Absorber : enfants directs ──
@@ -119,15 +114,19 @@ export function ItemPartsPickModal({
   const allChildrenChecked = childItems.length > 0 && checked.size === childItems.length;
 
   // ── Pied commun ──
-  const count = isSplit ? h2.size + activeH3.length : childItems.filter((c) => checked.has(c.id)).length;
+  const count = isSplit ? activeRows.length : childItems.filter((c) => checked.has(c.id)).length;
   const movedCount = isSplit ? contents.filter((c) => effectiveTarget(c.id)).length : 0;
   const confirmLabel = isSplit
     ? `Éclater : ${count} sous-élément${count > 1 ? 's' : ''}${movedCount > 0 ? `, ${movedCount} contenu${movedCount > 1 ? 's' : ''} déplacé${movedCount > 1 ? 's' : ''}` : ''}`
     : `Absorber ${count} sous-élément${count > 1 ? 's' : ''}`;
   const rowCount = isSplit ? sections.length : childItems.length;
-  const allChecked = isSplit ? sections.length > 0 && h2.size === sections.length : allChildrenChecked;
+  const allChecked = isSplit ? topKeys.length > 0 && topKeys.every((k) => picked.has(k)) : allChildrenChecked;
   const toggleAll = () => {
-    if (isSplit) setH2(allChecked ? new Set() : new Set(sections.map((_, i) => i)));
+    if (isSplit) setPicked((prev) => {
+      const next = new Set(prev);
+      topKeys.forEach((k) => (allChecked ? next.delete(k) : next.add(k)));
+      return next;
+    });
     else setChecked(allChecked ? new Set() : new Set(childItems.map((c) => c.id)));
   };
 
@@ -146,15 +145,19 @@ export function ItemPartsPickModal({
         </p>
 
         <div className="flex justify-end gap-4">
-          {isSplit && allH3Keys.length > 0 && (
+          {isSplit && allSubKeys.length > 0 && (
             <HelpHint text={pageHint('item-parts-pick', 'subsectionsSplit')}>
               <button
                 type="button"
                 className="text-xs text-primary hover:underline"
                 data-help-zone="item-parts-pick:sous-titres"
-                onClick={() => setH3(allH3Checked ? new Set() : new Set(allH3Keys))}
+                onClick={() => setPicked((prev) => {
+                  const next = new Set(prev);
+                  allSubKeys.forEach((k) => (allSubChecked ? next.delete(k) : next.add(k)));
+                  return next;
+                })}
               >
-                {allH3Checked ? 'Garder les sous-titres dans le texte' : 'Éclater tous les sous-titres'}
+                {allSubChecked ? 'Garder les sous-titres dans le texte' : 'Éclater tous les sous-titres'}
               </button>
             </HelpHint>
           )}
@@ -176,39 +179,34 @@ export function ItemPartsPickModal({
             <p className="p-3 text-sm text-muted-foreground">
               {pageHint('item-parts-pick', isSplit ? 'emptySplit' : 'emptyAbsorb')}
             </p>
-          ) : isSplit ? sections.map((s, i) => (
-            <div key={i}>
-              <label className="flex items-start gap-3 p-3 cursor-pointer hover:bg-muted/50">
-                <input type="checkbox" className="mt-1" checked={h2.has(i)} onChange={() => setH2((prev) => toggleIn(prev, i))} />
+          ) : isSplit ? rows.map((r) => {
+            const depth = r.path.length - 1;
+            // Grisé si un parent n'est pas éclaté (le titre reste alors dans le texte de ce parent)
+            const disabled = depth > 0 && !isActive(r.path.slice(0, -1));
+            return (
+              <label
+                key={r.key}
+                className={`flex items-start gap-3 ${depth === 0 ? 'p-3' : 'py-2 pr-3'} ${disabled ? 'opacity-50 cursor-not-allowed' : 'cursor-pointer hover:bg-muted/50'}`}
+                style={depth > 0 ? { paddingLeft: `${0.75 + depth * 1.75}rem` } : undefined}
+              >
+                <input
+                  type="checkbox"
+                  className="mt-1"
+                  disabled={disabled}
+                  checked={!disabled && picked.has(r.key)}
+                  onChange={() => setPicked((prev) => toggleIn(prev, r.key))}
+                />
                 <span className="min-w-0">
-                  <span className="block font-medium truncate">{s.title || 'Sans titre'}</span>
-                  {textPreview(s.intro) && <span className="block text-xs text-muted-foreground line-clamp-2">{textPreview(s.intro)}</span>}
+                  <span className={`block truncate ${depth === 0 ? 'font-medium' : 'text-sm'}`}>
+                    <span className="text-xs text-primary mr-1.5">H{r.section.level}</span>{r.section.title || 'Sans titre'}
+                  </span>
+                  {textPreview(r.section.intro) && (
+                    <span className={`block text-xs text-muted-foreground ${depth === 0 ? 'line-clamp-2' : 'line-clamp-1'}`}>{textPreview(r.section.intro)}</span>
+                  )}
                 </span>
               </label>
-              {s.subsections.map((sub, j) => {
-                const key = subKey(i, j);
-                const disabled = !h2.has(i);
-                return (
-                  <label
-                    key={key}
-                    className={`flex items-start gap-3 py-2 pr-3 pl-10 ${disabled ? 'opacity-50 cursor-not-allowed' : 'cursor-pointer hover:bg-muted/50'}`}
-                  >
-                    <input
-                      type="checkbox"
-                      className="mt-1"
-                      disabled={disabled}
-                      checked={!disabled && h3.has(key)}
-                      onChange={() => setH3((prev) => toggleIn(prev, key))}
-                    />
-                    <span className="min-w-0">
-                      <span className="block text-sm truncate">{sub.title || 'Sans titre'}</span>
-                      {textPreview(sub.body) && <span className="block text-xs text-muted-foreground line-clamp-1">{textPreview(sub.body)}</span>}
-                    </span>
-                  </label>
-                );
-              })}
-            </div>
-          )) : childItems.map((c) => (
+            );
+          }) : childItems.map((c) => (
             <label key={c.id} className="flex items-start gap-3 p-3 cursor-pointer hover:bg-muted/50">
               <input type="checkbox" className="mt-1" checked={checked.has(c.id)} onChange={() => setChecked((prev) => toggleIn(prev, c.id))} />
               <span className="min-w-0">

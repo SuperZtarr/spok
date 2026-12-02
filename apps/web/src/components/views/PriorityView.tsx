@@ -1,7 +1,11 @@
-/* Vue Priorités : matrice/groupes par priorité 1-4, DnD entre groupes. */
+/* Vue Priorités : matrice/groupes par priorité 1-4, DnD entre groupes.
+ * Colonnes, case « Masquer les colonnes vides » et cadre des cartes (contour = priorité, fond = statut) : règles communes
+ * des vues en colonnes (./kanbanBoard, 2026-12-02). */
 import { useState, useMemo, useCallback } from 'react';
 import { SpaceExportButton } from '../SpaceExportButton';
 import { ViewHelpButton } from '../ViewHelpButton';
+import { help as priorityHelp } from './help/priority.help';
+import { KANBAN_COLUMN_CLASS, HideEmptyColumnsToggle, cardFrameClass, statusColorOf, useHideEmptyColumns, visibleColumns } from './kanbanBoard';
 import {
   DndContext,
   DragOverlay,
@@ -107,7 +111,7 @@ function PriorityCard({
     <div data-help-zone="priority:carte"
       ref={setNodeRef}
       style={style}
-      className={`relative bg-card border rounded-lg p-3 cursor-pointer hover:shadow-md transition-shadow group ${
+      className={`relative ${cardFrameClass(item, statusColorOf(item.status, referentiels?.statuses))} rounded-lg p-3 cursor-pointer hover:shadow-md transition-shadow group ${
         isDragging ? 'opacity-50' : ''
       }`}
       onClick={() => onEdit(item.id)}
@@ -225,7 +229,7 @@ function PriorityColumn({
 
   return (
     <div data-help-zone="priority:colonne"
-      className={`flex-1 min-w-[200px] bg-muted/50 rounded-lg border-t-4 flex flex-col transition-colors ${column.borderColor} ${
+      className={`${KANBAN_COLUMN_CLASS} bg-muted/50 rounded-lg border-t-4 flex flex-col transition-colors ${column.borderColor} ${
         isOver ? 'bg-primary/5' : ''
       }`}
     >
@@ -408,10 +412,16 @@ export function PriorityView({
   }, []);
 
   const draggedItem = draggedItemId ? allItems.find(i => i.id === draggedItemId) : null;
+  // Colonnes vides masquées sur demande ; toutes visibles pendant un glisser-déposer
+  const [hideEmpty, setHideEmpty] = useHideEmptyColumns('priority');
+  const shownColumns = visibleColumns(PRIORITY_COLUMNS, (c) => itemsByColumn.get(c.id)?.length ?? 0, hideEmpty, !!draggedItemId);
 
   return (
     <div className="flex flex-col h-full overflow-hidden">
       <div id="view-header" data-devzone="contenu-barre-vue" className="flex items-center gap-1 px-2 py-1 border-b border-border bg-background flex-shrink-0">
+        <span data-help-zone="priority:colonnes-vides">
+          <HideEmptyColumnsToggle checked={hideEmpty} onChange={setHideEmpty} hint={priorityHelp.hints?.['colonnes-vides']} />
+        </span>
         <div className="flex-1" />
         <ViewHelpButton viewMode="priority" onStartTour={onStartTour} pulse={pulseHelp} />
         {spaceName && viewContainerRef && (
@@ -427,9 +437,9 @@ export function PriorityView({
       onDragEnd={handleDragEnd}
       onDragCancel={handleDragCancel}
     >
-      <div className="p-4 overflow-x-auto overflow-y-hidden flex-1">
-        <div className="flex gap-3 h-full min-w-min" data-tour="priority-column">
-          {PRIORITY_COLUMNS.map(col => (
+      <div className="p-4 overflow-x-auto overflow-y-hidden flex-1 min-h-0">
+        <div className="flex gap-3 h-full" data-tour="priority-column">
+          {shownColumns.map(col => (
             <PriorityColumn
               key={col.id}
               column={col}

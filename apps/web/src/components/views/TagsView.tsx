@@ -2,7 +2,9 @@
  * leur fiche, comme un Kanban sur les tags.
  * Colonnes : « Sans tag », puis TOUS les tags proposés dans l'espace (tagOptions : globaux, communauté, espace et
  * espaces parents), même vides,
- * plus un tag porté qui n'y serait pas ; « Masquer les tags vides » les retire de l'affichage (non mémorisé). Un élément
+ * plus un tag porté qui n'y serait pas ; « Masquer les tags vides » les retire de l'affichage (retenu pour la vue dans ce navigateur depuis le 2026-12-02 ;
+ * toutes réapparaissent pendant un glisser-déposer). Largeur des colonnes, case et cadre des cartes (contour = priorité,
+ * fond = statut) : règles communes des vues en colonnes (./kanbanBoard). Un élément
  * à plusieurs tags a une carte dans chacune de ses colonnes.
  * Palette en haut : une pastille par tag, une ligne par portée — globaux, communauté, espace (tags de l'espace puis
  *   ceux hérités d'un espace parent) — via lib/tagScope.ts (demandes Thomas 2026-11-11 et 2026-11-12). En tête, champ
@@ -52,6 +54,7 @@ import { SpaceExportButton } from '../SpaceExportButton';
 import { EmptyHelp } from '../../help/EmptyHelp';
 import { HelpHint } from '../../help/HelpHint';
 import { help as tagsHelp } from './help/tags.help';
+import { KANBAN_COLUMN_CLASS, HideEmptyColumnsToggle, cardFrameClass, statusColorOf, useHideEmptyColumns, visibleColumns } from './kanbanBoard';
 import { groupTagsByScope } from '../../lib/tagScope';
 
 /** Identifiant de la colonne « Sans tag » */
@@ -195,8 +198,8 @@ function TagCard({ item, columnId, canEdit, canEditItem, referentiels, selected,
       ref={(node) => { drag.setNodeRef(node); drop.setNodeRef(node); }}
       data-help-zone="tags:carte"
       data-tour="tags-carte"
-      className={`relative bg-card border rounded-lg p-3 cursor-pointer hover:shadow-md transition-shadow group ${drag.isDragging ? 'opacity-40' : ''} ${
-        selected ? 'ring-2 ring-primary' : ''} ${chipOver ? 'ring-2 ring-emerald-500 bg-emerald-50 dark:bg-emerald-900/20' : ''}`}
+      className={`relative rounded-lg p-3 cursor-pointer hover:shadow-md transition-shadow group ${drag.isDragging ? 'opacity-40' : ''} ${
+        selected ? 'ring-2 ring-primary' : ''} ${chipOver ? 'border ring-2 ring-emerald-500 bg-emerald-50 dark:bg-emerald-900/20' : cardFrameClass(item, statusColorOf(item.status, referentiels?.statuses))}`}
       onClick={() => handlers.onEdit(item.id)}
     >
       <ItemVignette
@@ -261,7 +264,7 @@ function TagColumn({ columnId, tag, items, isOver, allSelected, onSelectAll, can
     ? { 'data-help-zone': 'tags:sans-tag', 'data-tour': 'tags-sans-tag' }
     : { 'data-help-zone': 'tags:colonne', 'data-tour': 'tags-colonne' };
   return (
-    <div {...helpAttrs} className="w-64 flex-shrink-0 bg-muted/50 rounded-lg border-t-4 flex flex-col"
+    <div {...helpAttrs} className={`${KANBAN_COLUMN_CLASS} bg-muted/50 rounded-lg border-t-4 flex flex-col`}
       style={{ borderTopColor: tag?.color ?? (isNone ? 'transparent' : undefined) }}>
       <div className="p-3 border-b border-border sticky top-0 z-10 bg-muted/95 backdrop-blur-sm rounded-t-lg flex items-center gap-2">
         {canEdit && items.length > 0 && (
@@ -311,7 +314,7 @@ export function TagsView({
   items, tagOptions = [], onSetTags, onBulkTags, onCreateTag, referentiels, canEdit = true, canEditItem,
   spaceName, viewContainerRef, onStartTour, pulseHelp, ...handlers
 }: TagsViewProps) {
-  const [hideEmpty, setHideEmpty] = useState(false);
+  const [hideEmpty, setHideEmpty] = useHideEmptyColumns('tags');
   const [selected, setSelected] = useState<Set<string>>(new Set());
   const [active, setActive] = useState<DragData | null>(null);
   const [overColumn, setOverColumn] = useState<string | null>(null);
@@ -328,7 +331,7 @@ export function TagsView({
     for (const tag of allColumns) map.set(tag.id, items.filter((i) => i.tags?.some((t) => t.id === tag.id)));
     return map;
   }, [items, allColumns]);
-  const columns = hideEmpty ? allColumns.filter((t) => (itemsByColumn.get(t.id) ?? []).length > 0) : allColumns;
+  const columns = visibleColumns(allColumns, (t) => (itemsByColumn.get(t.id) ?? []).length, hideEmpty, !!active);
   const palette = useMemo(() => splitPalette(tagOptions), [tagOptions]);
   const selectionTags = useMemo(() => {
     const ids = new Set(items.filter((i) => selection.has(i.id)).flatMap((i) => (i.tags ?? []).map((t) => t.id)));
@@ -411,12 +414,9 @@ export function TagsView({
   return (
     <div className="flex flex-col h-full overflow-hidden">
       <div id="view-header" data-devzone="contenu-barre-vue" className="flex items-center gap-2 px-2 py-1 border-b border-border bg-background flex-shrink-0">
-        <HelpHint text={tagsHelp.hints?.hideEmpty}>
-          <label className="inline-flex items-center gap-1.5 text-xs text-muted-foreground cursor-pointer" data-tour="tags-masquer">
-            <input type="checkbox" checked={hideEmpty} onChange={(e) => setHideEmpty(e.target.checked)} className="w-3.5 h-3.5" />
-            Masquer les tags vides
-          </label>
-        </HelpHint>
+        <span data-tour="tags-masquer">
+          <HideEmptyColumnsToggle checked={hideEmpty} onChange={setHideEmpty} hint={tagsHelp.hints?.hideEmpty} label="Masquer les tags vides" />
+        </span>
         <div className="flex-1" />
         <ViewHelpButton viewMode="tags" onStartTour={onStartTour} pulse={pulseHelp} />
         {spaceName && viewContainerRef && (

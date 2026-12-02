@@ -1,6 +1,9 @@
 /* Vue Types : items groupés par type d'item (colonnes façon kanban).
  * Miniature d'une carte : coverOf (lib/itemFace, contenus de l'élément — adresse déjà passée par safeHref) ; 1re page
  * d'un fichier cadrée sur le haut.
+ * Colonnes, case « Masquer les colonnes vides » (repère types:colonnes-vides) et cadre des cartes (contour = priorité,
+ * fond = statut) : règles communes des vues en colonnes (./kanbanBoard, 2026-12-02). Un seul tableau remplit la vue
+ * (barre horizontale toujours visible en bas) ; avec des portails, chaque tableau garde sa hauteur réglable.
  */
 import { useState, useMemo, useCallback, useRef } from 'react';
 import { Link } from 'react-router-dom';
@@ -29,6 +32,8 @@ import { getTypeIcon } from '../../constants/ui';
 import { stripMarkup } from '../../lib/bbcode';
 import { EmptyHelp } from '../../help/EmptyHelp';
 import { coverOf } from '../../lib/itemFace';
+import { help as typesHelp } from './help/types.help';
+import { KANBAN_COLUMN_CLASS, HideEmptyColumnsToggle, cardFrameClass, useHideEmptyColumns, visibleColumns } from './kanbanBoard';
 
 interface PortalGroup {
   spaceId: string;
@@ -140,7 +145,7 @@ function TypeCard({ item, onEdit, onDelete, onAddChild, onMoveToSpace, onDuplica
     <div data-help-zone="types:carte"
       ref={setNodeRef}
       style={style}
-      className={`relative bg-card border rounded-lg p-3 cursor-pointer hover:shadow-md transition-shadow group ${
+      className={`relative ${cardFrameClass(item, statusColor)} rounded-lg p-3 cursor-pointer hover:shadow-md transition-shadow group ${
         isDragging ? 'opacity-50' : ''
       }`}
       onClick={() => onEdit(item.id)}
@@ -216,7 +221,7 @@ function TypeColumn({ column, items, droppableId, onEdit, onDelete, onAddChild, 
 
   return (
     <div data-help-zone="types:colonne"
-      className={`flex-1 min-w-[180px] bg-muted/50 rounded-lg border-t-4 flex flex-col ${column.color} transition-colors ${
+      className={`${KANBAN_COLUMN_CLASS} bg-muted/50 rounded-lg border-t-4 flex flex-col ${column.color} transition-colors ${
         isOver ? column.bgHover : ''
       }`}
     >
@@ -401,6 +406,10 @@ export function TypesView({ items, currentSpaceId, portalGroups, onEdit, onDelet
 
   const activeItem = activeId ? items.find((item) => item.id === activeId) : null;
 
+  // Colonnes vides masquées sur demande (vides dans toutes les sections) ; toutes visibles pendant un glisser-déposer
+  const [hideEmpty, setHideEmpty] = useHideEmptyColumns('types');
+  const shownColumns = visibleColumns(typeColumns, (c) => spaceSections.reduce((n, s) => n + (groupedBySpace[s.spaceId]?.[c.id]?.length ?? 0), 0), hideEmpty, !!activeId);
+
   const handleDragStart = (event: DragStartEvent) => {
     setActiveId(event.active.id as string);
   };
@@ -449,6 +458,9 @@ export function TypesView({ items, currentSpaceId, portalGroups, onEdit, onDelet
   return (
     <div className="flex flex-col h-full overflow-hidden">
       <div id="view-header" data-devzone="contenu-barre-vue" className="flex items-center gap-1 px-2 py-1 border-b border-border bg-background flex-shrink-0">
+        <span data-help-zone="types:colonnes-vides">
+          <HideEmptyColumnsToggle checked={hideEmpty} onChange={setHideEmpty} hint={typesHelp.hints?.['colonnes-vides']} />
+        </span>
         <div className="flex-1" />
         <ViewHelpButton viewMode="types" onStartTour={onStartTour} pulse={pulseHelp} />
         {spaceName && viewContainerRef && (
@@ -464,11 +476,14 @@ export function TypesView({ items, currentSpaceId, portalGroups, onEdit, onDelet
       onDragEnd={handleDragEnd}
       onDragCancel={handleDragCancel}
     >
-      <div className="p-4 overflow-y-auto flex-1 space-y-2">
+      {/* Un seul tableau : il remplit la vue (barre horizontale en bas, colonnes qui défilent) ; plusieurs (portails) :
+          hauteur réglable chacun, la zone défile verticalement */}
+      <div className="p-4 overflow-y-auto flex-1 min-h-0 flex flex-col gap-2">
         {spaceSections.map((section, idx) => {
           const grouped = groupedBySpace[section.spaceId] || {};
+          const single = spaceSections.length === 1;
           return (
-            <div key={section.spaceId}>
+            <div key={section.spaceId} className={single ? 'flex flex-col flex-1 min-h-0' : 'flex-shrink-0'}>
               {/* Resize handle between boards */}
               {idx > 0 && (
                 <ResizeHandle onResize={(delta) => handleResize(spaceSections[idx - 1].spaceId, delta)} />
@@ -492,11 +507,11 @@ export function TypesView({ items, currentSpaceId, portalGroups, onEdit, onDelet
 
               {/* Board */}
               <div
-                className={`overflow-x-auto ${section.isPortal ? 'border border-dashed border-primary/20 rounded-lg p-2' : ''}`}
-                style={{ height: spaceSections.length > 1 ? getHeight(section.spaceId) : undefined }}
+                className={`overflow-x-auto overflow-y-hidden ${single ? 'flex-1 min-h-0' : ''} ${section.isPortal ? 'border border-dashed border-primary/20 rounded-lg p-2' : ''}`}
+                style={{ height: single ? undefined : getHeight(section.spaceId) }}
               >
                 <div className="flex gap-3 h-full min-h-0" {...(idx === 0 ? { 'data-tour': 'types-column' } : {})}>
-                  {typeColumns.map((column) => {
+                  {shownColumns.map((column) => {
                     const droppableId = `${section.spaceId}::${column.id}`;
                     return (
                       <TypeColumn

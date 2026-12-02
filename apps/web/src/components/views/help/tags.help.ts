@@ -63,7 +63,7 @@ const elements: HelpElements = {
   carte: {
     title: 'Une carte',
     short: 'Cliquez pour ouvrir sa fiche ; cochez-la pour la sélectionner.',
-    text: 'Cliquez pour ouvrir la fiche. La case la coche ; la poignée ⋮⋮ la glisse vers une colonne pour ajouter ce tag. Au survol, × retire le tag de la colonne où se trouve la carte. Pour changer un élément de tag : glissez-le sur le nouveau, puis retirez l\'ancien.',
+    text: 'Cliquez pour ouvrir la fiche. La case la coche ; la poignée ⋮⋮ la glisse vers une colonne pour ajouter ce tag. Au survol, × retire le tag de la colonne où se trouve la carte. Pour changer un élément de tag : glissez-le sur le nouveau, puis retirez l\'ancien. Son contour prend la couleur de sa priorité (rouge P1, orange P2, bleu P3, gris P4) et son fond une teinte de la couleur de son statut.',
     target: '[data-tour="tags-carte"]',
     side: 'right',
   },
@@ -95,7 +95,7 @@ export const help: HelpEntry = {
     selectColumn: 'Cocher (ou décocher) tous les éléments de cette colonne.',
     column: 'Les éléments qui portent ce tag. Déposer une carte ici lui ajoute ce tag.',
     noTagColumn: 'Les éléments sans tag. Déposer ici une carte d\'une colonne de tag lui retire ce tag.',
-    hideEmpty: 'Masquer les colonnes des tags qu\'aucun élément affiché ne porte (rien n\'est supprimé).',
+    hideEmpty: 'Masquer les colonnes des tags qu\'aucun élément affiché ne porte (rien n\'est supprimé). Choix retenu pour cette vue dans ce navigateur ; toutes réapparaissent pendant un glisser-déposer.',
     bulkAdd: 'Ajouter ce tag à tous les éléments cochés, en une fois ; ceux qui l\'ont déjà ne changent pas. Enregistré aussitôt.',
     bulkRemove: 'Retirer ce tag de tous les éléments cochés qui le portent, en une fois. Le tag lui-même n\'est pas supprimé.',
     clearSelection: 'Décocher tous les éléments (rien n\'est modifié).',

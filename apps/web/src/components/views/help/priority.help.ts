@@ -15,8 +15,14 @@ const elements: HelpElements = {
   carte: {
     title: 'Carte d\'élément',
     short: 'Un élément : cliquez pour ouvrir sa fiche.',
-    text: 'Un élément ; cliquez pour ouvrir sa fiche, glissez-le vers une autre colonne pour changer sa priorité.',
+    text: 'Un élément ; cliquez pour ouvrir sa fiche, glissez-le vers une autre colonne pour changer sa priorité. Son contour prend la couleur de sa priorité (rouge P1, orange P2, bleu P3, gris P4) et son fond une teinte de la couleur de son statut.',
     side: 'right',
+  },
+  'colonnes-vides': {
+    title: 'Masquer les colonnes vides',
+    short: 'Retirer de l\'affichage les colonnes sans aucun élément (rien n\'est supprimé). Choix retenu pour cette vue dans ce navigateur.',
+    text: 'Cochez « Masquer les colonnes vides » pour ne garder que les niveaux de priorité qui ont au moins un élément affiché : le tableau tient alors dans moins de place. Rien n\'est supprimé ni modifié. Pendant que vous glissez une carte, toutes les colonnes réapparaissent pour que vous puissiez la déposer dans une colonne vide. Le choix est retenu pour cette vue dans ce navigateur.',
+    side: 'bottom',
   },
 };
 
