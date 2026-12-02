@@ -1,4 +1,5 @@
-/* TNR des routes /auth : register, login, refresh, reset password (bcrypt et emails mockés). */
+/* TNR des routes /auth : register, login, refresh, reset password, connexion Google (bcrypt, emails et
+   vérification Google mockés — verifyIdTokenMock simule l'attestation renvoyée par Google). */
 import { describe, it, expect, beforeEach, afterEach, vi } from 'vitest'
 import { FastifyInstance } from 'fastify'
 import { buildTestApp, MockPrisma, getTestToken } from '../test/helpers.js'
@@ -16,6 +17,14 @@ vi.mock('resend', () => ({
     emails = {
       send: vi.fn().mockResolvedValue({ data: { id: 'email-id' }, error: null }),
     }
+  },
+}))
+
+// Mock google-auth-library — verifyIdToken renvoie un ticket dont getPayload() est piloté par chaque test
+const verifyIdTokenMock = vi.hoisted(() => vi.fn())
+vi.mock('google-auth-library', () => ({
+  OAuth2Client: class {
+    verifyIdToken = verifyIdTokenMock
   },
 }))
 
@@ -202,6 +211,155 @@ describe('POST /auth/login', () => {
         data: expect.objectContaining({ type: 'PERSONAL' }),
       })
     )
+  })
+
+  it('should return the generic 401 for a password-less (Google) account', async () => {
+    prisma.user.findUnique.mockResolvedValue({ ...mockUser, passwordHash: null })
+
+    const res = await app.inject({ method: 'POST', url: '/auth/login', payload: validBody })
+
+    expect(res.statusCode).toBe(401)
+    expect(res.json().message).toBe('Email ou mot de passe incorrect')
+  })
+})
+
+// ─── GOOGLE ─────────────────────────────────────────────────
+
+describe('Connexion Google', () => {
+  const googleUser = {
+    id: 'g-user', email: 'jean@gmail.com', emailVerified: true, name: 'Jean Dupont',
+    globalRole: 'USER', themePreference: 'system', avatarUrl: null, passwordHash: null,
+    googleId: 'google-sub', disabledAt: null, lastLoginAt: null,
+  }
+  const ticket = (payload: Record<string, unknown>) => ({ getPayload: () => payload })
+  const verified = { sub: 'google-sub', email: 'jean@gmail.com', email_verified: true, name: 'Jean Dupont' }
+  const post = () => app.inject({ method: 'POST', url: '/auth/google', payload: { credential: 'id-token' } })
+
+  beforeEach(() => {
+    process.env.GOOGLE_CLIENT_ID = 'client-id.apps.googleusercontent.com'
+    prisma.spaceMembership.findFirst.mockResolvedValue({ id: 'sm-id' })
+    prisma.refreshToken.create.mockResolvedValue({ id: 'rt-id' })
+    prisma.user.update.mockImplementation(async ({ data }: any) => ({ ...googleUser, ...data }))
+  })
+  afterEach(() => {
+    delete process.env.GOOGLE_CLIENT_ID
+  })
+
+  it('GET /auth/google/config renvoie l’identifiant client, null sans configuration', async () => {
+    expect((await app.inject({ method: 'GET', url: '/auth/google/config' })).json().clientId)
+      .toBe('client-id.apps.googleusercontent.com')
+    delete process.env.GOOGLE_CLIENT_ID
+    expect((await app.inject({ method: 'GET', url: '/auth/google/config' })).json().clientId).toBeNull()
+  })
+
+  it('vérifie l’attestation avec l’identifiant client comme destinataire', async () => {
+    verifyIdTokenMock.mockResolvedValue(ticket(verified))
+    prisma.user.findUnique.mockResolvedValue(googleUser)
+
+    await post()
+
+    expect(verifyIdTokenMock).toHaveBeenCalledWith({ idToken: 'id-token', audience: 'client-id.apps.googleusercontent.com' })
+  })
+
+  it('connecte le compte déjà lié à ce compte Google', async () => {
+    verifyIdTokenMock.mockResolvedValue(ticket(verified))
+    prisma.user.findUnique.mockResolvedValue(googleUser)
+
+    const res = await post()
+
+    expect(res.statusCode).toBe(200)
+    expect(res.json().user.id).toBe('g-user')
+    expect(res.json().user.hasPassword).toBe(false)
+    expect(res.json().tokens.refreshToken).toBeDefined()
+    expect(prisma.user.create).not.toHaveBeenCalled()
+  })
+
+  it('rattache le compte existant de même adresse et y pose googleId', async () => {
+    verifyIdTokenMock.mockResolvedValue(ticket(verified))
+    prisma.user.findUnique.mockResolvedValue(null)
+    prisma.user.findFirst.mockResolvedValue({ ...googleUser, id: 'existing', googleId: null, passwordHash: 'h' })
+
+    const res = await post()
+
+    expect(res.statusCode).toBe(200)
+    expect(prisma.user.update).toHaveBeenCalledWith({
+      where: { id: 'existing' },
+      data: { googleId: 'google-sub' },
+    })
+    expect(prisma.refreshToken.deleteMany).not.toHaveBeenCalledWith({ where: { userId: 'existing' } })
+    expect(prisma.user.create).not.toHaveBeenCalled()
+  })
+
+  it('rattache un compte à adresse jamais vérifiée en retirant son mot de passe et ses sessions', async () => {
+    verifyIdTokenMock.mockResolvedValue(ticket(verified))
+    prisma.user.findUnique.mockResolvedValue(null)
+    prisma.user.findFirst.mockResolvedValue({ ...googleUser, id: 'squatted', googleId: null, passwordHash: 'h', emailVerified: false })
+
+    const res = await post()
+
+    expect(res.statusCode).toBe(200)
+    expect(prisma.refreshToken.deleteMany).toHaveBeenCalledWith({ where: { userId: 'squatted' } })
+    expect(prisma.user.update).toHaveBeenCalledWith({
+      where: { id: 'squatted' },
+      data: { googleId: 'google-sub', emailVerified: true, passwordHash: null },
+    })
+    expect(res.json().user.hasPassword).toBe(false)
+  })
+
+  it('refuse un compte de même adresse déjà lié à un autre compte Google', async () => {
+    verifyIdTokenMock.mockResolvedValue(ticket(verified))
+    prisma.user.findUnique.mockResolvedValue(null)
+    prisma.user.findFirst.mockResolvedValue({ ...googleUser, googleId: 'other-sub' })
+
+    expect((await post()).statusCode).toBe(409)
+  })
+
+  it('crée le compte sur le champ avec un pseudo dédoublonné et un espace personnel', async () => {
+    verifyIdTokenMock.mockResolvedValue(ticket(verified))
+    prisma.user.findUnique.mockResolvedValue(null)
+    // 1er findFirst = recherche par email (aucun) ; puis « Jean Dupont » pris, « Jean Dupont 2 » libre
+    prisma.user.findFirst
+      .mockResolvedValueOnce(null)
+      .mockResolvedValueOnce({ id: 'someone' })
+      .mockResolvedValueOnce(null)
+    prisma.user.create.mockImplementation(async ({ data }: any) => ({ ...googleUser, ...data, id: 'new-g' }))
+    prisma.space.create.mockResolvedValue({ id: 'space-id' })
+
+    const res = await post()
+
+    expect(res.statusCode).toBe(201)
+    expect(prisma.user.create).toHaveBeenCalledWith({
+      data: { email: 'jean@gmail.com', name: 'Jean Dupont 2', googleId: 'google-sub', emailVerified: true, passwordHash: null },
+    })
+    expect(prisma.space.create).toHaveBeenCalledWith(
+      expect.objectContaining({ data: expect.objectContaining({ type: 'PERSONAL' }) })
+    )
+  })
+
+  it('refuse une adresse non certifiée par Google', async () => {
+    verifyIdTokenMock.mockResolvedValue(ticket({ ...verified, email_verified: false }))
+
+    expect((await post()).statusCode).toBe(401)
+    expect(prisma.user.findUnique).not.toHaveBeenCalled()
+  })
+
+  it('refuse une attestation invalide', async () => {
+    verifyIdTokenMock.mockRejectedValue(new Error('Wrong recipient'))
+
+    expect((await post()).statusCode).toBe(401)
+  })
+
+  it('refuse un compte désactivé', async () => {
+    verifyIdTokenMock.mockResolvedValue(ticket(verified))
+    prisma.user.findUnique.mockResolvedValue({ ...googleUser, disabledAt: new Date() })
+
+    expect((await post()).statusCode).toBe(401)
+  })
+
+  it('répond 404 si la connexion Google n’est pas configurée', async () => {
+    delete process.env.GOOGLE_CLIENT_ID
+
+    expect((await post()).statusCode).toBe(404)
   })
 })
 

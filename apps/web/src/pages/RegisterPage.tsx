@@ -1,4 +1,6 @@
-/* Inscription (/register) : formulaire de création de compte + envoi de l'email de vérification. */
+/* Inscription (/register) : formulaire de création de compte + envoi de l'email de vérification.
+   « Continuer avec Google » (GoogleSignInButton) sous le formulaire : crée le compte sans mot de passe, ou connecte
+   celui de même adresse. Aide : fiche pages/help/register.help.ts (« ? » en en-tête, zones register:formulaire / register:google). */
 import { useState } from 'react';
 import logoUrl from '../assets/logo.png';
 import { Link, useNavigate } from 'react-router-dom';
@@ -8,6 +10,8 @@ import { useAuthStore } from '../stores/auth';
 import { Button } from '../components/ui/Button';
 import { Input } from '../components/ui/Input';
 import { Card, CardContent, CardDescription, CardHeader } from '../components/ui/Card';
+import { GoogleSignInButton } from '../components/auth/GoogleSignInButton';
+import { PageHelpButton } from '../help/PageHelpButton';
 
 
 export function RegisterPage() {
@@ -65,7 +69,8 @@ export function RegisterPage() {
   return (
     <div className="flex-1 flex items-center justify-center p-4">
       <Card className="w-full max-w-md">
-        <CardHeader className="text-center">
+        <CardHeader className="text-center relative">
+          <div className="absolute right-4 top-4"><PageHelpButton pageKey="register" /></div>
           <img src={logoUrl} alt="SPOK" className="h-12 w-auto mx-auto mb-2" />
           <CardDescription>
             {localStorage.getItem('spok_pending_invitation_token')
@@ -75,7 +80,7 @@ export function RegisterPage() {
           </CardDescription>
         </CardHeader>
         <CardContent>
-          <form onSubmit={handleSubmit} className="space-y-4">
+          <form onSubmit={handleSubmit} className="space-y-4" data-help-zone="register:formulaire" data-tour="register-form">
             {error && (
               <div className="p-3 text-sm text-destructive bg-destructive/10 rounded-md">
                 <p>{error}</p>
@@ -140,6 +145,8 @@ export function RegisterPage() {
             >
               {registerMutation.isPending ? 'Création...' : 'Créer mon compte'}
             </Button>
+
+            <GoogleSignInButton pageKey="register" />
 
             <p className="text-center text-sm text-muted-foreground">
               Déjà un compte ?{' '}

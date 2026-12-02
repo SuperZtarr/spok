@@ -9,16 +9,21 @@
  * Dernier e-mail : mémorisé (localStorage `spok_last_login_email`) après une connexion RÉUSSIE
  * uniquement, pré-rempli à l'ouverture suivante (focus sur le mot de passe). Le mot de passe n'est
  * jamais stocké par l'appli — autoComplete username/current-password pour le gestionnaire du navigateur.
+ * Suite d'une connexion réussie (cache, « Retourner à », invitation) : useCompleteLogin, partagée avec Google.
+ * « Continuer avec Google » (GoogleSignInButton) sous le formulaire, masqué si l'API n'a pas d'identifiant Google.
+ * Aide : fiche pages/help/login.help.ts (« ? » en en-tête, zones login:formulaire / login:google).
  */
 import { useEffect, useState } from 'react';
 import logoUrl from '../assets/logo.png';
 import { Link, useNavigate } from 'react-router-dom';
-import { useMutation, useQueryClient } from '@tanstack/react-query';
+import { useMutation } from '@tanstack/react-query';
 import { authApi, ApiError } from '../lib/api';
-import { useAuthStore } from '../stores/auth';
 import { Button } from '../components/ui/Button';
 import { Input } from '../components/ui/Input';
 import { Card, CardContent, CardDescription, CardHeader } from '../components/ui/Card';
+import { GoogleSignInButton } from '../components/auth/GoogleSignInButton';
+import { useCompleteLogin } from '../components/auth/useCompleteLogin';
+import { PageHelpButton } from '../help/PageHelpButton';
 
 const LAST_LOGIN_EMAIL_KEY = 'spok_last_login_email';
 
@@ -28,8 +33,7 @@ function readLastLoginEmail(): string {
 
 export function LoginPage() {
   const navigate = useNavigate();
-  const queryClient = useQueryClient();
-  const setAuth = useAuthStore((state) => state.setAuth);
+  const completeLogin = useCompleteLogin();
   const [rememberedEmail] = useState(readLastLoginEmail);
   const [email, setEmail] = useState(rememberedEmail);
   const [password, setPassword] = useState('');
@@ -40,21 +44,7 @@ export function LoginPage() {
     mutationFn: authApi.login,
     onSuccess: (data, variables) => {
       try { localStorage.setItem(LAST_LOGIN_EMAIL_KEY, variables.email); } catch { /* stockage indisponible */ }
-      queryClient.clear();
-      // If session expired (not voluntary logout), promote last location to resume entry
-      if (sessionStorage.getItem('spok_session_expired')) {
-        const lastLocation = sessionStorage.getItem('spok_last_location');
-        if (lastLocation) sessionStorage.setItem('spok_resume', lastLocation);
-        sessionStorage.removeItem('spok_session_expired');
-      }
-      const pendingToken = localStorage.getItem('spok_pending_invitation_token');
-      setAuth(data.user, data.tokens.accessToken, data.tokens.refreshToken);
-      if (pendingToken) {
-        localStorage.removeItem('spok_pending_invitation_token');
-        navigate(`/invitation?token=${pendingToken}`);
-      } else {
-        navigate('/');
-      }
+      completeLogin(data);
     },
     onError: (err) => {
       if (err instanceof ApiError) {
@@ -92,7 +82,8 @@ export function LoginPage() {
   return (
     <div className="flex-1 flex items-center justify-center p-4">
       <Card className="w-full max-w-md">
-        <CardHeader className="text-center">
+        <CardHeader className="text-center relative">
+          <div className="absolute right-4 top-4"><PageHelpButton pageKey="login" /></div>
           <img src={logoUrl} alt="SPOK" className="h-12 w-auto mx-auto mb-2" />
           <CardDescription>
             {localStorage.getItem('spok_pending_invitation_token')
@@ -102,7 +93,7 @@ export function LoginPage() {
           </CardDescription>
         </CardHeader>
         <CardContent>
-          <form onSubmit={handleSubmit} className="space-y-4">
+          <form onSubmit={handleSubmit} className="space-y-4" data-help-zone="login:formulaire" data-tour="login-form">
             {error && (
               <div className="p-3 text-sm text-destructive bg-destructive/10 rounded-md">
                 <p>{error}</p>
@@ -162,6 +153,8 @@ export function LoginPage() {
             >
               {loginMutation.isPending ? 'Connexion...' : 'Se connecter'}
             </Button>
+
+            <GoogleSignInButton pageKey="login" />
 
             <p className="text-center text-sm text-muted-foreground">
               Pas encore de compte ?{' '}

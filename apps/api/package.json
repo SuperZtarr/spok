@@ -29,6 +29,7 @@
     "fast-xml-parser": "5.3.4",
     "fastify": "^4.25.0",
     "fastify-plugin": "^4.5.1",
+    "google-auth-library": "^11.3.4",
     "jszip": "3.10.1",
     "mammoth": "1.11.0",
     "node-ical": "^0.26.1",

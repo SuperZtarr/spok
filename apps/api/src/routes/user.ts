@@ -1,7 +1,9 @@
 /* Profil utilisateur : préférences (thème), avatar (R2 ; formats/tailles via validateUpload('image')
    de @spok/shared), changement de mot de passe, suivi de l'aide (GET/PATCH /help-state : tutoriel d'accueil et annonces
    traitées, règles dans utils/helpState.ts). Favoris (GET /bookmarks) : chaque item porte ses contenus (sorte, adresse,
-   nom, sans xml) pour la vignette d'élément commune côté web. */
+   nom, sans xml) pour la vignette d'élément commune côté web.
+   Mot de passe (PATCH /password) : l'ancien est exigé, sauf pour un compte sans mot de passe (créé par Google),
+   qui en définit un premier. */
 import { FastifyPluginAsync } from 'fastify';
 import { z } from 'zod';
 import { hash, compare } from 'bcrypt';
@@ -37,7 +39,7 @@ const updateProfileSchema = z.object({
 }).refine(data => data.name || data.email, { message: 'Au moins un champ requis' });
 
 const changePasswordSchema = z.object({
-  currentPassword: z.string().min(1, 'Mot de passe actuel requis'),
+  currentPassword: z.string().optional(), // absent pour un compte sans mot de passe (créé par Google)
   newPassword: z.string().min(8, 'Le nouveau mot de passe doit faire au moins 8 caractères'),
 });
 
@@ -155,9 +157,13 @@ export const userRoutes: FastifyPluginAsync = async (fastify) => {
 
     if (!user) return reply.notFound('Utilisateur non trouvé');
 
-    const valid = await compare(currentPassword, user.passwordHash);
-    if (!valid) {
-      return reply.badRequest('Mot de passe actuel incorrect');
+    // Compte avec mot de passe : l'ancien est exigé ; compte Google sans mot de passe : premier mot de passe.
+    if (user.passwordHash) {
+      if (!currentPassword) return reply.badRequest('Mot de passe actuel requis');
+      const valid = await compare(currentPassword, user.passwordHash);
+      if (!valid) {
+        return reply.badRequest('Mot de passe actuel incorrect');
+      }
     }
 
     const passwordHash = await hash(newPassword, 10);

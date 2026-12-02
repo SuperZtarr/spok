@@ -22,7 +22,10 @@ model User {
   id           String     @id @default(cuid())
   email         String     @unique
   emailVerified Boolean    @default(false)
-  passwordHash  String
+  // null = compte créé par « Continuer avec Google », sans mot de passe (il peut en définir un : profil ou « Mot de passe oublié »).
+  passwordHash  String?
+  // Identifiant Google (claim `sub`) : posé à la première connexion Google (création ou rattachement par email certifié).
+  googleId      String?    @unique
   name         String
   avatarUrl    String?
   globalRole        GlobalRole @default(USER)

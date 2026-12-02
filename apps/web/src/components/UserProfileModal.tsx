@@ -1,4 +1,6 @@
 /* Modale profil utilisateur : infos, avatar, préférence de thème, changement de mot de passe, jetons d'accès Claude (PersonalTokensSection, profil propre uniquement).
+   Mot de passe : compte créé par Google (user.hasPassword === false) → « Définir un mot de passe », sans l'ancien
+   (PATCH /user/password l'accepte pour ce seul cas) ; undefined = ancienne session, traitée comme « avec mot de passe ».
    Profil propre (2026-11-11, réorganisé 2026-11-18) : modale `large` à hauteur fixe ; en-tête (avatar, nom, rôle,
    Déconnexion) toujours visible, puis onglets Compte (identité + Accès Claude) / Communautés / Préférences /
    Notifications / Administration (admin seulement). Chaque ouverture repart sur Compte.
@@ -310,13 +312,17 @@ function SelfUserProfileModal({ isOpen, onClose, user }: { isOpen: boolean; onCl
     }
   };
 
+  // Compte créé par Google sans mot de passe : « Définir » sans ancien mot de passe (undefined = session antérieure, a un mot de passe)
+  const hasPassword = user.hasPassword !== false;
+
   const handleChangePassword = async () => {
-    if (!currentPassword || !newPassword) return;
+    if ((hasPassword && !currentPassword) || newPassword.length < 8) return;
     setError(null);
     setPasswordSuccess(false);
     setSavingPassword(true);
     try {
-      await userApi.changePassword({ currentPassword, newPassword });
+      await userApi.changePassword(hasPassword ? { currentPassword, newPassword } : { newPassword });
+      if (!hasPassword) updateUser({ hasPassword: true });
       setPasswordSuccess(true);
       setCurrentPassword('');
       setNewPassword('');
@@ -467,7 +473,9 @@ function SelfUserProfileModal({ isOpen, onClose, user }: { isOpen: boolean; onCl
             <Lock className="w-4 h-4 text-muted-foreground flex-shrink-0" />
             {editingPassword ? (
               <div className="flex-1 space-y-2">
-                <input type="password" placeholder="Mot de passe actuel" value={currentPassword} onChange={(e) => setCurrentPassword(e.target.value)} disabled={savingPassword} className="w-full px-2 py-1 text-sm border border-border rounded-md bg-background focus:outline-none focus:ring-2 focus:ring-primary" />
+                {hasPassword && (
+                  <input type="password" placeholder="Mot de passe actuel" value={currentPassword} onChange={(e) => setCurrentPassword(e.target.value)} disabled={savingPassword} className="w-full px-2 py-1 text-sm border border-border rounded-md bg-background focus:outline-none focus:ring-2 focus:ring-primary" />
+                )}
                 <input
                   type="password"
                   placeholder="Nouveau mot de passe (min. 8 car.)"
@@ -481,17 +489,22 @@ function SelfUserProfileModal({ isOpen, onClose, user }: { isOpen: boolean; onCl
                   className="w-full px-2 py-1 text-sm border border-border rounded-md bg-background focus:outline-none focus:ring-2 focus:ring-primary"
                 />
                 <div className="flex items-center gap-2">
-                  <HelpHint text={pageHint('profile', 'passwordSave')} className="inline-flex">
-                    <button onClick={handleChangePassword} disabled={savingPassword || !currentPassword || newPassword.length < 8} className="px-3 py-1 text-xs bg-primary text-primary-foreground rounded-md hover:bg-primary/90 disabled:opacity-50 flex items-center gap-1">
+                  <HelpHint text={pageHint('profile', hasPassword ? 'passwordSave' : 'passwordSet')} className="inline-flex">
+                    <button onClick={handleChangePassword} disabled={savingPassword || (hasPassword && !currentPassword) || newPassword.length < 8} className="px-3 py-1 text-xs bg-primary text-primary-foreground rounded-md hover:bg-primary/90 disabled:opacity-50 flex items-center gap-1">
                       {savingPassword ? <Loader2 className="w-3 h-3 animate-spin" /> : <Check className="w-3 h-3" />}Valider
                     </button>
                   </HelpHint>
                   <button onClick={() => { setEditingPassword(false); setCurrentPassword(''); setNewPassword(''); }} disabled={savingPassword} className="px-3 py-1 text-xs text-muted-foreground hover:bg-accent rounded-md">Annuler</button>
-                  {passwordSuccess && <span className="text-xs text-green-600">Mot de passe modifié</span>}
+                  {passwordSuccess && <span className="text-xs text-green-600">{hasPassword ? 'Mot de passe modifié' : 'Mot de passe défini'}</span>}
                 </div>
               </div>
-            ) : (
+            ) : hasPassword ? (
               <button onClick={() => setEditingPassword(true)} className="text-sm text-primary hover:underline">Changer le mot de passe</button>
+            ) : (
+              <div className="min-w-0">
+                <button onClick={() => setEditingPassword(true)} className="text-sm text-primary hover:underline">Définir un mot de passe</button>
+                <FieldHelp page="profile" field="passwordSet" className="text-xs text-muted-foreground mt-0.5" />
+              </div>
             )}
           </div>
 

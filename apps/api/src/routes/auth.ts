@@ -5,12 +5,25 @@
  * Jetons expirés de l'utilisateur purgés à chaque émission (generateTokens).
  * Routes sensibles (register/login/forgot-password/reset-password) limitées à 5 req/min/IP
  * via strictRateLimit (le plugin @fastify/rate-limit global est enregistré dans index.ts).
+ *
+ * Connexion Google (« Continuer avec Google », décision Thomas 2026-12-03) :
+ * - GET /auth/google/config → { clientId } lu dans GOOGLE_CLIENT_ID (null = bouton masqué côté web).
+ * - POST /auth/google { credential } : attestation (ID token) Google vérifiée par google-auth-library
+ *   (signature, destinataire = GOOGLE_CLIENT_ID, email certifié par Google obligatoire). Compte retrouvé par
+ *   googleId, sinon rattaché par email identique (googleId posé ; si l'adresse n'avait jamais été vérifiée, mot de
+ *   passe retiré et sessions fermées — protection contre un compte pré-créé par un tiers), sinon créé sur le champ (sans mot de passe,
+ *   email vérifié, pseudo dédoublonné, espace personnel, admins notifiés). Délivre les MÊMES jetons que /login :
+ *   le refresh proactif du web n'a rien de spécifique à Google — ne pas créer de session parallèle.
+ * - Compte sans mot de passe (passwordHash null) : /login répond le message générique (pas d'énumération) ;
+ *   /forgot-password et le profil (PATCH /user/password) permettent d'en définir un.
+ * - hasPassword est exposé dans AuthUser (login, google, /me) pour que le profil propose « Définir ».
  */
 import { FastifyPluginAsync } from 'fastify';
 import { hash, compare } from 'bcrypt';
 import { z } from 'zod';
 import { randomBytes, createHash } from 'crypto';
 import { Resend } from 'resend';
+import { OAuth2Client } from 'google-auth-library';
 import type { AuthResponse, AuthTokens, AuthUser } from '@spok/shared';
 import { createNotification } from '../utils/notifications.js';
 
@@ -40,7 +53,14 @@ const resetPasswordSchema = z.object({
   password: z.string().min(8),
 });
 
+const googleSchema = z.object({
+  credential: z.string().min(1),
+});
+
 const strictRateLimit = { config: { rateLimit: { max: 5, timeWindow: '1 minute' } } };
+
+// Client de vérification des attestations Google (clés publiques mises en cache par la bibliothèque).
+const googleClient = new OAuth2Client();
 
 export const authRoutes: FastifyPluginAsync = async (fastify) => {
   // Register
@@ -138,7 +158,8 @@ export const authRoutes: FastifyPluginAsync = async (fastify) => {
       where: { email: body.email },
     });
 
-    if (!user) {
+    // Compte sans mot de passe (créé par Google) : même message qu'un email inconnu, pas d'énumération.
+    if (!user || !user.passwordHash) {
       return reply.unauthorized('Email ou mot de passe incorrect');
     }
 
@@ -185,6 +206,7 @@ export const authRoutes: FastifyPluginAsync = async (fastify) => {
       themePreference: user.themePreference as AuthUser['themePreference'],
       avatarUrl: user.avatarUrl ?? undefined,
       lastLoginAt: previousLoginAt?.toISOString(),
+      hasPassword: true,
     };
 
     // Notify admins on first login (previousLoginAt === null means never logged in before)
@@ -219,6 +241,115 @@ export const authRoutes: FastifyPluginAsync = async (fastify) => {
     };
 
     return response;
+  });
+
+  // Connexion Google — identifiant client public (null = connexion Google non configurée, bouton masqué)
+  fastify.get('/google/config', async () => {
+    return { clientId: process.env.GOOGLE_CLIENT_ID || null };
+  });
+
+  // Connexion Google — vérifie l'attestation, retrouve / rattache / crée le compte, délivre les jetons SPOK
+  fastify.post<{ Body: z.infer<typeof googleSchema> }>('/google', strictRateLimit, async (request, reply) => {
+    const { credential } = googleSchema.parse(request.body);
+    const clientId = process.env.GOOGLE_CLIENT_ID;
+    if (!clientId) {
+      return reply.notFound("La connexion avec Google n'est pas configurée");
+    }
+
+    let payload: { sub?: string; email?: string; email_verified?: boolean; name?: string } | undefined;
+    try {
+      const ticket = await googleClient.verifyIdToken({ idToken: credential, audience: clientId });
+      payload = ticket.getPayload();
+    } catch (error) {
+      fastify.log.warn(error, 'Google ID token rejected');
+      return reply.unauthorized('Connexion Google refusée, veuillez réessayer');
+    }
+
+    if (!payload?.sub || !payload.email) {
+      return reply.unauthorized('Connexion Google refusée, veuillez réessayer');
+    }
+    // Sans adresse certifiée par Google, un tiers pourrait se faire passer pour le titulaire d'un compte SPOK.
+    if (!payload.email_verified) {
+      return reply.unauthorized("Google n'a pas certifié cette adresse email : connexion impossible");
+    }
+    const googleId = payload.sub;
+    const email = payload.email.toLowerCase();
+
+    // 1. Compte déjà lié à ce compte Google ; 2. sinon compte de même adresse (rattachement)
+    let user = await fastify.prisma.user.findUnique({ where: { googleId } });
+    let created = false;
+    if (!user) {
+      const byEmail = await fastify.prisma.user.findFirst({
+        where: { email: { equals: email, mode: 'insensitive' } },
+      });
+      if (byEmail) {
+        if (byEmail.googleId && byEmail.googleId !== googleId) {
+          return reply.conflict('Ce compte SPOK est déjà lié à un autre compte Google');
+        }
+        if (byEmail.disabledAt) {
+          return reply.unauthorized('Ce compte a été désactivé. Contactez un administrateur.');
+        }
+        if (byEmail.emailVerified) {
+          user = await fastify.prisma.user.update({ where: { id: byEmail.id }, data: { googleId } });
+        } else {
+          // Adresse jamais vérifiée : le compte a pu être créé par un tiers avec l'adresse d'autrui (pré-détournement).
+          // Le titulaire certifié par Google en devient seul maître : mot de passe retiré, sessions ouvertes fermées.
+          await fastify.prisma.refreshToken.deleteMany({ where: { userId: byEmail.id } });
+          user = await fastify.prisma.user.update({
+            where: { id: byEmail.id },
+            data: { googleId, emailVerified: true, passwordHash: null },
+          });
+        }
+      }
+    }
+
+    // 3. Personne inconnue : compte créé sur le champ
+    if (!user) {
+      const name = await uniqueUserName(fastify.prisma, payload.name || email.split('@')[0]);
+      user = await fastify.prisma.user.create({
+        data: { email, name, googleId, emailVerified: true, passwordHash: null },
+      });
+      created = true;
+      await createPersonalSpace(fastify.prisma, user.id);
+      notifyAdmins(fastify.prisma, {
+        type: 'NEW_USER',
+        title: `Nouvelle inscription : ${user.name}`,
+        message: `${user.name} (${user.email}) vient de s'inscrire avec Google.`,
+        link: '/admin/users',
+        metadata: { userId: user.id, userName: user.name, userEmail: user.email },
+      }).catch(() => {});
+    }
+
+    if (user.disabledAt) {
+      return reply.unauthorized('Ce compte a été désactivé. Contactez un administrateur.');
+    }
+
+    if (!created) {
+      const hasPersonalSpace = await fastify.prisma.spaceMembership.findFirst({
+        where: { userId: user.id, space: { type: 'PERSONAL' } },
+      });
+      if (!hasPersonalSpace) await createPersonalSpace(fastify.prisma, user.id);
+    }
+
+    const previousLoginAt = user.lastLoginAt;
+    await fastify.prisma.user.update({ where: { id: user.id }, data: { lastLoginAt: new Date() } });
+
+    const tokens = await generateTokens(fastify, user.id, user.email);
+
+    const authUser: AuthUser = {
+      id: user.id,
+      email: user.email,
+      emailVerified: user.emailVerified,
+      name: user.name,
+      globalRole: user.globalRole,
+      themePreference: user.themePreference as AuthUser['themePreference'],
+      avatarUrl: user.avatarUrl ?? undefined,
+      lastLoginAt: previousLoginAt?.toISOString(),
+      hasPassword: !!user.passwordHash,
+    };
+
+    const response: AuthResponse = { user: authUser, tokens };
+    return reply.status(created ? 201 : 200).send(response);
   });
 
   // Refresh token
@@ -273,10 +404,14 @@ export const authRoutes: FastifyPluginAsync = async (fastify) => {
         avatarUrl: true,
         createdAt: true,
         lastLoginAt: true,
+        passwordHash: true,
       },
     });
+    if (!user) return user;
 
-    return user;
+    // Le hash ne sort jamais : seul hasPassword est exposé (profil : « Définir » ou « Changer » le mot de passe)
+    const { passwordHash, ...rest } = user;
+    return { ...rest, hasPassword: !!passwordHash };
   });
 
   // Logout
@@ -477,6 +612,34 @@ export const authRoutes: FastifyPluginAsync = async (fastify) => {
     return { success: true, message: 'Email de vérification envoyé' };
   });
 };
+
+/** Espace personnel d'un utilisateur (même forme qu'à l'inscription). */
+async function createPersonalSpace(prisma: any, userId: string): Promise<void> {
+  await prisma.space.create({
+    data: {
+      name: 'Mon espace personnel',
+      type: 'PERSONAL',
+      memberships: { create: { userId, role: 'OWNER' } },
+    },
+  });
+}
+
+/**
+ * Pseudo libre (unicité insensible à la casse, comme /register) : le nom proposé, sinon « nom 2 », « nom 3 »…
+ * Modifiable ensuite dans le profil.
+ */
+export async function uniqueUserName(prisma: any, wanted: string): Promise<string> {
+  const base = wanted.trim().slice(0, 60) || 'Utilisateur';
+  for (let n = 1; n <= 50; n++) {
+    const candidate = n === 1 ? base : `${base} ${n}`;
+    const taken = await prisma.user.findFirst({
+      where: { name: { equals: candidate, mode: 'insensitive' } },
+      select: { id: true },
+    });
+    if (!taken) return candidate;
+  }
+  return `${base} ${randomBytes(3).toString('hex')}`;
+}
 
 async function notifyAdmins(
   prisma: any,

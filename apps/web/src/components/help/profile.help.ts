@@ -39,8 +39,8 @@ const elements: HelpElements = {
   },
   motdepasse: {
     title: 'Mot de passe',
-    short: 'Changer votre mot de passe.',
-    text: '« Changer le mot de passe » demande le mot de passe actuel, puis le nouveau (8 caractères au moins). Vos sessions ouvertes ailleurs restent connectées.',
+    short: 'Changer ou définir votre mot de passe.',
+    text: '« Changer le mot de passe » demande le mot de passe actuel, puis le nouveau (8 caractères au moins). Compte créé avec Google : il n\'a pas de mot de passe, « Définir un mot de passe » en crée un sans rien demander d\'autre ; vous pourrez alors aussi vous connecter avec votre email. Vos sessions ouvertes ailleurs restent connectées.',
     side: 'bottom',
   },
   role: {
@@ -105,6 +105,7 @@ export const help: HelpEntry = {
     avatarDelete: 'Retire votre photo de profil, partout dans SPOK. Vous pourrez en remettre une.',
     logout: 'Ferme votre session sur cet appareil et dans tous les onglets SPOK de ce navigateur, puis revient à l\'accueil. Vos autres appareils et vos jetons Claude restent connectés.',
     passwordSave: 'Remplace votre mot de passe. Les sessions déjà ouvertes ailleurs restent connectées.',
+    passwordSet: 'Crée le mot de passe de votre compte : vous pourrez vous connecter avec votre email et ce mot de passe, en plus de Google.',
     tutorialsReset: 'Efface la mémoire des tutoriels déjà vus (ce navigateur et votre compte) : chacun se reproposera à la prochaine visite de sa page.',
     tokenRequest: 'Envoie une notification aux administrateurs. Vous pourrez créer un jeton dès que l\'accès est accordé.',
     tokenCreate: 'Crée le jeton et affiche une seule fois la commande de connexion : copiez-la tout de suite.',
@@ -116,6 +117,7 @@ export const help: HelpEntry = {
     claudeIntro: 'Connectez Claude Code à SPOK : votre Claude pourra chercher, lire et, selon la portée du jeton, créer ou modifier vos éléments, avec vos droits. Un jeton est personnel : ne le partagez pas.',
     claudeSteps: '1. Demandez l\'accès (accordé par un administrateur). 2. Créez un jeton, un par appareil. 3. Copiez la commande affichée et lancez-la dans un terminal où Claude Code est installé.',
     tokenOptions: 'Portée — Lecture seule : Claude consulte sans rien modifier ; Lecture et écriture : il peut aussi créer, modifier et supprimer, comme vous. Durée : passé ce délai, le jeton ne fonctionne plus ; créez-en un autre et relancez la commande.',
+    passwordSet: 'Compte créé avec Google : vous vous connectez avec Google. Un mot de passe vous permettrait aussi d\'entrer avec votre email.',
     communities: 'Les communautés dont vous êtes membre, avec votre rôle : Propriétaire (gère la communauté et ses membres) ou Membre.',
   },
   tour: [

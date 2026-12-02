@@ -1,4 +1,5 @@
-/* Types auth : AuthUser, credentials, réponses de tokens, admin. */
+/* Types auth : AuthUser, credentials, réponses de tokens, admin. AuthUser.hasPassword = false pour un compte
+   créé par « Continuer avec Google » (sans mot de passe). */
 export interface RegisterInput {
   email: string;
   password: string;
@@ -28,6 +29,7 @@ export interface AuthUser {
   themePreference: ThemePreference;
   avatarUrl?: string;
   lastLoginAt?: string; // ISO — date de la connexion précédente (avant la mise à jour courante)
+  hasPassword?: boolean; // false = compte créé par Google sans mot de passe (le profil propose « Définir »)
 }
 
 export interface UpdatePreferencesInput {
