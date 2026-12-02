@@ -1,7 +1,14 @@
+/*
+ * Configuration Tailwind du web : couleurs liées aux variables CSS du thème (index.css), animations de clignotement,
+ * typographie des textes riches (plugin @tailwindcss/typography, classes prose — titres H1 à H3 en bleu).
+ * Toute couleur de thème passe par une variable CSS ; ne pas recopier ces valeurs dans les composants.
+ * content inclut packages/shared/src : les classes portées par un registre partagé (PRIORITY_REGISTRY) sont générées.
+ */
 /** @type {import('tailwindcss').Config} */
 export default {
   darkMode: 'class',
-  content: ['./index.html', './src/**/*.{js,ts,jsx,tsx}'],
+  // packages/shared : les registres (priorités…) portent leurs classes de couleur (2026-12-02)
+  content: ['./index.html', './src/**/*.{js,ts,jsx,tsx}', '../../packages/shared/src/**/*.ts'],
   theme: {
     extend: {
       fontFamily: {
@@ -57,6 +64,12 @@ export default {
       animation: {
         'urgent-blink': 'urgent-blink 1.2s ease-in-out infinite',
         'unseen-blink': 'unseen-blink 2s ease-in-out infinite',
+      },
+      // Titres H1, H2, H3 des textes riches (classe prose : éditeur, descriptions, articles) en bleu, pour les
+      // distinguer d'un texte gras en grande police (demande Thomas 2026-12-02). Un seul endroit pour toute l'appli.
+      typography: {
+        DEFAULT: { css: { 'h1, h2, h3': { color: '#2563eb' } } }, // blue-600
+        invert: { css: { 'h1, h2, h3': { color: '#60a5fa' } } }, // blue-400 (thème sombre)
       },
     },
   },

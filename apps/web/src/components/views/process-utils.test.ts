@@ -161,9 +161,26 @@ describe('layoutAsProcess', () => {
     expect(pos(result, 'd')!.y).toBeGreaterThan(pos(result, 'b')!.y);
   });
 
-  it('« Lié à » et « Entraîne » n\'ordonnent pas', () => {
-    const result = layoutAsProcess([at('a', 0, 0), at('b', 0, 50)], [rel('r1', 'a', 'b', 'relates'), rel('r2', 'a', 'b', 'drives')]);
-    expect(result.map((p) => p.x)).toEqual([0, 0]);
+  it('« Lié à » et « Pilote » ordonnent aussi quand ils ne reculent pas (2026-12-02)', () => {
+    const result = layoutAsProcess([at('a', 0, 0), at('b', 0, 50), at('c', 0, 100)], [rel('r1', 'a', 'b', 'relates'), rel('r2', 'b', 'c', 'drives')]);
+    expect(result.map((p) => p.x)).toEqual([0, PROCESS_COLUMN_GAP, 2 * PROCESS_COLUMN_GAP]);
+  });
+
+  it('signalement « réorganisation pas optimisée » : le lien de retour est ignoré, la chaîne suit le « Lié à »', () => {
+    // L1 → L2 → C (permet, bloque) ; Q -lié à→ Lo → S → C (permet) ; C -pilote→ Q (retour en début de chaîne)
+    const result = layoutAsProcess(
+      [at('L1', 0, 0), at('L2', 260, 0), at('Q', 0, 90), at('Lo', 0, 180), at('S', 260, 180), at('C', 520, 90)],
+      [rel('r1', 'L1', 'L2', 'implements'), rel('r2', 'L2', 'C', 'blocks'), rel('r3', 'Q', 'Lo', 'relates'),
+        rel('r4', 'Lo', 'S', 'implements'), rel('r5', 'S', 'C', 'implements'), rel('r6', 'C', 'Q', 'drives')],
+    );
+    const col = (id: string) => pos(result, id)!.x / PROCESS_COLUMN_GAP;
+    expect(['L1', 'L2', 'Q', 'Lo', 'S', 'C'].map(col)).toEqual([0, 1, 0, 1, 2, 3]);
+    expect(pos(result, 'Lo')!.y).toBe(pos(result, 'Q')!.y);
+  });
+
+  it('un lien non ordonnant qui fermerait un cycle est ignoré', () => {
+    const result = layoutAsProcess([at('a', 0, 0), at('b', 0, 50)], [rel('r1', 'a', 'b', 'blocks'), rel('r2', 'b', 'a', 'relates')]);
+    expect(result.map((p) => p.x)).toEqual([0, PROCESS_COLUMN_GAP]);
   });
 });
 

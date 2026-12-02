@@ -9,13 +9,14 @@
  *   seulement (source unique constants/relationTypes.ts) ; data.relationId sert à la modale d'édition.
  * - filterUnplaced : recherche du panneau, insensible à la casse et aux accents.
  * - layoutAsProcess : rangement en colonnes par rang de dépendance (bouton « Réorganiser en processus »),
- *   seule disposition automatique de la vue, et uniquement sur action explicite.
+ *   seule disposition automatique de la vue, et uniquement sur action explicite ; liens d'ordre d'abord, puis les
+ *   autres liens qui ne reculent pas (processLayoutGraph, 2026-12-02).
  * - Couloirs (2026-10-21) : computeLaneLayout (empilement, hauteur selon les membres, largeur commune),
  *   findLaneAt (couloir sous un point). Un membre a des x/y relatifs à son couloir, un item libre des x/y absolus.
  */
 import { MarkerType, type Edge } from '@xyflow/react';
 import type { Item, ItemRelation, ProcessCanvasView, ProcessItemView, ProcessQuestionView } from '@spok/shared';
-import { getRelationMeta, isOfficialRelationType } from '../../constants/relationTypes';
+import { getRelationMeta, isOfficialRelationType, isOrderingRelation } from '../../constants/relationTypes';
 import { buildPertGraph, computePertRanks } from './pert-utils';
 
 /** Position d'un nœud : laneId null/absent = libre (x/y absolus) ; sinon x/y relatifs au couloir. */
@@ -373,8 +374,9 @@ export const PROCESS_ROW_GAP = 90;
 
 /**
  * Rangement « en processus » (bouton Réorganiser) : une colonne par rang de dépendance, de gauche à droite,
- * rangs calculés comme le PERT (computePertRanks : seuls « Bloque » et « Permet » ordonnent ; item sans lien
- * d'ordre ou pris dans un cycle → première colonne, empilée dans l'ordre vertical actuel).
+ * rangs calculés comme le PERT (computePertRanks) sur le graphe de processLayoutGraph : « Bloque » et « Permet »
+ * d'abord, puis les autres liens qui ne reculent pas ; item sans lien ou pris dans un cycle → première colonne,
+ * empilée dans l'ordre vertical actuel.
  * Branches multiples (2026-10-21) : dans les colonnes suivantes, un item se place à la hauteur moyenne de ses
  * prédécesseurs (il reste sur la ligne de sa branche) ; deux items qui voudraient la même hauteur sont décalés
  * vers le bas d'un PROCESS_ROW_GAP, sans chevauchement.
@@ -390,7 +392,7 @@ export function layoutAsProcess(
 ): ProcessPosition[] {
   // Le graphe PERT ne lit que les identifiants : un CanvasItem suffit
   const items = placed.map((p) => p.item) as unknown as Item[];
-  const { predecessors, successors } = buildPertGraph(items, relations as ItemRelation[]);
+  const { predecessors, successors } = processLayoutGraph(items, relations);
   const ranks = computePertRanks(items, predecessors, successors);
 
   if (lanes.length === 0) {
@@ -414,6 +416,43 @@ export function layoutAsProcess(
     result.push({ itemId: p.item.id, x: LANE_CONTENT_X + rank * PROCESS_COLUMN_GAP, y: freeTop + y, laneId: null });
   }
   return result;
+}
+
+/**
+ * Graphe du rangement (2026-12-02, signalement « réorganisation pas optimisée ») : les liens d'ordre (« Bloque »,
+ * « Permet ») fixent d'abord les rangs comme au PERT ; puis chaque autre lien (« Pilote », « Lié à »…) entre deux
+ * items posés est ajouté s'il ne recule pas par rapport à ces rangs et ne crée pas de cycle — il ordonne alors aussi
+ * les colonnes et les lignes. Un lien qui recule (ex. retour en fin de chaîne vers le début) est ignoré : il ne fait
+ * pas remonter la chaîne en première colonne. Le PERT, lui, ne suit toujours que les liens d'ordre.
+ */
+function processLayoutGraph(
+  items: Item[],
+  relations: Array<Pick<ItemRelation, 'fromItemId' | 'toItemId' | 'type'>>,
+): { predecessors: Map<string, string[]>; successors: Map<string, string[]> } {
+  const { predecessors, successors } = buildPertGraph(items, relations as ItemRelation[]);
+  const baseRanks = computePertRanks(items, predecessors, successors);
+  const reaches = (from: string, to: string) => {
+    const seen = new Set<string>();
+    const stack = [from];
+    while (stack.length) {
+      const cur = stack.pop()!;
+      if (cur === to) return true;
+      if (seen.has(cur)) continue;
+      seen.add(cur);
+      stack.push(...(successors.get(cur) ?? []));
+    }
+    return false;
+  };
+  const others = relations
+    .filter((r) => !isOrderingRelation(r.type) && r.fromItemId !== r.toItemId && predecessors.has(r.fromItemId) && predecessors.has(r.toItemId))
+    .sort((a, b) => (baseRanks.get(a.fromItemId)! - baseRanks.get(b.fromItemId)!) || (baseRanks.get(a.toItemId)! - baseRanks.get(b.toItemId)!));
+  for (const r of others) {
+    if (baseRanks.get(r.fromItemId)! > baseRanks.get(r.toItemId)!) continue;
+    if (successors.get(r.fromItemId)!.includes(r.toItemId) || reaches(r.toItemId, r.fromItemId)) continue;
+    successors.get(r.fromItemId)!.push(r.toItemId);
+    predecessors.get(r.toItemId)!.push(r.fromItemId);
+  }
+  return { predecessors, successors };
 }
 
 /**

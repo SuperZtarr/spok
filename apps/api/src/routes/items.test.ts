@@ -480,6 +480,32 @@ describe('Items routes', () => {
       expect(updateArg.data.horizonSetAt).toBeInstanceOf(Date)
     })
 
+    // Statut par défaut au changement de type (2026-11-25) : seulement si aucun statut n'est envoyé — « Non défini »
+    // choisi dans la fiche (status: null) est respecté (2026-12-02)
+    it('applies the default status of the new type when no status is sent', async () => {
+      allowSpaceAccess()
+      prisma.item.findFirst.mockResolvedValue(mockItem({ type: 'UNDEFINED', status: null }))
+      prisma.item.update.mockResolvedValue(mockItem({ type: 'TASK', status: 'todo' }))
+      const res = await app.inject({
+        method: 'PATCH', url: `/spaces/${SPACE_ID}/items/item-1`,
+        headers: { authorization: `Bearer ${token}` }, payload: { type: 'TASK' },
+      })
+      expect(res.statusCode).toBe(200)
+      expect(prisma.item.update.mock.calls[0][0].data.status).toBe('todo')
+    })
+
+    it('keeps « Non défini » when the type changes with status null', async () => {
+      allowSpaceAccess()
+      prisma.item.findFirst.mockResolvedValue(mockItem({ type: 'UNDEFINED', status: null }))
+      prisma.item.update.mockResolvedValue(mockItem({ type: 'TASK', status: null }))
+      const res = await app.inject({
+        method: 'PATCH', url: `/spaces/${SPACE_ID}/items/item-1`,
+        headers: { authorization: `Bearer ${token}` }, payload: { type: 'TASK', status: null },
+      })
+      expect(res.statusCode).toBe(200)
+      expect(prisma.item.update.mock.calls[0][0].data.status ?? null).toBeNull()
+    })
+
     it('should not touch horizonSetAt when manualHorizon is not in the payload', async () => {
       allowSpaceAccess()
       prisma.item.findFirst.mockResolvedValue(mockItem())
@@ -1376,7 +1402,7 @@ describe('split par titres — sections choisies (modale « Éclater »)', () =>
 
   it('H3 choisi : créé sous le sous-élément de son H2, retiré de sa description', async () => {
     const res = await app.inject({ method: 'POST', url: '/spaces/space-1/items/src/split', headers: auth(),
-      payload: { sections: [1], subsections: [[1, 0]] } })
+      payload: { paths: [[1], [1, 0]] } })
     expect(res.statusCode).toBe(200)
     const created = prisma.item.create.mock.calls.map((c: any[]) => c[0].data)
     expect(created.map((d: any) => [d.title, d.parentId, d.description])).toEqual([
@@ -1388,7 +1414,7 @@ describe('split par titres — sections choisies (modale « Éclater »)', () =>
   it('contenu choisi : déplacé vers le sous-élément visé, journalisé', async () => {
     prisma.itemContent.findMany.mockResolvedValue([{ id: 'c1', itemId: 'src', kind: 'LINK', name: 'Lien' }])
     const res = await app.inject({ method: 'POST', url: '/spaces/space-1/items/src/split', headers: auth(),
-      payload: { sections: [0, 1], subsections: [[1, 0]], contents: [{ contentId: 'c1', section: 1, subsection: 0 }] } })
+      payload: { paths: [[0], [1], [1, 0]], contents: [{ contentId: 'c1', path: [1, 0] }] } })
     expect(res.statusCode).toBe(200)
     expect(prisma.itemContent.update).toHaveBeenCalledWith({ where: { id: 'c1' }, data: { itemId: 'new-2', position: 0 } })
     const { createAuditLog } = await import('../utils/audit.js')
@@ -1399,16 +1425,16 @@ describe('split par titres — sections choisies (modale « Éclater »)', () =>
   it('contenu d\'un autre élément ou destination non créée → 400, rien n\'est créé', async () => {
     prisma.itemContent.findMany.mockResolvedValue([])
     const foreign = await app.inject({ method: 'POST', url: '/spaces/space-1/items/src/split', headers: auth(),
-      payload: { contents: [{ contentId: 'autre', section: 0 }] } })
+      payload: { contents: [{ contentId: 'autre', path: [0] }] } })
     expect(foreign.statusCode).toBe(400)
     const notPlanned = await app.inject({ method: 'POST', url: '/spaces/space-1/items/src/split', headers: auth(),
-      payload: { sections: [0], contents: [{ contentId: 'c1', section: 1 }] } })
+      payload: { paths: [[0]], contents: [{ contentId: 'c1', path: [1] }] } })
     expect(notPlanned.statusCode).toBe(400)
     expect(prisma.item.create).not.toHaveBeenCalled()
   })
 
   it('ne crée que les sections choisies, les autres restent dans la description', async () => {
-    const res = await app.inject({ method: 'POST', url: '/spaces/space-1/items/src/split', headers: auth(), payload: { sections: [1] } })
+    const res = await app.inject({ method: 'POST', url: '/spaces/space-1/items/src/split', headers: auth(), payload: { paths: [[1]] } })
     expect(res.statusCode).toBe(200)
     expect(prisma.item.create).toHaveBeenCalledTimes(1)
     expect(prisma.item.create.mock.calls[0][0].data.title).toBe('B')
@@ -1425,8 +1451,24 @@ describe('split par titres — sections choisies (modale « Éclater »)', () =>
   })
 
   it('aucune section choisie → 400', async () => {
-    const res = await app.inject({ method: 'POST', url: '/spaces/space-1/items/src/split', headers: auth(), payload: { sections: [] } })
+    const res = await app.inject({ method: 'POST', url: '/spaces/space-1/items/src/split', headers: auth(), payload: { paths: [] } })
     expect(res.statusCode).toBe(400)
     expect(prisma.item.create).not.toHaveBeenCalled()
+  })
+
+  it('description issue de « Absorber les enfants » (H3 seuls) : éclatable', async () => {
+    prisma.item.findFirst.mockResolvedValue({ ...source, description: '<h3>E1</h3><p>e1</p><h3>E2</h3>' })
+    const res = await app.inject({ method: 'POST', url: '/spaces/space-1/items/src/split', headers: auth() })
+    expect(res.statusCode).toBe(200)
+    expect(prisma.item.create.mock.calls.map((c: any[]) => c[0].data.title)).toEqual(['E1', 'E2'])
+  })
+
+  it('H1 › H2 › H3 : trois niveaux de sous-éléments', async () => {
+    prisma.item.findFirst.mockResolvedValue({ ...source, description: '<h1>U</h1><h2>D</h2><h3>T</h3><p>t</p>' })
+    const res = await app.inject({ method: 'POST', url: '/spaces/space-1/items/src/split', headers: auth(),
+      payload: { paths: [[0], [0, 0], [0, 0, 0]] } })
+    expect(res.statusCode).toBe(200)
+    const created = prisma.item.create.mock.calls.map((c: any[]) => c[0].data)
+    expect(created.map((d: any) => [d.title, d.parentId])).toEqual([['U', 'src'], ['D', 'new-0'], ['T', 'new-1']])
   })
 })

@@ -1,29 +1,32 @@
 /*
  * Découpage d'une description (HTML de l'éditeur) pour « Éclater en sous-éléments » : source unique partagée par la
  * fenêtre de choix (aperçu) et l'API (exécution), pour que ce que l'utilisateur coche soit exactement ce qui est créé.
- * Premier niveau = titres H2 (demande Thomas 2026-11-27) : une section par H2, qui embarque ses H3 (subsections).
- * - splitDescriptionSections(html) : texte avant le premier H2 + sections H2 (titre, titre HTML brut, corps complet,
- *   intro = corps avant le premier H3, subsections = H3 de la section).
- * - planDescriptionSplit(html, selection?) : H2 choisis (indices ; absent = tous) → sous-éléments ; H3 choisis
- *   ([h2, h3] ; absent = aucun) → sous-éléments de leur H2. Un H3 non choisi reste dans la description de son H2 ;
- *   un H3 d'un H2 non choisi est ignoré (la section entière reste). Le texte avant le premier H2 (H3 éventuels
- *   compris) et les H2 non choisis (titre compris, à leur place) restent dans la description d'origine.
+ * Arbre de titres H1 › H2 › H3 (H1 ajouté 2026-12-02, demande Thomas) : le premier niveau est le titre le plus haut
+ * présent dans la description (H1, sinon H2, sinon H3 — une description issue de « Absorber les enfants », qui n'écrit
+ * que des H3, s'éclate donc aussi) ; sous chaque titre, le niveau suivant présent dans son corps, et ainsi de suite.
+ * - splitDescriptionSections(html) : texte avant le premier titre de premier niveau + arbre de sections (titre, titre
+ *   HTML brut, niveau, corps complet, intro = corps avant le premier sous-titre, subsections = sous-titres).
+ * - planDescriptionSplit(html, selection?) : chemins choisis ([i] premier niveau, [i, j] sous-titre j du titre i, …) ;
+ *   paths absent = tout le premier niveau, aucun sous-titre. Un sous-titre n'est éclaté que si son parent l'est ; non
+ *   choisi, il reste (titre compris) dans la description de son parent. Le texte avant le premier titre et les titres
+ *   de premier niveau non choisis restent, à leur place, dans la description d'origine.
  * Fonctions pures, sans dépendance. Règle de gestion : `item-split-sections` (apps/web/src/lib/businessRules.ts).
  */
 
-export interface DescriptionSubsection {
+export type DescriptionHeadingLevel = 1 | 2 | 3;
+
+export interface DescriptionSection {
   /** Titre en texte brut (balises retirées) : titre du sous-élément créé. */
   title: string;
-  /** Balise de titre telle qu'écrite (`<h3>…</h3>`) : remise en place si le H3 reste dans la description. */
+  /** Balise de titre telle qu'écrite (`<h2>…</h2>`) : remise en place si le titre reste dans la description. */
   headingHtml: string;
-  /** HTML entre ce titre et le suivant. */
+  level: DescriptionHeadingLevel;
+  /** Corps complet : texte et sous-titres jusqu'au titre suivant de même niveau ou plus haut. */
   body: string;
-}
-
-export interface DescriptionSection extends DescriptionSubsection {
-  /** Corps complet (`body`) : texte et H3 jusqu'au H2 suivant. `intro` : partie avant le premier H3. */
+  /** Partie du corps avant le premier sous-titre. */
   intro: string;
-  subsections: DescriptionSubsection[];
+  /** Sous-titres (niveau suivant présent dans le corps). */
+  subsections: DescriptionSection[];
 }
 
 export interface DescriptionSections {
@@ -31,64 +34,56 @@ export interface DescriptionSections {
   sections: DescriptionSection[];
 }
 
-/** La description contient-elle au moins un titre H2 (condition d'affichage de « Éclater ») ? */
+/** La description contient-elle au moins un titre H1, H2 ou H3 (condition d'affichage de « Éclater ») ? */
 export function hasDescriptionHeadings(html?: string | null): boolean {
-  return !!html && /<h2[\s>]/i.test(html);
+  return !!html && /<h[1-3][\s>]/i.test(html);
 }
 
-/** Coupe `source` à chaque titre du niveau donné : texte d'avant + une partie par titre. */
-function cutAtHeadings(source: string, level: 2 | 3): { before: string; parts: DescriptionSubsection[] } {
+/** Coupe `source` au titre le plus haut présent à partir de `minLevel` : texte d'avant + arbre des parties. */
+function buildTree(source: string, minLevel: DescriptionHeadingLevel): { before: string; parts: DescriptionSection[] } {
+  const level = ([1, 2, 3] as const).find((l) => l >= minLevel && new RegExp(`<h${l}[\\s>]`, 'i').test(source));
+  if (!level) return { before: source.trim(), parts: [] };
   const regex = new RegExp(`<h${level}(?:\\s[^>]*)?>([\\s\\S]*?)<\\/h${level}>`, 'gi');
   const matches: { index: number; end: number; title: string; raw: string }[] = [];
   let match: RegExpExecArray | null;
   while ((match = regex.exec(source)) !== null) {
-    matches.push({
-      index: match.index,
-      end: match.index + match[0].length,
-      title: match[1].replace(/<[^>]+>/g, '').trim(),
-      raw: match[0],
-    });
+    matches.push({ index: match.index, end: match.index + match[0].length, title: match[1].replace(/<[^>]+>/g, '').trim(), raw: match[0] });
   }
   if (matches.length === 0) return { before: source.trim(), parts: [] };
   return {
     before: source.slice(0, matches[0].index).trim(),
-    parts: matches.map((m, i) => ({
-      title: m.title,
-      headingHtml: m.raw,
-      body: source.slice(m.end, i + 1 < matches.length ? matches[i + 1].index : source.length).trim(),
-    })),
-  };
-}
-
-export function splitDescriptionSections(html?: string | null): DescriptionSections {
-  const { before, parts } = cutAtHeadings(html ?? '', 2);
-  return {
-    preContent: before,
-    sections: parts.map((p) => {
-      const sub = cutAtHeadings(p.body, 3);
-      return { ...p, intro: sub.before, subsections: sub.parts };
+    parts: matches.map((m, i) => {
+      const body = source.slice(m.end, i + 1 < matches.length ? matches[i + 1].index : source.length).trim();
+      const sub = level < 3 ? buildTree(body, (level + 1) as DescriptionHeadingLevel) : { before: body, parts: [] };
+      return { title: m.title, headingHtml: m.raw, level, body, intro: sub.before, subsections: sub.parts };
     }),
   };
 }
 
-/** Choix de la fenêtre : H2 (indices) et H3 ([indice du H2, indice du H3 dans sa section]). */
+export function splitDescriptionSections(html?: string | null): DescriptionSections {
+  const { before, parts } = buildTree(html ?? '', 1);
+  return { preContent: before, sections: parts };
+}
+
+/** Clé d'un chemin (« 0 », « 0.1 », « 0.1.2 ») : identifie un titre de l'arbre (fenêtre, API, contenus). */
+export const descriptionPathKey = (path: number[]) => path.join('.');
+
+/** Choix de la fenêtre : chemins des titres à éclater (absent = tout le premier niveau). */
 export interface DescriptionSplitSelection {
-  sections?: number[];
-  subsections?: [number, number][];
+  paths?: number[][];
 }
 
 /** Corps de POST /items/:id/split : choix de la fenêtre + destination des contenus déplacés (absents = restent). */
 export interface DescriptionSplitRequest extends DescriptionSplitSelection {
-  contents?: { contentId: string; section: number; subsection?: number }[];
+  contents?: { contentId: string; path: number[] }[];
 }
 
 export interface DescriptionSplitChild {
   title: string;
   description: string | null;
-  /** Indice du H2 d'origine (et du H3 pour un sous-élément de niveau 2) : destination des contenus déplacés. */
-  section: number;
-  subsection?: number;
-  /** Sous-éléments issus des H3 choisis (vide pour un H3). */
+  /** Chemin du titre d'origine : destination des contenus déplacés. */
+  path: number[];
+  /** Sous-éléments issus des sous-titres choisis. */
   children: DescriptionSplitChild[];
 }
 
@@ -101,23 +96,26 @@ export interface DescriptionSplitPlan {
 
 export function planDescriptionSplit(html: string | null | undefined, selection?: DescriptionSplitSelection): DescriptionSplitPlan {
   const { preContent, sections } = splitDescriptionSections(html);
-  const keep = selection?.sections ? new Set(selection.sections) : null;
-  const subKeep = new Set((selection?.subsections ?? []).map(([s, sub]) => `${s}.${sub}`));
+  const chosen = selection?.paths ? new Set(selection.paths.map(descriptionPathKey)) : null;
+  const isChosen = (path: number[]) => (chosen ? chosen.has(descriptionPathKey(path)) : path.length === 1);
+
+  const planNode = (s: DescriptionSection, path: number[]): DescriptionSplitChild => {
+    const own = [s.intro];
+    const children: DescriptionSplitChild[] = [];
+    s.subsections.forEach((sub, j) => {
+      const subPath = [...path, j];
+      if (isChosen(subPath)) children.push(planNode(sub, subPath));
+      else own.push(sub.headingHtml + sub.body);
+    });
+    const description = children.length > 0 ? own.filter(Boolean).join('') : s.body;
+    return { title: s.title || 'Sans titre', description: description || null, path, children };
+  };
+
   const remaining = [preContent];
   const children: DescriptionSplitChild[] = [];
   sections.forEach((s, i) => {
-    if (keep && !keep.has(i)) { remaining.push(s.headingHtml + s.body); return; }
-    const own = [s.intro];
-    const subChildren: DescriptionSplitChild[] = [];
-    s.subsections.forEach((sub, j) => {
-      if (subKeep.has(`${i}.${j}`)) {
-        subChildren.push({ title: sub.title || 'Sans titre', description: sub.body || null, section: i, subsection: j, children: [] });
-      } else {
-        own.push(sub.headingHtml + sub.body);
-      }
-    });
-    const description = subChildren.length > 0 ? own.filter(Boolean).join('') : s.body;
-    children.push({ title: s.title || 'Sans titre', description: description || null, section: i, children: subChildren });
+    if (isChosen([i])) children.push(planNode(s, [i]));
+    else remaining.push(s.headingHtml + s.body);
   });
   const parentDescription = remaining.filter(Boolean).join('');
   return { parentDescription: parentDescription || null, children };

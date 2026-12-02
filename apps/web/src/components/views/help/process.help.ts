@@ -107,8 +107,14 @@ const elements: HelpElements = {
   },
   reorganize: {
     title: 'Réorganiser en processus',
-    short: 'Ranger les éléments placés en colonnes, de gauche à droite, selon leurs liens « Bloque » et « Permet » ; chaque élément reste dans son couloir (remplace la disposition actuelle pour tous les membres)',
-    text: 'Range les éléments placés en colonnes, de gauche à droite, selon leurs liens « Bloque » et « Permet », chacun dans son couloir ; un couloir écarté est remis dans la pile. La nouvelle disposition est partagée avec tous les membres.',
+    short: 'Ranger les éléments placés en colonnes, de gauche à droite, selon leurs liens ; chaque élément reste dans son couloir (remplace la disposition actuelle pour tous les membres)',
+    text: 'Range les éléments placés en colonnes, de gauche à droite, selon leurs liens, chacun dans son couloir ; un couloir écarté est remis dans la pile. « Bloque » et « Permet » fixent d\'abord l\'ordre ; « Pilote » et « Lié à » le complètent, sauf un lien qui revient en arrière (par exemple de la fin d\'une chaîne vers son début), qui est ignoré pour le rangement. La nouvelle disposition est partagée avec tous les membres.',
+    changes: [{
+      id: 'process-reorganize-all-links',
+      kind: 'evolution',
+      text: '« Réorganiser en processus » tient maintenant compte aussi des liens « Pilote » et « Lié à » : une chaîne d\'éléments reliés se range sur une même ligne, de gauche à droite.',
+      date: '2026-12-02',
+    }],
     target: '[data-tour="process-reorganize"]',
     noZone: true,
     side: 'bottom',

@@ -11,9 +11,9 @@
  * liste et dÃ©tail renvoient assignmentReceipt (computeAssignmentReceipts) â€” cf. utils/assignment.ts.
  * Verrou de sÃ©ance (copies lockedAt) : cf. utils/itemLock.ts â€” PATCH (organisation seule), DELETE (OWNER),
  * split refusÃ©, propagation de statut ignore les enfants verrouillÃ©s.
- * Split (2026-11-26, H2 + H3 + contenus 2026-11-27) : corps optionnel { sections, subsections, contents } = H2, H3 et
- * destinations de contenus choisis dans la modale « Éclater » ; découpage par planDescriptionSplit (@spok/shared), les
- * H2 non choisis restent dans la description, les H3 choisis deviennent sous-éléments de leur H2.
+ * Split (2026-11-26, contenus 2026-11-27, arbre H1 › H2 › H3 2026-12-02) : corps optionnel { paths, contents } = titres
+ * (chemins) et destinations de contenus choisis dans la modale « Éclater » ; découpage par planDescriptionSplit
+ * (@spok/shared), les titres non choisis restent dans la description de leur parent.
  * CommunautÃ© publique = visibility !== 'PRIVATE' uniquement (isPublic dÃ©prÃ©ciÃ©, jamais lu).
  * DELETE (2026-11-21) : l'Ã©tat « before » de l'audit porte aussi contents et secrets (chiffrÃ©s) de chaque Ã©lÃ©ment
  * supprimÃ©, lus AVANT la cascade â€” la restauration les recrÃ©e (utils/itemContentCopy.ts, utils/itemSecrets.ts).
@@ -77,7 +77,8 @@ const CONTENTS_LIST_SELECT = {
 };
 import { statusForType, syncQuestionAfterStatus } from '../utils/question.js';
 import { invisibleTagIds } from '../utils/tagScope.js';
-import { ITEM_TYPES, isItemType, statusAllowedForType, defaultStatusForType, cleanExternalRefs, externalRefsError, splitDescriptionSections, planDescriptionSplit, ITEM_CONTENTS_MAX } from '@spok/shared';
+import { ITEM_TYPES, isItemType, statusAllowedForType, defaultStatusForType, cleanExternalRefs, externalRefsError, splitDescriptionSections, planDescriptionSplit, descriptionPathKey, ITEM_CONTENTS_MAX, PRIORITY_MIN, PRIORITY_MAX } from '@spok/shared';
+import type { DescriptionSplitChild } from '@spok/shared';
 
 // Â« Pas de statut Â» = null, jamais chaÃ®ne vide (le filtre status=none cherche null) â€” le web envoie '' Ã  la crÃ©ation.
 const statusField = z.string().nullable().optional().transform((v) => (v === '' ? null : v));
@@ -97,7 +98,7 @@ const createItemSchema = z.object({
   description: z.string().optional(),
   content: z.record(z.unknown()).optional(),
   status: statusField,
-  priority: z.number().int().min(1).max(4).optional(),
+  priority: z.number().int().min(PRIORITY_MIN).max(PRIORITY_MAX).optional(),
   dueDate: z.string().datetime().optional(),
   startDate: z.string().datetime().optional(),
   endDate: z.string().datetime().optional(),
@@ -114,7 +115,7 @@ const updateItemSchema = z.object({
   description: z.string().nullable().optional(),
   content: z.record(z.unknown()).optional(),
   status: statusField,
-  priority: z.number().int().min(1).max(4).nullable().optional(),
+  priority: z.number().int().min(PRIORITY_MIN).max(PRIORITY_MAX).nullable().optional(),
   dueDate: z.string().datetime().nullable().optional(),
   startDate: z.string().datetime().nullable().optional(),
   endDate: z.string().datetime().nullable().optional(),
@@ -775,9 +776,10 @@ export const itemsRoutes: FastifyPluginAsync = async (fastify) => {
         const current = updateData.status !== undefined ? updateData.status : existingItem.status;
         let normalized = statusForType(finalType, current);
         // Changement de type d'un élément sans statut : statut par défaut du nouveau type (registre, 2026-11-25) —
-        // jamais quand on choisit soi-même « Non défini » sans changer de type
+        // seulement si la requête n'envoie pas de statut ; un statut envoyé, même null (« Non défini » choisi), est
+        // respecté (2026-12-02)
         const typeChanged = updateData.type !== undefined && updateData.type !== existingItem.type;
-        if (typeChanged && (!normalized || normalized === 'undefined')) {
+        if (typeChanged && updateData.status === undefined && (!normalized || normalized === 'undefined')) {
           normalized = defaultStatusForType(finalType, await statusesOfSpace(fastify.prisma, existingItem.spaceId)) ?? normalized;
         }
         if (normalized !== current) updateData.status = normalized;
@@ -997,11 +999,11 @@ export const itemsRoutes: FastifyPluginAsync = async (fastify) => {
     }
   );
 
-  // Split item description by headings into child items (premier niveau H2, demande Thomas 2026-11-27)
-  // Corps optionnel : sections (indices des H2 choisis ; absent = tous), subsections ([h2, h3] devenant sous-éléments
-  // de leur H2 ; absent = aucun, les H3 restent dans la description du H2), contents ({ contentId, section, subsection? } :
-  // contenu déplacé vers ce sous-élément ; absent = tous restent sur l'élément d'origine — règle item-split-keeps-contents).
-  // Les H2 non choisis restent dans la description, titre compris (planDescriptionSplit, @spok/shared — règle item-split-sections).
+  // Split item description by headings into child items (arbre H1 › H2 › H3, premier niveau = titre le plus haut présent,
+  // H1 ajouté 2026-12-02). Corps optionnel : paths (chemins des titres choisis, [i] premier niveau, [i, j] sous-titre… ;
+  // absent = tout le premier niveau, aucun sous-titre), contents ({ contentId, path } : contenu déplacé vers ce sous-élément ;
+  // absent = tous restent sur l'élément d'origine — règle item-split-keeps-contents). Les titres non choisis restent dans
+  // la description de leur parent, titre compris (planDescriptionSplit, @spok/shared — règle item-split-sections).
   fastify.post<{ Params: { spaceId: string; id: string }; Body: unknown }>('/:id/split', { preHandler: [fastify.authenticate] }, async (request, reply) => {
     const membership = await checkSpaceAccess(fastify.prisma, request.user.userId, request.params.spaceId, request.isAdminMode);
     if (!membership) return reply.notFound('Space not found');
@@ -1014,30 +1016,26 @@ export const itemsRoutes: FastifyPluginAsync = async (fastify) => {
     if (isLocked(item)) return reply.forbidden(LOCKED_MESSAGE);
     if (!item.description) return reply.badRequest('Item has no description');
 
-    // Découpage H2 (+ H3 choisis) : source unique partagée avec l'aperçu de la modale
-    const index = z.number().int().min(0);
+    // Découpage par arbre de titres (chemins choisis) : source unique partagée avec l'aperçu de la modale
+    const path = z.array(z.number().int().min(0)).min(1).max(3);
     const bodyParsed = z.object({
-      sections: z.array(index).optional(),
-      subsections: z.array(z.tuple([index, index])).optional(),
-      contents: z.array(z.object({ contentId: z.string().min(1).max(64), section: index, subsection: index.optional() })).max(ITEM_CONTENTS_MAX).optional(),
+      paths: z.array(path).max(500).optional(),
+      contents: z.array(z.object({ contentId: z.string().min(1).max(64), path })).max(ITEM_CONTENTS_MAX).optional(),
     }).safeParse(request.body ?? {});
     if (!bodyParsed.success) return reply.badRequest('Invalid sections');
     const { sections: allSections } = splitDescriptionSections(item.description);
-    if (allSections.length === 0) return reply.badRequest('No H2 headings found in description');
-    const plan = planDescriptionSplit(item.description, {
-      sections: bodyParsed.data.sections,
-      subsections: bodyParsed.data.subsections as [number, number][] | undefined,
-    });
+    if (allSections.length === 0) return reply.badRequest('No headings found in description');
+    const plan = planDescriptionSplit(item.description, { paths: bodyParsed.data.paths });
     if (plan.children.length === 0) return reply.badRequest('No section selected');
     const preContent = plan.parentDescription;
 
     // Contenus à déplacer : chacun doit appartenir à l'élément et viser un sous-élément créé (vérifié avant toute écriture)
-    const keyOf = (section: number, subsection?: number) => (subsection === undefined ? `${section}` : `${section}.${subsection}`);
-    const plannedKeys = new Set(plan.children.flatMap((c) => [keyOf(c.section), ...c.children.map((g) => keyOf(g.section, g.subsection))]));
+    const flatten = (nodes: DescriptionSplitChild[]): DescriptionSplitChild[] => nodes.flatMap((n) => [n, ...flatten(n.children)]);
+    const plannedKeys = new Set(flatten(plan.children).map((c) => descriptionPathKey(c.path)));
     const moves = bodyParsed.data.contents ?? [];
     const moveIds = [...new Set(moves.map((m) => m.contentId))];
     if (moveIds.length !== moves.length) return reply.badRequest('Contenu cité deux fois');
-    if (moves.some((m) => !plannedKeys.has(keyOf(m.section, m.subsection)))) return reply.badRequest('Destination de contenu invalide');
+    if (moves.some((m) => !plannedKeys.has(descriptionPathKey(m.path)))) return reply.badRequest('Destination de contenu invalide');
     const movedContents = moveIds.length > 0
       ? await fastify.prisma.itemContent.findMany({ where: { id: { in: moveIds }, itemId: item.id } })
       : [];
@@ -1065,26 +1063,25 @@ export const itemsRoutes: FastifyPluginAsync = async (fastify) => {
         } as any,
       });
 
-    // Création dans l'ordre : chaque H2, puis ses H3 choisis sous lui
+    // Création dans l'ordre des titres : chaque sous-élément, puis ses sous-titres choisis sous lui (récursif)
     const children: any[] = [];
     const createdIds = new Map<string, string>();
-    for (const child of plan.children) {
-      const created = await createChild(child, item.id, nextPosition++);
-      children.push(created);
-      createdIds.set(keyOf(child.section), created.id);
-      let subPosition = 0;
-      for (const sub of child.children) {
-        const createdSub = await createChild(sub, created.id, subPosition++);
-        children.push(createdSub);
-        createdIds.set(keyOf(sub.section, sub.subsection), createdSub.id);
+    const createTree = async (nodes: DescriptionSplitChild[], parentId: string, startPosition: number) => {
+      let position = startPosition;
+      for (const node of nodes) {
+        const created = await createChild(node, parentId, position++);
+        children.push(created);
+        createdIds.set(descriptionPathKey(node.path), created.id);
+        await createTree(node.children, created.id, 0);
       }
-    }
+    };
+    await createTree(plan.children, item.id, nextPosition);
 
     // Déplacement des contenus choisis (comme POST /contents/:id/move : rien n'est recopié, journal sur les deux éléments)
     const positions = new Map<string, number>();
     for (const move of moves) {
       const content = movedContents.find((c: any) => c.id === move.contentId)!;
-      const targetId = createdIds.get(keyOf(move.section, move.subsection))!;
+      const targetId = createdIds.get(descriptionPathKey(move.path))!;
       const posKey = `${targetId}:${content.kind}`;
       const position = positions.get(posKey) ?? 0;
       positions.set(posKey, position + 1);

@@ -87,7 +87,13 @@ export const elements = {
   description: {
     title: 'Description',
     short: 'Le texte de l\'élément.',
-    text: 'Éditeur riche : texte formaté, liens, images, @mentions de membres et #références d\'items.',
+    text: 'Éditeur riche : texte formaté, liens, images, @mentions de membres et #références d\'items. Titres de niveau 1, 2 et 3 (boutons de la barre ou « / » puis « Titre 1 », « Titre 2 », « Titre 3 »), affichés en bleu ; « Éclater en sous-éléments » découpe la description selon ces titres.',
+    changes: [{
+      id: 'editor-heading-1-blue',
+      kind: 'evolution',
+      text: 'L\'éditeur propose maintenant le titre de niveau 1, en plus des niveaux 2 et 3. Les titres s\'affichent en bleu, pour les distinguer d\'un texte en gras.',
+      date: '2026-12-02',
+    }],
     target: '[data-tour="item-description"]',
     noZone: true,
     side: 'right',
@@ -184,11 +190,16 @@ export const elements = {
   references: {
     title: 'Références externes',
     short: 'Les identifiants de l\'élément dans d\'autres outils.',
-    text: 'Notez où l\'élément existe ailleurs, sur une ligne : « Appli1 : Réf1 | appli2 : réf2 » — le nom de l\'outil, deux-points, la référence, et une barre verticale entre deux références (ex. « Jira : PROJ-12 | Salesforce : 0000575747 »). Enregistrées avec « Enregistrer », affichées avec le nom de l\'outil en gras, reprises dans le mode Lire et « Copier la fiche », et retrouvées par la recherche (une partie suffit).',
+    text: 'Juste sous le titre, notez où l\'élément existe ailleurs, sur une ligne : « Appli1 : Réf1 | appli2 : réf2 » — le nom de l\'outil, deux-points, la référence, et une barre verticale entre deux références (ex. « Jira : PROJ-12 | Salesforce : 0000575747 »). Enregistrées avec « Enregistrer », affichées avec le nom de l\'outil en gras, reprises dans le mode Lire et « Copier la fiche », et retrouvées par la recherche (une partie suffit).',
     target: '[data-tour="item-external-refs"]',
     noZone: true,
     side: 'left',
     changes: [{
+      id: 'item-external-refs-under-title',
+      kind: 'evolution',
+      text: 'Les références externes s\'affichent maintenant juste sous le titre de la fiche, en mode Modifier comme en lecture.',
+      date: '2026-12-02',
+    }, {
       id: 'item-external-refs',
       kind: 'new',
       text: 'Nouveau champ « Références externes » (fiche complète) : notez les identifiants de l\'élément dans d\'autres outils, « Jira : PROJ-12 | Salesforce : 0000575747 », et retrouvez-le par la recherche.',

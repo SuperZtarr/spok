@@ -1,5 +1,6 @@
 /*
- * Éditeur riche TipTap : gras/listes/titres/liens/images (upload R2), @mentions, collage d'images.
+ * Éditeur riche TipTap : gras/listes/titres H1 à H3 (bleus, tailwind.config.js)/liens/images (upload R2), @mentions,
+ * collage d'images. Titres : bouton et commande « / » par niveau ; « Éclater » découpe la description selon eux.
  * Utilisé pour descriptions d'items et contributions.
  *
  * Dimensionnement vertical (priorité décroissante) :
@@ -31,6 +32,7 @@ import {
   Italic,
   Underline as UnderlineIcon,
   Strikethrough,
+  Heading1,
   Heading2,
   Heading3,
   List,
@@ -124,6 +126,7 @@ interface SlashCommandItem {
 }
 
 const SLASH_COMMANDS: SlashCommandItem[] = [
+  { title: 'Titre 1', command: (editor) => editor.chain().focus().toggleHeading({ level: 1 }).run() },
   { title: 'Titre 2', command: (editor) => editor.chain().focus().toggleHeading({ level: 2 }).run() },
   { title: 'Titre 3', command: (editor) => editor.chain().focus().toggleHeading({ level: 3 }).run() },
   { title: 'Liste a puces', command: (editor) => editor.chain().focus().toggleBulletList().run() },
@@ -283,7 +286,7 @@ export function RichTextEditor({ content, onChange, placeholder, editable = true
   const extensions = useMemo(() => {
     const exts: any[] = [
       StarterKit.configure({
-        heading: { levels: [2, 3] },
+        heading: { levels: [1, 2, 3] },
         codeBlock: false, // replaced by CodeBlockLowlight
         link: false, // added explicitly below with custom config
         underline: false, // added explicitly below
@@ -480,7 +483,14 @@ export function RichTextEditor({ content, onChange, placeholder, editable = true
 
         <div className="w-px h-5 bg-border mx-1" />
 
-        {/* Headings */}
+        {/* Headings (H1 ajouté 2026-12-02 : « Éclater » découpe par H1 › H2 › H3) */}
+        <ToolbarButton
+          onClick={() => editor.chain().focus().toggleHeading({ level: 1 }).run()}
+          isActive={editor.isActive('heading', { level: 1 })}
+          title="Titre 1"
+        >
+          <Heading1 size={iconSize} />
+        </ToolbarButton>
         <ToolbarButton
           onClick={() => editor.chain().focus().toggleHeading({ level: 2 }).run()}
           isActive={editor.isActive('heading', { level: 2 })}
