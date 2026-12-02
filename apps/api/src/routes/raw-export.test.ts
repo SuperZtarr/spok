@@ -1,5 +1,6 @@
-/* Droits des routes de l'export brut (routes/raw-export.ts) : export refusé sans accès, e-mails seulement pour un OWNER,
-   import sous un espace = écriture sur le parent, à la racine = membre de la communauté, fichier invalide → 400 lisible,
+/* Droits des routes de l'export brut (routes/raw-export.ts) : export refusé sans accès, e-mails seulement pour un OWNER
+   de chaque espace exporté, import sous un espace = écriture sur le parent ET membre de sa communauté, à la racine =
+   membre de la communauté, fichier invalide → 400 lisible,
    aperçu par défaut (rien d'écrit sans dryRun: false). La logique d'export/import est testée dans utils/rawExport.test.ts. */
 import { describe, it, expect, beforeEach, vi } from 'vitest'
 import Fastify, { type FastifyInstance } from 'fastify'
@@ -57,6 +58,39 @@ describe('routes raw-export', () => {
     expect(res.headers['content-type']).toContain('application/xml')
     expect(res.body).toContain('<spokExport>')
     expect(res.body).not.toContain('alice@x.fr')
+  })
+
+  it('export : pas d\'e-mails si l\'appelant n\'est pas propriétaire d\'un sous-espace', async () => {
+    prisma.spaceMembership.findUnique.mockImplementation(async ({ where }: any) =>
+      ({ role: where.userId_spaceId.spaceId === 's1' ? 'OWNER' : 'MEMBER' }))
+    prisma.space.findUnique.mockResolvedValue({ communityId: null })
+    prisma.space.findMany.mockImplementation(async ({ where }: any) => {
+      if (where.parentId === 's1') return [{ id: 's2' }]
+      if (where.id?.in) return [{ id: 's1', parentId: null, name: 'S', position: 0 }, { id: 's2', parentId: 's1', name: 'T', position: 0 }]
+      return []
+    })
+    prisma.item.findMany.mockResolvedValue([{
+      id: 'i1', spaceId: 's2', type: 'TASK', title: 'T', position: 0, createdAt: new Date(), updatedAt: new Date(), createdById: 'u1',
+      tags: [], externalRefs: [], contents: [], question: null, questionOptions: [], articleBlocks: [], processLanes: [], processNodes: [],
+    }])
+    prisma.itemRelation.findMany.mockResolvedValue([])
+    prisma.contribution.findMany.mockResolvedValue([])
+    prisma.user.findMany.mockResolvedValue([{ id: 'u1', name: 'Alice', email: 'alice@x.fr' }])
+    const res = await app.inject({ method: 'GET', url: '/spaces/s1/raw-export', headers: auth })
+    expect(res.statusCode).toBe(200)
+    expect(res.body).not.toContain('alice@x.fr')
+  })
+
+  it('import sous un espace : refusé hors de la communauté du parent', async () => {
+    prisma.space.findUnique.mockResolvedValue({ type: 'GROUP', communityId: 'com' })
+    prisma.spaceMembership.findUnique.mockResolvedValue({ role: 'MEMBER' })
+    prisma.communityMembership.findUnique.mockResolvedValue(null)
+    prisma.user.findUnique.mockResolvedValue({ globalRole: 'USER' })
+    const res = await app.inject({
+      method: 'POST', url: '/spaces/raw-import', headers: auth,
+      payload: { format: 'json', content: minimal, parentSpaceId: 'p1' },
+    })
+    expect(res.statusCode).toBe(403)
   })
 
   it('import sous un espace : refusé à un lecteur', async () => {

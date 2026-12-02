@@ -1,11 +1,13 @@
 /*
  * Routes de l'export brut réimportable (« Données brutes », décision Thomas 2026-11-27) — logique dans utils/rawExport.ts.
  *   GET  /spaces/:id/raw-export?format=json|xml : l'espace et ses sous-espaces lisibles par l'appelant (lecture suffit).
- *        E-mails des personnes écrits seulement pour un rôle OWNER (propriétaire, propriétaire de la communauté, mode
- *        admin — règle members-email-scope) : sans eux, l'import ne rapproche pas les personnes.
+ *        E-mails des personnes écrits seulement si l'appelant est OWNER (propriétaire, propriétaire de la communauté, mode
+ *        admin — règle members-email-scope) de CHAQUE espace exporté, sous-espaces compris (2026-12-02) : sans eux,
+ *        l'import ne rapproche pas les personnes.
  *   POST /spaces/raw-import : { format, content (texte du fichier), communityId? | parentSpaceId?, dryRun }.
  *        Droits = ceux de la création d'un espace : sous un espace → écriture (OWNER/MEMBER) sur cet espace de groupe ;
- *        racine d'une communauté → membre de la communauté (ou admin en mode admin). dryRun = aperçu, rien n'est écrit.
+ *        racine d'une communauté → membre de la communauté (ou admin en mode admin) ; dans les deux cas l'appelant doit
+ *        être membre de la communauté de destination (2026-12-02). dryRun = aperçu, rien n'est écrit.
  *        Erreur de contenu du fichier → 400 avec un message lisible (RawImportError).
  * Enregistré dans index.ts sous le préfixe /spaces.
  */
@@ -35,9 +37,14 @@ export const rawExportRoutes: FastifyPluginAsync = async (fastify) => {
       const access = await checkSpaceAccess(fastify.prisma, userId, request.params.id, request.isAdminMode);
       if (!access) return reply.notFound('Space not found');
 
-      const spaceIds = await readableSpaceTree(fastify.prisma, request.params.id,
-        async (id) => !!(await checkSpaceAccess(fastify.prisma, userId, id, request.isAdminMode)));
-      const doc = await buildRawExport(fastify.prisma, spaceIds, { includeEmails: access.role === 'OWNER' });
+      // E-mails seulement si l'appelant est OWNER de chaque espace exporté (pas seulement de la racine)
+      let ownerOfAll = access.role === 'OWNER';
+      const spaceIds = await readableSpaceTree(fastify.prisma, request.params.id, async (id) => {
+        const a = await checkSpaceAccess(fastify.prisma, userId, id, request.isAdminMode);
+        if (a && a.role !== 'OWNER') ownerOfAll = false;
+        return !!a;
+      });
+      const doc = await buildRawExport(fastify.prisma, spaceIds, { includeEmails: ownerOfAll });
       const mime = RAW_EXPORT_FILE_FORMATS.find((f) => f.id === format)!.mimeType;
       return reply.type(`${mime}; charset=utf-8`).send(serializeRawExport(doc, format));
     },
@@ -67,14 +74,17 @@ export const rawExportRoutes: FastifyPluginAsync = async (fastify) => {
       } else {
         const community = await fastify.prisma.community.findUnique({ where: { id: body.communityId! }, select: { id: true } });
         if (!community) return reply.notFound('Communauté introuvable');
+        communityId = body.communityId!;
+      }
+      // Membre de la communauté de destination, sous un espace comme à la racine (même règle que POST /spaces)
+      if (communityId) {
         const membership = await fastify.prisma.communityMembership.findUnique({
-          where: { userId_communityId: { userId, communityId: body.communityId! } },
+          where: { userId_communityId: { userId, communityId } },
         });
         if (!membership) {
           const user = await fastify.prisma.user.findUnique({ where: { id: userId }, select: { globalRole: true } });
           if (!(user?.globalRole === 'ADMIN' && request.isAdminMode)) return reply.forbidden('You are not a member of this community');
         }
-        communityId = body.communityId!;
       }
 
       try {

@@ -10,7 +10,7 @@ _(aucun lot en attente)_
 
 ## EN COURS
 
-- 2026-12-02 — MEP : 6 lots (session partagée entre onglets ; filtres Priorités / Assignés et registre des priorités ; fiche Ctrl+S, statut au changement de type, adresses, références sous le titre ; éclater H1 › H2 › H3 et réorganisation du Process ; envoi de fichiers 500 / .md ; vues en colonnes). Annonces datées. Typecheck OK, TNR 3289/3289. Toujours en attente de Thomas : 2 failles de raw-export.ts (communauté du parent à l'import, e-mails des sous-espaces à l'export).
+- 2026-12-02 — MEP : 6 lots (session partagée entre onglets ; filtres Priorités / Assignés et registre des priorités ; fiche Ctrl+S, statut au changement de type, adresses, références sous le titre ; éclater H1 › H2 › H3 et réorganisation du Process ; envoi de fichiers 500 / .md ; vues en colonnes). Annonces datées. Typecheck OK, TNR 3289/3289. 2 failles de raw-export.ts corrigées à la demande de Thomas (import sous un espace : membre de la communauté exigé ; export : e-mails seulement si OWNER de chaque espace exporté), tests 8/8.
  2026-12-02 — Session partagée entre onglets (bug cmx4ge1c201tkyzo5seoqsfzi) : inscrit PRÊT POUR MEP, NON COMMITÉ.
 - 2026-12-02 — Éclater H1/H2/H3 + après Absorber, réorganisation Process, titres bleus : inscrit PRÊT POUR MEP, NON COMMITÉ.
 - 2026-12-02 — Vues en colonnes (barre horizontale, colonnes vides masquables, largeur, cadre priorité/statut) : inscrit PRÊT POUR MEP, NON COMMITÉ.
