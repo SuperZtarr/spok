@@ -1,12 +1,13 @@
 /* Barre de filtres de la page Tâches globales : types, statuts (sans les issues réservées aux questions), priorités, dates, mes tâches.
-   Types proposés : registre des types (TYPE_FILTER_OPTIONS), jamais de liste locale. */
+   Types proposés : registre des types (TYPE_FILTER_OPTIONS), jamais de liste locale.
+   Priorités proposées : registre PRIORITY_REGISTRY (@spok/shared, 2026-12-02), jamais de liste locale. */
 import { useState, useMemo } from 'react';
 import { useQuery } from '@tanstack/react-query';
 import { Check, Search, X, SlidersHorizontal } from 'lucide-react';
 import { spacesApi, communitiesApi } from '../lib/api';
 import { Input } from './ui/Input';
 import { TYPE_FILTER_OPTIONS } from '../constants/ui';
-import { DEFAULT_STATUSES } from '@spok/shared';
+import { DEFAULT_STATUSES, PRIORITY_REGISTRY } from '@spok/shared';
 import type { GlobalTaskFilterState } from '../hooks/useGlobalTaskFilters';
 
 const DUE_DATE_OPTIONS: { id: string; label: string; color: string }[] = [
@@ -94,12 +95,8 @@ const statusOptions = DEFAULT_STATUSES
     color: `${s.color} ${s.borderColor.split(' ')[0]}`,
   }));
 
-const priorityOptions = [
-  { id: '4', label: 'Urgente', color: 'bg-red-100 text-red-800 border-red-300' },
-  { id: '3', label: 'Haute', color: 'bg-orange-100 text-orange-800 border-orange-300' },
-  { id: '2', label: 'Normale', color: 'bg-blue-100 text-blue-800 border-blue-300' },
-  { id: '1', label: 'Basse', color: 'bg-gray-100 text-gray-600 border-gray-300' },
-];
+// Dérivé du registre des priorités (@spok/shared PRIORITY_REGISTRY, 2026-12-02)
+const priorityOptions = PRIORITY_REGISTRY.map((p) => ({ id: String(p.value), label: p.label, color: `${p.badge} ${p.badgeBorder}` }));
 
 interface GlobalTaskFilterBarProps {
   filters: GlobalTaskFilterState;

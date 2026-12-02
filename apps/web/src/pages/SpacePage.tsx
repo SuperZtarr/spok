@@ -34,6 +34,9 @@
  * Filtre Tags de la barre (tagFilter, 2026-11-11) : appliqué ici seulement — en Filtre par filterBySearch (élément
  * gardé s'il porte l'un des tags cochés), en Aperçu par searchMatchIds (correspond à la recherche ET aux tags) que
  * toutes les vues estompent déjà ; aucune vue ne compare les tags elle-même. Tags proposés : ['tags', spaceId].
+ * Filtres Assignés et Priorités (2026-12-02) : même chemin que les tags (matchesTextAndTags) ; assignés proposés =
+ * ceux présents dans l'espace (assigneeOptions). Recherche : titre, description, contenus et références externes
+ * (matchesSearchText, lib/itemHighlight.ts).
  * Vue Tags (TagsView, 2026-11-11) : vue en Filtre (isFlatView), reçoit tagOptions, actions.handleSetTags et handleBulkTags,
  * et handleCreateTag (champ « Nouveau tag », tag de l'espace, 2026-11-13).
  * Vue Bugs retirée (2026-11-11) : une vue inconnue (?view=, vue mémorisée, vue de l'espace) ouvre la Liste (knownViewOr).
@@ -61,7 +64,7 @@ import {
   Loader2,
 } from 'lucide-react';
 import { spacesApi, itemsApi, communitiesApi, tagsApi, ApiError } from '../lib/api';
-import { matchesTags } from '../lib/itemHighlight';
+import { matchesTags, matchesAssignees, matchesPriorities, matchesSearchText, assigneeOptions } from '../lib/itemHighlight';
 import { useTreeDropPosition } from '../lib/useTreeDropPosition';
 import { SpaceUnavailable } from '../components/SpaceUnavailable';
 import type { Item, ItemType } from '@spok/shared';
@@ -122,7 +125,6 @@ import { ItemPartsPickModal } from '../components/ItemPartsPickModal';
 import { MergeItemModal } from '../components/MergeItemModal';
 
 import { TYPE_ICONS, getTypeColor } from '../constants/ui';
-import { stripMarkup } from '../lib/bbcode';
 import { articleReturnState, isComposing, itemUrl, parseItemMode, processPageUrl, ITEM_MODE_PARAM, type ItemOpenMode } from '../lib/itemOpenMode';
 
 // Extracted components and hooks
@@ -169,6 +171,8 @@ export function SpacePage() {
   const [filter, setFilter] = useState<ItemType[]>([]);
   const [statusFilter, setStatusFilter] = useState<string[]>([]);
   const [tagFilter, setTagFilter] = useState<string[]>([]);
+  const [assigneeFilter, setAssigneeFilter] = useState<string[]>([]);
+  const [priorityFilter, setPriorityFilter] = useState<string[]>([]);
   const [treeSort, setTreeSort] = useState<TreeSort>(() => {
     const saved = spaceId ? sessionStorage.getItem(`space-treeSort-${spaceId}`) : null;
     return (saved as TreeSort | null) ?? 'manual';
@@ -444,24 +448,31 @@ const { startViewTour, pulseHelp } = useViewOnboarding(viewMode);
   // --- Search ---
   // Recherche texte ET tags cochés (filtre Tags, 2026-11-11) — les types et statuts passent par l'API ou highlightType/Status
   const activeTagFilter = tagFilter.length > 0 ? tagFilter : undefined;
+  const activeAssigneeFilter = assigneeFilter.length > 0 ? assigneeFilter : undefined;
+  const activePriorityFilter = priorityFilter.length > 0 ? priorityFilter : undefined;
+  // Critères comparés ici (texte, tags, assignés, priorités) ; types et statuts passent par l'API ou highlightType/Status
+  const hasClientCriteria = !!(searchQuery.trim() || activeTagFilter || activeAssigneeFilter || activePriorityFilter);
   const matchesTextAndTags = useCallback((item: Item): boolean => {
-    const query = searchQuery.trim().toLowerCase();
-    if (query && !(item.title.toLowerCase().includes(query) || stripMarkup(item.description || '').toLowerCase().includes(query))) return false;
+    if (!matchesSearchText(searchQuery.trim().toLowerCase(), item)) return false;
+    if (activeAssigneeFilter && !matchesAssignees(activeAssigneeFilter, item)) return false;
+    if (activePriorityFilter && !matchesPriorities(activePriorityFilter, item.priority)) return false;
     return !activeTagFilter || matchesTags(activeTagFilter, item.tags);
-  }, [searchQuery, activeTagFilter]);
+  }, [searchQuery, activeTagFilter, activeAssigneeFilter, activePriorityFilter]);
 
-  // Vues en Filtre : ne garde que les éléments qui correspondent au texte et aux tags (rien en Aperçu)
+  // Vues en Filtre : ne garde que les éléments qui correspondent aux critères comparés ici (rien en Aperçu)
   const filterBySearch = useCallback((items: Item[] | undefined): Item[] => {
     if (!items) return [];
-    if ((!searchQuery.trim() && !activeTagFilter) || isHighlightMode) return items;
+    if (!hasClientCriteria || isHighlightMode) return items;
     return items.filter(matchesTextAndTags);
-  }, [searchQuery, activeTagFilter, isHighlightMode, matchesTextAndTags]);
+  }, [hasClientCriteria, isHighlightMode, matchesTextAndTags]);
 
-  // Vues en Aperçu : éléments mis en évidence (texte ET tags) ; les autres sont estompés par chaque vue
+  // Vues en Aperçu : éléments mis en évidence (texte, tags, assignés, priorités) ; les autres sont estompés par chaque vue
   const searchMatchIds = useMemo((): Set<string> | undefined => {
-    if (!searchQuery.trim() && !activeTagFilter) return undefined;
+    if (!hasClientCriteria) return undefined;
     return new Set(allItems.filter(matchesTextAndTags).map((item: Item) => item.id));
-  }, [searchQuery, activeTagFilter, allItems, matchesTextAndTags]);
+  }, [hasClientCriteria, allItems, matchesTextAndTags]);
+  // Assignés proposés au filtre : ceux présents dans l'espace (comptes et noms libres)
+  const assigneeFilterOptions = useMemo(() => assigneeOptions(allItems), [allItems]);
 
   // Tags proposés au filtre : ceux de la communauté de l'espace + globaux (même requête que le sélecteur de la fiche)
   const { data: tagOptions } = useQuery({
@@ -699,12 +710,17 @@ const { startViewTour, pulseHelp } = useViewOnboarding(viewMode);
           tagFilter={tagFilter}
           onTagFilterChange={setTagFilter}
           tagOptions={tagOptions}
+          assigneeFilter={assigneeFilter}
+          onAssigneeFilterChange={setAssigneeFilter}
+          assigneeOptions={assigneeFilterOptions}
+          priorityFilter={priorityFilter}
+          onPriorityFilterChange={setPriorityFilter}
           searchQuery={searchQuery}
           onSearchQueryChange={setSearchQuery}
           highlightMode={isHighlightMode}
           totalItemCount={allItemsData?.data?.length ?? itemsData?.data?.length ?? space?.itemCount ?? 0}
           filteredItemCount={itemsData?.total ?? itemsData?.data?.length ?? (space?.itemCount || 0)}
-          searchMatchCount={searchMatchIds?.size}
+          searchMatchCount={!hasClientCriteria ? undefined : isHighlightMode ? searchMatchIds?.size : filterBySearch(itemsData?.data).length}
           referentiels={referentiels}
           presentTypes={presentTypes}
           viewMode={viewMode}

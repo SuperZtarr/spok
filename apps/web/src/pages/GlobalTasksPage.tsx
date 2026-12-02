@@ -2,7 +2,8 @@
  * Colonne Assigné (triable, sortBy=assignedToName) avec l'accusé de lecture à l'assignation : œil barré à
  * côté du nom quand l'assigné n'a pas encore ouvert l'item (assignmentReceipt, 2026-09-29).
  * Types : couleurs et libellés du registre des types (TYPE_FILTER_OPTIONS), jamais de liste locale.
- * En retard : échéance passée et statut qui ne ferme pas l'élément (isClosedStatus). */
+ * En retard : échéance passée et statut qui ne ferme pas l'élément (isClosedStatus).
+ * Priorités : libellés et couleurs du registre PRIORITY_REGISTRY (@spok/shared), jamais de liste locale. */
 import { useState } from 'react';
 import { useQuery, useQueryClient } from '@tanstack/react-query';
 import { useNavigate } from 'react-router-dom';
@@ -19,7 +20,7 @@ import type { GlobalTask, GlobalTaskFilters } from '../lib/api';
 import type { Item } from '@spok/shared';
 import { ItemEditModal } from '../components/ItemEditModal';
 import { TYPE_LABELS, TYPE_FILTER_OPTIONS } from '../constants/ui';
-import { isClosedStatus } from '@spok/shared';
+import { isClosedStatus, PRIORITY_REGISTRY } from '@spok/shared';
 import { buildStatusColorMap, buildStatusLabelMap, effectiveHorizon, HORIZON_LABELS, HORIZON_ORDER } from '@spok/shared';
 import { useGlobalTaskFilters, type GlobalTaskFilterState } from '../hooks/useGlobalTaskFilters';
 import { GlobalTaskFilterBar } from '../components/GlobalTaskFilterBar';
@@ -29,12 +30,10 @@ import { PageHelpButton } from '../help/PageHelpButton';
 const STATUS_COLOR_MAP = buildStatusColorMap();
 const STATUS_LABEL_MAP = buildStatusLabelMap();
 
-const PRIORITY_LABELS: Record<number, { label: string; color: string }> = {
-  4: { label: 'Urgente', color: 'bg-red-100 text-red-800' },
-  3: { label: 'Haute', color: 'bg-orange-100 text-orange-800' },
-  2: { label: 'Normale', color: 'bg-blue-100 text-blue-800' },
-  1: { label: 'Basse', color: 'bg-gray-100 text-gray-600' },
-};
+// Dérivé du registre des priorités (@spok/shared PRIORITY_REGISTRY, 2026-12-02)
+const PRIORITY_LABELS: Record<number, { label: string; color: string }> = Object.fromEntries(
+  PRIORITY_REGISTRY.map((p) => [p.value, { label: p.label, color: p.badge }]),
+);
 
 /** Œil barré si l'assigné n'a pas encore ouvert l'item depuis son assignation ; rien sinon. */
 function UnseenAssignmentIcon({ task }: { task: GlobalTask }) {

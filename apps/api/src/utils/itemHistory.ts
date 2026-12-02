@@ -12,8 +12,9 @@
  * libellé ; consultations (action READ) jamais montrées.
  * Déplacement d'un contenu ou d'une donnée vers un autre élément (2026-11-21) : contentChange.movedToId / movedFromId →
  * « déplacé vers / reçu de « titre » » (titre seulement si le lecteur peut lire l'autre élément).
+ * Priorités : libellés du registre PRIORITY_REGISTRY (@spok/shared), jamais de table locale (2026-12-02).
  */
-import { getItemTypeDef, itemContentKindDef } from '@spok/shared';
+import { getItemTypeDef, itemContentKindDef, priorityLabel as sharedPriorityLabel } from '@spok/shared';
 import type { ItemHistoryLine } from '@spok/shared';
 
 export interface HistoryLog {
@@ -35,7 +36,6 @@ export interface HistoryContext {
 
 type State = Record<string, unknown>;
 
-const PRIORITY_LABELS: Record<number, string> = { 1: 'Basse', 2: 'Normale', 3: 'Haute', 4: 'Urgente' };
 const RELATION_FROM: Record<string, string> = { blocks: 'bloque', implements: 'permet', drives: 'entraîne', relates: 'lié à', parent: 'parent de' };
 const RELATION_TO: Record<string, string> = { blocks: 'bloqué par', implements: 'permis par', drives: 'entraîné par', relates: 'lié à', parent: 'enfant de' };
 const EMPTY_DESCRIPTIONS = new Set(['', '<p></p>', '<p><br></p>', '<p><br/></p>', '<p> </p>']);
@@ -177,7 +177,8 @@ function sameValue(a: unknown, b: unknown): boolean {
 }
 
 const typeLabel = (type: unknown) => (type ? getItemTypeDef(type as string)?.label ?? String(type) : null);
-const priorityLabel = (p: unknown) => (typeof p === 'number' ? PRIORITY_LABELS[p] ?? `P${p}` : null);
+// Libellé tiré du registre des priorités (@spok/shared priorityLabel, 2026-12-02)
+const priorityLabel = (p: unknown) => (typeof p === 'number' ? sharedPriorityLabel(p) : null);
 const normDescription = (d: unknown) => {
   const t = typeof d === 'string' ? d.trim() : '';
   return EMPTY_DESCRIPTIONS.has(t) ? '' : t;

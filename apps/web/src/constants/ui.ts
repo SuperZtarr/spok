@@ -2,7 +2,8 @@
    Tout ce qui concerne les types est DÉRIVÉ du registre @spok/shared (ITEM_TYPE_REGISTRY, 2026-11-08) : nouveau type =
    une ligne au registre (+ enum Prisma), rien ici sauf une icône lucide pas encore citée dans TYPE_ICON_COMPONENTS.
    Couleur d'un type : getTypeColor (classes), getTypeTextColor, getTypeHex (graphes) — jamais de table locale.
-   Couleur d'un statut en hexadécimal (graphes) : getStatusHex, tirée du badge du référentiel. */
+   Couleur d'un statut en hexadécimal (graphes) : getStatusHex, tirée du badge du référentiel.
+   Priorités : PRIORITIES dérivé du registre PRIORITY_REGISTRY de @spok/shared (2026-12-02). */
 import {
   FileText,
   CheckSquare,
@@ -24,7 +25,7 @@ import {
 } from 'lucide-react';
 import type { SVGProps } from 'react';
 import type { ItemType, ItemTypeDefinition, StatusConfig, TypeHue, TypeLabelConfig } from '@spok/shared';
-import { DEFAULT_STATUSES, DEFAULT_TYPE_LABELS, DEFAULT_ITEM_TYPE, ITEM_TYPE_REGISTRY, itemTypesWhere } from '@spok/shared';
+import { DEFAULT_STATUSES, DEFAULT_TYPE_LABELS, DEFAULT_ITEM_TYPE, ITEM_TYPE_REGISTRY, itemTypesWhere, PRIORITY_REGISTRY } from '@spok/shared';
 import { getOfficeFileIcon } from '../components/ui/FileTypeIcon';
 
 // Generic icon component type (compatible with both Lucide icons and custom SVG components)
@@ -194,12 +195,11 @@ export function getTypeLabel(type: string, typeLabels?: Record<string, TypeLabel
 // =============================================================================
 // PRIORITY - Niveaux de priorité des items
 // =============================================================================
-export const PRIORITIES: { value: number; label: string; shortLabel: string; color: string; bgColor: string; textColor: string; icon: string }[] = [
-  { value: 4, label: 'Urgente', shortLabel: 'P1', color: 'border-red-500', bgColor: 'bg-red-50', textColor: 'text-red-600', icon: '🔴' },
-  { value: 3, label: 'Haute', shortLabel: 'P2', color: 'border-orange-400', bgColor: 'bg-orange-50', textColor: 'text-orange-600', icon: '🟠' },
-  { value: 2, label: 'Normale', shortLabel: 'P3', color: 'border-blue-400', bgColor: 'bg-blue-50', textColor: 'text-blue-600', icon: '🔵' },
-  { value: 1, label: 'Basse', shortLabel: 'P4', color: 'border-gray-300', bgColor: 'bg-gray-50', textColor: 'text-gray-500', icon: '⚪' },
-];
+// Dérivé du registre @spok/shared PRIORITY_REGISTRY (2026-12-02) — aucun libellé ni couleur de priorité écrit ici
+export const PRIORITIES: { value: number; label: string; shortLabel: string; color: string; bgColor: string; textColor: string; icon: string }[] =
+  PRIORITY_REGISTRY.map((p) => ({
+    value: p.value, label: p.label, shortLabel: p.shortLabel, color: p.border, bgColor: p.bg, textColor: p.text, icon: p.icon,
+  }));
 
 export function getPriorityConfig(priority: number | null | undefined) {
   return PRIORITIES.find(p => p.value === priority) || null;

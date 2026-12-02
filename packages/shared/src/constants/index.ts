@@ -3,8 +3,11 @@
    Statuts : référentiels (defaultReferentiels.ts) ; leur sens par catégorie (statusCategory.ts) — plus de liste de statuts ici.
    Catégories de la recherche avancée : searchCategories.ts (registre, 2026-11-18).
    Champs exportables (CSV, Excel, PDF données) : exportFields.ts (registre, 2026-11-18).
-   Export brut réimportable (JSON, XML) : rawExport.ts (registre du format, 2026-11-27). */
+   Export brut réimportable (JSON, XML) : rawExport.ts (registre du format, 2026-11-27).
+   Priorités : priorityRegistry.ts (registre, 2026-12-02) — PRIORITY_LEVELS en est dérivé. */
 export { ITEM_TYPES } from './typeRegistry.js';
+import { PRIORITY_REGISTRY, type PriorityConfig } from './priorityRegistry.js';
+export * from './priorityRegistry.js';
 
 export const SPACE_TYPES = ['PERSONAL', 'GROUP'] as const;
 
@@ -15,12 +18,10 @@ export const GLOBAL_ROLES = ['USER', 'ADMIN'] as const;
 // La hiérarchie passe par Item.parentId — pas de type de relation « parent » (retiré le 2026-10-16).
 export const RELATION_TYPES = ['blocks', 'relates', 'implements', 'drives'] as const;
 
-export const PRIORITY_LEVELS = {
-  LOW: 1,
-  MEDIUM: 2,
-  HIGH: 3,
-  URGENT: 4,
-} as const;
+// Priorités : registre priorityRegistry.ts (source unique, 2026-12-02) ; PRIORITY_LEVELS en est dérivé
+export const PRIORITY_LEVELS = Object.fromEntries(PRIORITY_REGISTRY.map((p) => [p.key, p.value])) as {
+  readonly [P in PriorityConfig as P['key']]: P['value'];
+};
 
 export const DEFAULT_PAGE_SIZE = 20;
 

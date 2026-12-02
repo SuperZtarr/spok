@@ -3,11 +3,12 @@
  * leur URL est sûre (règle user-html-sanitized) — la fenêtre d'impression est de la même origine que SPOK.
  * Contenus (contenus multiples, lot 3a, 2026-11-08) : section « Contenus » après la description, regroupée dans l'ordre
  * Images, Fichiers, Liens, coordonnées (valeur en clair, lien tel: / mailto: / carte — 2026-11-25), Schémas (exportContents ; libellés du registre @spok/shared) — impression : images et aperçus de schéma affichés, fichiers et
- * liens en liste (nom + adresse) ; PDF : une ligne par contenu (sorte, nom, adresse). Schéma sans aperçu : nom seul. */
+ * liens en liste (nom + adresse) ; PDF : une ligne par contenu (sorte, nom, adresse). Schéma sans aperçu : nom seul.
+ * Priorités : priorityLabel du registre @spok/shared (2026-12-02), jamais de table locale. */
 import { jsPDF } from 'jspdf';
 import autoTable from 'jspdf-autotable';
 import type { Item, ItemWithRelations, ContributionWithAuthor, ItemContentKind } from '@spok/shared';
-import { ITEM_CONTENT_KINDS, sortItemContents, itemContentKindDef, CONTACT_CONTENT_KINDS, contactHref } from '@spok/shared';
+import { ITEM_CONTENT_KINDS, sortItemContents, itemContentKindDef, CONTACT_CONTENT_KINDS, contactHref, priorityLabel } from '@spok/shared';
 import { fileNameFromUrl } from './itemClipboard';
 import { htmlToText, sanitizeHtml, isSafeUrl } from './sanitizeHtml';
 import { assigneeLabel } from './assignee';
@@ -72,7 +73,6 @@ function buildPrintHtml(data: ItemExportData): string {
   const relationsTo = item.relationsTo || [];
   const tags = item.tags || [];
 
-  const priorityLabels: Record<number, string> = { 1: 'Basse', 2: 'Normale', 3: 'Haute', 4: 'Urgente' };
 
   let html = `<!DOCTYPE html>
 <html lang="fr">
@@ -108,7 +108,7 @@ function buildPrintHtml(data: ItemExportData): string {
   <div class="meta">
     <span><strong>Type :</strong> ${item.type}</span>
     ${item.status ? `<span><strong>Statut :</strong> ${escapeHtml(item.status)}</span>` : ''}
-    ${item.priority ? `<span><strong>Priorité :</strong> ${priorityLabels[item.priority] || item.priority}</span>` : ''}
+    ${item.priority ? `<span><strong>Priorité :</strong> ${priorityLabel(item.priority)}</span>` : ''}
     ${spaceName ? `<span><strong>Espace :</strong> ${escapeHtml(spaceName)}</span>` : ''}
     <br/>
     <span><strong>Créé le :</strong> ${formatDate(item.createdAt)}</span>
@@ -159,7 +159,7 @@ function buildPrintHtml(data: ItemExportData): string {
           <td>${escapeHtml(c.title)}</td>
           <td>${c.type}</td>
           <td>${escapeHtml(c.status || '-')}</td>
-          <td>${c.priority ? (priorityLabels[c.priority] || c.priority) : '-'}</td>
+          <td>${c.priority ? priorityLabel(c.priority) : '-'}</td>
         </tr>`).join('')}
       </table>
     </div>`;
@@ -213,7 +213,6 @@ export function exportItemPDF(data: ItemExportData) {
   const relationsFrom = item.relationsFrom || [];
   const relationsTo = item.relationsTo || [];
   const tags = item.tags || [];
-  const priorityLabels: Record<number, string> = { 1: 'Basse', 2: 'Normale', 3: 'Haute', 4: 'Urgente' };
 
   const doc = new jsPDF({ orientation: 'portrait', unit: 'mm', format: 'a4' });
   let y = 15;
@@ -229,7 +228,7 @@ export function exportItemPDF(data: ItemExportData) {
   const metaParts = [
     `Type : ${item.type}`,
     item.status ? `Statut : ${item.status}` : '',
-    item.priority ? `Priorité : ${priorityLabels[item.priority] || item.priority}` : '',
+    item.priority ? `Priorité : ${priorityLabel(item.priority)}` : '',
     spaceName ? `Espace : ${spaceName}` : '',
   ].filter(Boolean);
   doc.text(metaParts.join('  |  '), 14, y);
@@ -338,7 +337,7 @@ export function exportItemPDF(data: ItemExportData) {
         c.title,
         c.type,
         c.status || '-',
-        c.priority ? (priorityLabels[c.priority] || String(c.priority)) : '-',
+        c.priority ? (priorityLabel(c.priority) ?? '-') : '-',
       ]),
       styles: { fontSize: 8, cellPadding: 2 },
       headStyles: { fillColor: [59, 130, 246], textColor: 255, fontStyle: 'bold' },

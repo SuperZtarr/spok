@@ -1,6 +1,70 @@
-/* Tests de la comparaison Types / Statuts / Tags à choix multiple de la barre d'espace (lib/itemHighlight). */
+/* Tests de la comparaison Types / Statuts / Tags / Assignés / Priorités à choix multiple et de la recherche de la
+ * barre d'espace (lib/itemHighlight). */
 import { describe, expect, it } from 'vitest';
-import { matchesCriteria, matchesStatus, matchesTags, matchesType, NO_TAG } from './itemHighlight';
+import {
+  assigneeKey, assigneeOptions, matchesAssignees, matchesCriteria, matchesPriorities, matchesSearchText, matchesStatus,
+  matchesTags, matchesType, NO_ASSIGNEE, NO_PRIORITY, NO_TAG,
+} from './itemHighlight';
+
+describe('assignés', () => {
+  const alice = { assignedToId: 'u1', assignedTo: { id: 'u1', name: 'Alice' } };
+  const libre = { assignedToName: 'Bob Martin' };
+  const libre2 = { assignedToName: 'bob martin ' };
+  const personne = {};
+
+  it('clé : compte, nom libre (casse ignorée), null sans assigné', () => {
+    expect(assigneeKey(alice)).toBe('u1');
+    expect(assigneeKey(libre)).toBe(assigneeKey(libre2));
+    expect(assigneeKey(personne)).toBeNull();
+  });
+
+  it('options : présents dans l espace, sans doublon, triés par nom', () => {
+    expect(assigneeOptions([libre, alice, libre2, personne])).toEqual([
+      { id: 'u1', label: 'Alice' },
+      { id: 'name:bob martin', label: 'Bob Martin' },
+    ]);
+  });
+
+  it('correspondance : personne cochée ou « Non assigné »', () => {
+    expect(matchesAssignees(['u1'], alice)).toBe(true);
+    expect(matchesAssignees(['u1'], libre)).toBe(false);
+    expect(matchesAssignees(['name:bob martin'], libre)).toBe(true);
+    expect(matchesAssignees([NO_ASSIGNEE], personne)).toBe(true);
+    expect(matchesAssignees([NO_ASSIGNEE], alice)).toBe(false);
+    expect(matchesAssignees(undefined, alice)).toBe(false);
+  });
+});
+
+describe('matchesPriorities', () => {
+  it('priorité cochée ou « Sans priorité »', () => {
+    expect(matchesPriorities(['4', '3'], 3)).toBe(true);
+    expect(matchesPriorities(['4'], 1)).toBe(false);
+    expect(matchesPriorities([NO_PRIORITY], null)).toBe(true);
+    expect(matchesPriorities([NO_PRIORITY], 2)).toBe(false);
+    expect(matchesPriorities(undefined, 2)).toBe(false);
+  });
+});
+
+describe('matchesSearchText', () => {
+  const item = {
+    title: 'Réunion',
+    description: '<p>Ordre du jour</p>',
+    contents: [{ name: 'budget-2027.xlsx', url: 'https://files/x' }, { url: 'https://exemple.org/page' }, { value: '06 12 34 56 78' }],
+    externalRefs: ['Jira : PROJ-12'],
+  };
+  it('titre, description, nom / adresse / valeur d un contenu, référence externe', () => {
+    expect(matchesSearchText('réunion', item)).toBe(true);
+    expect(matchesSearchText('ordre du', item)).toBe(true);
+    expect(matchesSearchText('budget', item)).toBe(true);
+    expect(matchesSearchText('exemple.org', item)).toBe(true);
+    expect(matchesSearchText('06 12', item)).toBe(true);
+    expect(matchesSearchText('proj-12', item)).toBe(true);
+    expect(matchesSearchText('absent', item)).toBe(false);
+  });
+  it('texte vide : tout correspond', () => {
+    expect(matchesSearchText('', { title: 'x' })).toBe(true);
+  });
+});
 
 describe('matchesCriteria', () => {
   it('exige un type coché ET un statut coché', () => {

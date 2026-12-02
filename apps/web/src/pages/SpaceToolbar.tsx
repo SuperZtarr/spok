@@ -10,6 +10,10 @@
  * Tags (2026-11-11) : choix multiple parmi tagOptions (tags proposés dans l'espace, fournis par SpacePage, groupés
  * par portée — globaux, communauté, espace — via lib/tagScope.ts, 2026-11-12) et « Sans tag » (NO_TAG) ; la
  * comparaison est faite par SpacePage (lib/itemHighlight matchesTags), jamais ici.
+ * Priorités et Assignés (2026-12-02) : menus ChoiceMenu ; niveaux tirés du registre PRIORITY_REGISTRY (@spok/shared)
+ * + « Sans priorité » (NO_PRIORITY) ; assignés présents dans l'espace (assigneeOptions de SpacePage) + « Non
+ * assigné » (NO_ASSIGNEE). Comparaison par SpacePage (matchesPriorities / matchesAssignees), jamais ici.
+ * Compteur : searchMatchCount (SpacePage) dès qu'un critère comparé par SpacePage est posé (texte, tags, assignés, priorités).
  * Sélecteur de vues (ligne 1) : composant SpaceViewSelector (2026-11-13) — favoris du mode d'interface, bouton
  * « Présentation », panneau « Toutes les vues » par catégorie ; logique dans lib/viewFavorites.ts. Les familles,
  * ajustements par mode et menus « Autres vues » sont supprimés (décision Thomas 2026-11-13).
@@ -41,7 +45,7 @@ import {
 } from 'lucide-react';
 import type { ItemType, MenuItemConfig, StatusConfig, Tag } from '@spok/shared';
 import { groupTagsByScope } from '../lib/tagScope';
-import { DEFAULT_REFERENTIELS, ITEM_TYPES, statusesForItems } from '@spok/shared';
+import { DEFAULT_REFERENTIELS, ITEM_TYPES, PRIORITY_REGISTRY, statusesForItems } from '@spok/shared';
 import { Button } from '../components/ui/Button';
 import { NewItemButton } from '../components/ui/NewItemButton';
 import { InsertTemplateButton } from '../components/ui/InsertTemplateButton';
@@ -50,8 +54,64 @@ import type { ViewMode } from '../stores/viewMode';
 import type { TreeSort } from '../lib/treeSort';
 import { HelpHint } from '../help/HelpHint';
 import { SPACE_TOOLBAR_HINTS as H } from '../help/spaceToolbar.hints';
-import { NO_TAG } from '../lib/itemHighlight';
+import { NO_TAG, NO_ASSIGNEE, NO_PRIORITY } from '../lib/itemHighlight';
 import { SpaceViewSelector } from './SpaceViewSelector';
+
+/** Menu à choix multiple du bloc Filtre/Aperçu (Priorités, Assignés) : liste vide = tous ; le menu reste ouvert
+ *  pendant qu'on coche ; fermé par un clic dehors ou Échap. */
+function ChoiceMenu({ label, hint, allLabel, options, selected, onChange, emptyText }: {
+  label: string;
+  hint: string;
+  allLabel: string;
+  options: Array<{ id: string; label: string; dotClass?: string; italic?: boolean }>;
+  selected: string[];
+  onChange: (values: string[]) => void;
+  emptyText?: string;
+}) {
+  const [open, setOpen] = useState(false);
+  const ref = useRef<HTMLDivElement>(null);
+  useEffect(() => {
+    if (!open) return;
+    const onDown = (e: MouseEvent) => { if (ref.current && !ref.current.contains(e.target as Node)) setOpen(false); };
+    const onKey = (e: KeyboardEvent) => { if (e.key === 'Escape') setOpen(false); };
+    document.addEventListener('mousedown', onDown);
+    document.addEventListener('keydown', onKey);
+    return () => { document.removeEventListener('mousedown', onDown); document.removeEventListener('keydown', onKey); };
+  }, [open]);
+  const single = selected.length === 1 ? options.find((o) => o.id === selected[0])?.label : null;
+  const itemClass = (active: boolean) => `w-full flex items-center gap-2 px-3 py-1.5 text-sm transition-colors ${active ? 'bg-accent text-foreground font-medium' : 'text-foreground/80 hover:bg-accent hover:text-foreground'}`;
+  return (
+    <div ref={ref} className="relative flex-shrink-0">
+      <HelpHint text={hint}>
+        <button onClick={() => setOpen((v) => !v)}
+          className={`inline-flex items-center gap-1.5 h-7 rounded px-2 text-xs font-medium transition-all whitespace-nowrap ${selected.length > 0 ? 'bg-accent text-foreground font-semibold' : 'text-muted-foreground hover:bg-accent hover:text-foreground'}`}>
+          {single ?? (selected.length > 1 ? `${label} (${selected.length})` : label)}
+          <ChevronDown className={`w-3 h-3 transition-transform ${open ? 'rotate-180' : ''}`} />
+        </button>
+      </HelpHint>
+      {open && (
+        <div className="absolute top-full left-0 mt-1 z-50 border border-border bg-card rounded-md shadow-md py-1 w-[200px] max-h-80 overflow-y-auto">
+          <button onClick={() => { onChange([]); setOpen(false); }} className={itemClass(selected.length === 0)}>
+            <span className="flex-1 text-left">{allLabel}</span>
+          </button>
+          {options.map((o) => {
+            const isActive = selected.includes(o.id);
+            return (
+              <button key={o.id} aria-pressed={isActive}
+                onClick={() => onChange(isActive ? selected.filter((v) => v !== o.id) : [...selected, o.id])}
+                className={itemClass(isActive)}>
+                <span className={`w-2 h-2 rounded-full flex-shrink-0 ${o.dotClass ?? 'bg-muted-foreground/40'}`} />
+                <span className={`flex-1 text-left truncate ${o.italic ? 'italic' : ''}`}>{o.label}</span>
+                {isActive && <span className="text-primary text-xs">✓</span>}
+              </button>
+            );
+          })}
+          {emptyText && <p className="px-3 py-1.5 text-xs text-muted-foreground">{emptyText}</p>}
+        </div>
+      )}
+    </div>
+  );
+}
 
 export interface SpaceToolbarProps {
   // Bloc Filtre ou Aperçu
@@ -66,6 +126,14 @@ export interface SpaceToolbarProps {
   onTagFilterChange: (tagIds: string[]) => void;
   /** Tags proposés dans l'espace (communauté + globaux, GET /spaces/:id/tags) */
   tagOptions?: Tag[];
+  /** Assignés cochés (clés lib/itemHighlight assigneeKey, NO_ASSIGNEE = « Non assigné ») ; liste vide = tous */
+  assigneeFilter: string[];
+  onAssigneeFilterChange: (keys: string[]) => void;
+  /** Assignés présents dans l'espace (SpacePage, assigneeOptions) */
+  assigneeOptions?: Array<{ id: string; label: string }>;
+  /** Priorités cochées ('1' à '4', NO_PRIORITY = « Sans priorité ») ; liste vide = toutes */
+  priorityFilter: string[];
+  onPriorityFilterChange: (priorities: string[]) => void;
   searchQuery: string;
   onSearchQueryChange: (query: string) => void;
   /** true : la vue affichée met en évidence sans masquer — le bloc s'appelle « Aperçu » */
@@ -107,6 +175,11 @@ export function SpaceToolbar({
   tagFilter,
   onTagFilterChange,
   tagOptions,
+  assigneeFilter,
+  onAssigneeFilterChange,
+  assigneeOptions,
+  priorityFilter,
+  onPriorityFilterChange,
   searchQuery,
   onSearchQueryChange,
   highlightMode,
@@ -199,7 +272,7 @@ export function SpaceToolbar({
           {showFiltersForView && <>
             {/* === FILTRE ou APERÇU, selon la vue === */}
             {(() => {
-              const hasActive = !!(activeTypeFilter || activeStatusFilter || activeTagFilter || searchQuery);
+              const hasActive = !!(activeTypeFilter || activeStatusFilter || activeTagFilter || assigneeFilter.length || priorityFilter.length || searchQuery);
               const controls = (
                 <>
                   <HelpHint text={highlightMode ? H.highlight : H.filter}>
@@ -334,6 +407,28 @@ export function SpaceToolbar({
                           );
                         })()}
                       </div>
+                      {/* Priorités (2026-12-02) : niveaux du registre PRIORITY_REGISTRY + « Sans priorité » */}
+                      <ChoiceMenu
+                        label="Priorités"
+                        hint={highlightMode ? H.highlightPriority : H.filterPriority}
+                        allLabel="Toutes les priorités"
+                        options={[
+                          ...PRIORITY_REGISTRY.map((p) => ({ id: String(p.value), label: p.label, dotClass: p.dot })),
+                          { id: NO_PRIORITY, label: 'Sans priorité', italic: true },
+                        ]}
+                        selected={priorityFilter}
+                        onChange={onPriorityFilterChange}
+                      />
+                      {/* Assignés (2026-12-02) : assignés présents dans l'espace + « Non assigné » */}
+                      <ChoiceMenu
+                        label="Assignés"
+                        hint={highlightMode ? H.highlightAssignee : H.filterAssignee}
+                        allLabel="Tous les assignés"
+                        options={[{ id: NO_ASSIGNEE, label: 'Non assigné', italic: true }, ...(assigneeOptions ?? [])]}
+                        selected={assigneeFilter}
+                        onChange={onAssigneeFilterChange}
+                        emptyText={(assigneeOptions ?? []).length === 0 ? 'Personne n\'est assigné dans cet espace' : undefined}
+                      />
                       {/* Recherche */}
                       <div className="relative flex-shrink-0">
                         <Search className="absolute left-2 top-1/2 -translate-y-1/2 w-3 h-3 text-muted-foreground pointer-events-none" />
@@ -352,7 +447,7 @@ export function SpaceToolbar({
                     <HelpHint text={highlightMode ? H.clearHighlight : H.clearFilters}>
                       <button
                         type="button"
-                        onClick={() => { onFilterChange([]); onStatusFilterChange([]); onTagFilterChange([]); onSearchQueryChange(''); }}
+                        onClick={() => { onFilterChange([]); onStatusFilterChange([]); onTagFilterChange([]); onAssigneeFilterChange([]); onPriorityFilterChange([]); onSearchQueryChange(''); }}
                         aria-label={highlightMode ? H.clearHighlight : H.clearFilters}
                         className="inline-flex items-center gap-1 h-7 px-2 rounded text-xs font-semibold bg-red-600 text-white hover:bg-red-700 transition-colors whitespace-nowrap"
                       >
@@ -382,7 +477,8 @@ export function SpaceToolbar({
             <span data-tour="toolbar-count" className="inline-flex items-center justify-center h-7 rounded px-2 text-xs text-muted-foreground whitespace-nowrap flex-shrink-0">
               {(() => {
                 const hasFilter = activeTypeFilter || activeStatusFilter;
-                const hasSearch = searchQuery.trim().length > 0;
+                // Critères comparés par SpacePage (texte, tags, assignés, priorités) : searchMatchCount en tient compte
+                const hasSearch = searchMatchCount !== undefined;
                 if (hasSearch) return `${searchMatchCount ?? 0}/${totalItemCount} éléments`;
                 if (hasFilter) return `${filteredItemCount}/${totalItemCount} éléments`;
                 return `${totalItemCount} éléments`;
