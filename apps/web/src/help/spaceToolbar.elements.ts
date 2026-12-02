@@ -6,6 +6,7 @@
  * Corriger un texte ici le corrige dans toutes les vues.
  * Sélecteur de vues (2026-11-13, SpaceViewSelector) : presentation, vues (favoris du mode), toutesVues (panneau) ;
  * catégories et vues « Par type » de toutesVues générées depuis SPACE_VIEW_SECTIONS / VIEW_REGISTRY (2026-11-27).
+ * ia (2026-12-02) : bouton « Résumer avec l'IA » (AiSummaryButton), détail dans la fiche components/help/ai-summary.help.ts.
  * exporter porte aussi le rappel « barre de vue étroite : icônes seules puis défilement » (index.css, 2026-11-25).
  */
 import type { HelpElements } from './elements';
@@ -91,6 +92,14 @@ export const SPACE_TOOLBAR_ELEMENTS = {
     short: 'Nombre d\'éléments affichés / nombre total dans l\'espace.',
     text: 'Le nombre d\'éléments affichés et, quand un filtre ou une recherche est actif, le total de l\'espace.',
     target: '[data-tour="toolbar-count"]',
+    side: 'bottom',
+  },
+  ia: {
+    title: 'Résumer avec l\'IA',
+    short: 'Résumer avec l\'IA : une synthèse de l\'espace et les anomalies repérées, par l\'IA gratuite de Google (Gemini).',
+    text: 'Ouvre la fenêtre d\'analyse : l\'IA de Google (Gemini, service gratuit) lit les éléments de cet espace et rend une synthèse, les points d\'attention et les anomalies de contenu ou de planning. Rien n\'est envoyé avant de cliquer sur « Lancer l\'analyse » ; la fenêtre dit ce qui part et ses limites. La réponse peut être copiée ou gardée comme élément de l\'espace. Réservé aux personnes connectées.',
+    changes: [{ id: 'space-ai-summary', kind: 'new', text: 'Résumer avec l\'IA : depuis la barre d\'un espace, demandez à l\'IA gratuite de Google une synthèse de l\'espace, ses points d\'attention et ses anomalies ; gardez la réponse comme élément si elle vous sert.', date: '2026-12-02' }],
+    target: '[data-tour="toolbar-ai"]',
     side: 'bottom',
   },
   historique: {

@@ -4,7 +4,8 @@
    Catégories de la recherche avancée : searchCategories.ts (registre, 2026-11-18).
    Champs exportables (CSV, Excel, PDF données) : exportFields.ts (registre, 2026-11-18).
    Export brut réimportable (JSON, XML) : rawExport.ts (registre du format, 2026-11-27).
-   Priorités : priorityRegistry.ts (registre, 2026-12-02) — PRIORITY_LEVELS en est dérivé. */
+   Priorités : priorityRegistry.ts (registre, 2026-12-02) — PRIORITY_LEVELS en est dérivé.
+   Actions IA (résumé d'espace par Gemini) : aiActions.ts (registre, 2026-12-02). */
 export { ITEM_TYPES } from './typeRegistry.js';
 import { PRIORITY_REGISTRY, type PriorityConfig } from './priorityRegistry.js';
 export * from './priorityRegistry.js';
@@ -46,3 +47,4 @@ export * from './menuDefaults.js';
 export type { MenuOverride } from '../types/menuItem.js';
 export * from './itemContentKinds.js';
 export * from './rawExport.js';
+export * from './aiActions.js';

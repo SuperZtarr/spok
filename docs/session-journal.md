@@ -10,6 +10,11 @@ _(aucun lot en attente)_
 
 ## EN COURS
 
+- 2026-12-03 — MEP : 2 lots (connexion Google, colonnes User passwordHash nullable + googleId par le db push ; Résumer avec l'IA, Gemini). Annonces datées. Typecheck OK, TNR 3336/3336. Inactifs tant que Thomas n'a pas posé GOOGLE_CLIENT_ID et GEMINI_API_KEY dans Railway (spok-api → Variables) ; dev à redémarrer par la session Start (client Prisma).
+- 2026-12-03 — Connexion Google (rattachement par email certifié, création à la volée, compte sans mot de passe) : inscrit PRÊT POUR MEP, NON COMMITÉ. Spec cmnxpqf1g en to_validate.
+
+- 2026-12-02 — Résumer avec l'IA (Gemini) : lot codé, inscrit PRÊT POUR MEP, NON COMMITÉ. Spec cmw24ps14 en to_validate.
+
 - 2026-12-02 — MEP : 6 lots (session partagée entre onglets ; filtres Priorités / Assignés et registre des priorités ; fiche Ctrl+S, statut au changement de type, adresses, références sous le titre ; éclater H1 › H2 › H3 et réorganisation du Process ; envoi de fichiers 500 / .md ; vues en colonnes). Annonces datées. Typecheck OK, TNR 3289/3289. 2 failles de raw-export.ts corrigées à la demande de Thomas (import sous un espace : membre de la communauté exigé ; export : e-mails seulement si OWNER de chaque espace exporté), tests 8/8.
  2026-12-02 — Session partagée entre onglets (bug cmx4ge1c201tkyzo5seoqsfzi) : inscrit PRÊT POUR MEP, NON COMMITÉ.
 - 2026-12-02 — Éclater H1/H2/H3 + après Absorber, réorganisation Process, titres bleus : inscrit PRÊT POUR MEP, NON COMMITÉ.

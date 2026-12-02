@@ -1,5 +1,6 @@
 /* Infobulles de la barre d'outils d'un espace (SpaceToolbar : #global-toolbar), lues par HelpHint — y compris les
-   commandes rendues par des composants partagés de la barre : Séances (ParentSessionsButton) et Exporter
+   commandes rendues par des composants partagés de la barre : Séances (ParentSessionsButton), Résumer avec l'IA
+   (AiSummaryButton) et Exporter
    (ExportDropdownButton, en-tête de chaque vue). Textes d'aide utilisateur : à modifier ici (avec Thomas), pas dans
    les composants. Une clé par commande. Les commandes principales reprennent le texte court de leur élément
    (spaceToolbar.elements.ts) ; ici ne s'écrivent que les détails propres au survol (options d'un menu, effacer…). */
@@ -28,6 +29,7 @@ export const SPACE_TOOLBAR_HINTS = {
   mobileFilters: 'Afficher le filtre ou l\'aperçu de la vue',
   insertTemplate: E.modele.short,
   history: E.historique.short,
+  ai: E.ia.short,
   settings: E.parametres.short,
   expandAll: 'Tout étendre : déplie toutes les branches d\'un coup.',
   collapseAll: 'Tout réduire : replie toutes les branches, seuls les éléments de premier niveau restent visibles.',

@@ -6,9 +6,10 @@
    Modes d'interface (2026-11-13) : listes de modes, favoris, vues d'ouverture et catégories générées par lib/modeTexts
    depuis MODE_REGISTRY — jamais recopiées en clair dans une règle.
    Session partagée entre onglets (2026-12-02) : session-shared-tabs.
+   Résumé par l'IA (2026-12-02) : ai-data-sent-to-google (service et limite tirés du registre shared aiActions.ts).
    Export (2026-11-18) : export-fields-choice (choix des champs, registre EXPORT_FIELD_REGISTRY).
    Types à composants (2026-11-21) : COMPOSED_TYPES / COMPOSED_TYPE_LABELS dérivés du registre des types (groupe deliverables). */
-import { CLOSED_CATEGORIES, ITEM_TYPE_REGISTRY, STATUS_CATEGORY_OPTIONS, getItemTypeDef, itemTypesWhere, statusIdsIn, STORAGE_TRASH_GRACE_DAYS } from '@spok/shared';
+import { AI_DAILY_LIMIT_PER_USER, AI_PROVIDER, CLOSED_CATEGORIES, ITEM_TYPE_REGISTRY, STATUS_CATEGORY_OPTIONS, getItemTypeDef, itemTypesWhere, statusIdsIn, STORAGE_TRASH_GRACE_DAYS } from '@spok/shared';
 
 /** Types à composants (groupe « Compositions » du registre des types) : valeurs et libellés dérivés, jamais recopiés */
 const COMPOSED_TYPES = itemTypesWhere((t) => t.group === 'deliverables');
@@ -328,6 +329,20 @@ export const ITEM_BUSINESS_RULES: ItemBusinessRule[] = [
 ];
 
 export const PAGE_BUSINESS_RULES: PageBusinessRule[] = [
+  {
+    id: 'auth-google-account',
+    page: 'Connexion et inscription — « Continuer avec Google »',
+    trigger: 'Connexion avec un compte Google dont l\'adresse est certifiée par Google',
+    effect: 'Ouvre le compte SPOK déjà lié à ce compte Google ; sinon celui de même adresse (rattaché ; il garde son mot de passe si son adresse était vérifiée, sinon mot de passe retiré et sessions fermées — compte possiblement pré-créé par un tiers) ; sinon crée un compte sans mot de passe (pseudo Google dédoublonné par un chiffre, email vérifié, espace personnel, admins notifiés). Adresse non certifiée ou compte désactivé : refus. Un compte sans mot de passe peut en définir un (profil ou « Mot de passe oublié »).',
+    location: 'apps/api/src/routes/auth.ts (POST /auth/google), apps/api/src/routes/user.ts (PATCH /user/password), components/auth/GoogleSignInButton.tsx',
+  },
+  {
+    id: 'ai-data-sent-to-google',
+    page: 'Espace — Résumer avec l’IA (barre d’outils)',
+    trigger: 'Clic sur « Lancer l’analyse » ou « Relancer »',
+    effect: `Envoie à ${AI_PROVIDER.label} (service gratuit, qui peut utiliser les données reçues) le nom et la description de l’espace et, pour chaque élément de cet espace (pas ses sous-espaces), titre, type, statut, priorité, dates, assigné, tags, relations et début de description — jamais fichiers, images, contributions, e-mails ni données sécurisées. Lecture de l’espace suffit ; rien n’est modifié. ${AI_DAILY_LIMIT_PER_USER} analyses réussies par jour et par personne (mode admin non limité) ; le quota gratuit de la clé de SPOK est commun à tous. « Enregistrer comme élément » crée un élément (écriture requise).`,
+    location: 'apps/api/src/routes/space-ai.ts, apps/api/src/utils/aiSpacePrompt.ts, apps/api/src/utils/aiQuota.ts, apps/web/src/components/AiSummaryButton.tsx',
+  },
   {
     id: 'session-shared-tabs',
     page: 'Toutes les pages (session de l’utilisateur connecté)',

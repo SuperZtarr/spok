@@ -33,8 +33,11 @@ import { help as mergeItemHelp } from '../components/help/merge-item.help';
 import { help as itemPartsPickHelp } from '../components/help/item-parts-pick.help';
 import { help as exportFieldsHelp } from '../components/help/export-fields.help';
 import { help as rawImportHelp } from '../components/help/raw-import.help';
+import { help as aiSummaryHelp } from '../components/help/ai-summary.help';
 import { help as articleHelp } from '../pages/help/article.help';
 import { help as sitemapHelp } from '../pages/help/sitemap.help';
+import { help as loginHelp } from '../pages/help/login.help';
+import { help as registerHelp } from '../pages/help/register.help';
 import { help as globalGraphHelp } from '../pages/help/global-graph.help';
 import { help as globalSunburstHelp } from '../pages/help/global-sunburst.help';
 import { help as globalMindmapHelp } from '../pages/help/global-mindmap.help';
@@ -81,11 +84,14 @@ export const PAGE_HELP = {
   'item-parts-pick': itemPartsPickHelp,
   'export-fields': exportFieldsHelp,
   'raw-import': rawImportHelp,
+  'ai-summary': aiSummaryHelp,
   'move-to-space': moveToSpaceHelp,
   'duplicate-to-space': duplicateToSpaceHelp,
   'community-groups': communityGroupsHelp,
   article: articleHelp,
   sitemap: sitemapHelp,
+  login: loginHelp,
+  register: registerHelp,
   'global-graph': globalGraphHelp,
   'global-sunburst': globalSunburstHelp,
   'global-mindmap': globalMindmapHelp,

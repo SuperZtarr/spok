@@ -8,6 +8,7 @@
  * le refresh puis expire (bug cmx4ge1c201tkyzo5seoqsfzi, 2026-12-02, règle session-shared-tabs).
  * Uploads de fichiers : toujours via uploadFile (passe par fetchApi → header admin + refresh).
  * liveSessionsApi + getValidAccessToken / LIVE_API_URL : séances live (le flux SSE est dans lib/liveStream.ts).
+ * spaceAiApi : actions IA sur un espace (résumé Gemini) — appelée par components/AiSummaryButton.tsx.
  * processApi : canevas d'un élément Process (via hooks/useProcessCanvas, pas d'appel direct dans les vues).
  * questionsApi : question (type QUESTION) — via hooks/useQuestion, pas d'appel direct dans les composants.
  * itemContentsApi : contenus d'un élément (images, fichiers, liens, schémas) — via hooks/useItemContents.
@@ -482,13 +483,23 @@ export const authApi = {
       body: JSON.stringify(data),
     }),
 
+  // Connexion Google : identifiant client public (null = non configurée, bouton masqué) puis échange de
+  // l'attestation Google contre les jetons SPOK (mêmes jetons que login — compte retrouvé, rattaché ou créé)
+  googleConfig: () => fetchApi<{ clientId: string | null }>('/auth/google/config'),
+
+  google: (credential: string) =>
+    fetchApi<AuthResponse>('/auth/google', {
+      method: 'POST',
+      body: JSON.stringify({ credential }),
+    }),
+
   refresh: (refreshToken: string) =>
     fetchApi<{ tokens: { accessToken: string; refreshToken: string } }>('/auth/refresh', {
       method: 'POST',
       body: JSON.stringify({ refreshToken }),
     }),
 
-  me: () => fetchApi<{ id: string; email: string; emailVerified: boolean; name: string; globalRole: GlobalRole; themePreference: ThemePreference; avatarUrl?: string }>('/auth/me'),
+  me: () => fetchApi<{ id: string; email: string; emailVerified: boolean; name: string; globalRole: GlobalRole; themePreference: ThemePreference; avatarUrl?: string; hasPassword?: boolean }>('/auth/me'),
 
   logout: (refreshToken: string) =>
     fetchApi<{ success: boolean }>('/auth/logout', {
@@ -535,7 +546,8 @@ export const userApi = {
       body: JSON.stringify(data),
     }),
 
-  changePassword: (data: { currentPassword: string; newPassword: string }) =>
+  // currentPassword omis = premier mot de passe d'un compte créé par Google
+  changePassword: (data: { currentPassword?: string; newPassword: string }) =>
     fetchApi<{ success: boolean }>('/user/password', {
       method: 'PATCH',
       body: JSON.stringify(data),
@@ -758,6 +770,12 @@ export interface ReviewQueueResponse { toTriage: ReviewQueueItem[]; overdue: Rev
 
 export const reviewQueueApi = {
   get: () => fetchApi<ReviewQueueResponse>('/user/review-queue'),
+};
+
+// Actions IA sur un espace (routes/space-ai.ts, registre shared aiActions.ts) : réponse en Markdown, rien n'est écrit
+export const spaceAiApi = {
+  run: (spaceId: string, action: import('@spok/shared').AiActionId) =>
+    fetchApi<import('@spok/shared').AiActionResult>(`/spaces/${encodeURIComponent(spaceId)}/ai`, { method: 'POST', body: JSON.stringify({ action }) }),
 };
 
 // Spaces

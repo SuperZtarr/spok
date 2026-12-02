@@ -1,0 +1,63 @@
+/*
+ * Route des actions IA sur un espace (décision Thomas 2026-12-02, spec SPOK cmw24ps14) — registre shared aiActions.ts.
+ *   POST /spaces/:id/ai  { action } → AiActionResult { action, text (Markdown), itemCount, truncated, remaining }
+ * Droits : connecté + lecture de l'espace (checkSpaceAccess) ; rien n'est écrit (l'enregistrement de la réponse
+ * comme élément passe par la création d'élément habituelle, côté web).
+ * Ordre des refus : 404 sans accès → 503 IA non configurée (GEMINI_API_KEY absente) → 429 limite quotidienne de
+ * l'utilisateur (utils/aiQuota.ts, mode admin vérifié non limité) → 400 espace vide → appel Gemini : 429 quota gratuit
+ * de la clé épuisé, 502 autre échec (messages lisibles de utils/gemini.ts). Seule une réponse réussie est comptée.
+ * Données envoyées à Google : l'espace et ses éléments (utils/aiSpacePrompt.ts) — règle ai-data-sent-to-google.
+ * Enregistré dans index.ts sous le préfixe /spaces.
+ */
+import { FastifyPluginAsync } from 'fastify';
+import { z } from 'zod';
+import { AI_ACTION_IDS, AI_DAILY_LIMIT_PER_USER, type AiActionResult } from '@spok/shared';
+import { checkSpaceAccess } from './items.js';
+import { buildSpaceAiPrompt } from '../utils/aiSpacePrompt.js';
+import { AiProviderError, generateWithGemini, isGeminiConfigured } from '../utils/gemini.js';
+import { aiQuotaRemaining, recordAiUse } from '../utils/aiQuota.js';
+
+const bodySchema = z.object({ action: z.enum(AI_ACTION_IDS) });
+
+export const spaceAiRoutes: FastifyPluginAsync = async (fastify) => {
+  fastify.post<{ Params: { id: string }; Body: z.infer<typeof bodySchema> }>(
+    '/:id/ai',
+    { preHandler: [fastify.authenticate] },
+    async (request, reply) => {
+      const parsed = bodySchema.safeParse(request.body);
+      if (!parsed.success) return reply.badRequest('Action IA inconnue');
+      const { userId } = request.user;
+      const spaceId = request.params.id;
+
+      const access = await checkSpaceAccess(fastify.prisma, userId, spaceId, request.isAdminMode);
+      if (!access) return reply.notFound('Space not found');
+      if (!isGeminiConfigured()) return reply.serviceUnavailable('L\'IA n\'est pas configurée sur ce serveur.');
+
+      // Mode admin non limité : l'en-tête seul ne suffit pas, le rôle global est vérifié
+      let unlimited = false;
+      if (request.isAdminMode) {
+        const user = await fastify.prisma.user.findUnique({ where: { id: userId }, select: { globalRole: true } });
+        unlimited = user?.globalRole === 'ADMIN';
+      }
+      if (!unlimited && aiQuotaRemaining(userId) === 0) {
+        return reply.tooManyRequests(`Limite de ${AI_DAILY_LIMIT_PER_USER} demandes à l'IA par jour atteinte. Réessayez demain.`);
+      }
+
+      const { prompt, itemCount, truncated } = await buildSpaceAiPrompt(fastify.prisma, spaceId, parsed.data.action);
+      if (itemCount === 0) return reply.badRequest('L\'espace ne contient aucun élément à analyser.');
+
+      let text: string;
+      try {
+        text = await generateWithGemini(prompt);
+      } catch (e) {
+        if (e instanceof AiProviderError) {
+          return e.reason === 'quota' ? reply.tooManyRequests(e.message) : reply.badGateway(e.message);
+        }
+        throw e;
+      }
+      const remaining = unlimited ? null : recordAiUse(userId);
+      const result: AiActionResult = { action: parsed.data.action, text, itemCount, truncated, remaining };
+      return result;
+    },
+  );
+};

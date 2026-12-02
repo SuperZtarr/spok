@@ -27,6 +27,7 @@
  * (liveSessionBarSlot → 3e ligne de la toolbar) ;
  * les copies verrouillées (lockedAt) ne sont pas éditables (canEditItem : OWNER, auteur ou assigné). Dans un espace de communauté
  * qui n'est pas une séance, le bouton « Séances » (ParentSessionsButton) est passé à SpaceToolbar, pour un connecté seulement.
+ * « Résumer avec l'IA » (AiSummaryButton, 2026-12-02) : passé à SpaceToolbar (aiSummarySlot), pour un connecté seulement.
  * Espace non chargeable (401/403/404, sans nouvelle tentative) : écran SpaceUnavailable à la place de la barre et de la
  * vue — « Se connecter » pour un visiteur, « Accueil » sinon (2026-10-28).
  * Lecture seule (canEdit faux : VIEWER, visiteur) : toutes les vues restent proposées (décision Thomas 2026-11-06) ;
@@ -135,6 +136,7 @@ import { SpaceToolbar } from './SpaceToolbar';
 import { useLiveSession } from '../hooks/useLiveSession';
 import { LiveSessionBar } from '../components/live/LiveSessionBar';
 import { ParentSessionsButton } from '../components/live/ParentSessionsButton';
+import { AiSummaryButton } from '../components/AiSummaryButton';
 import { useActiveLiveSessionStore } from '../stores/activeLiveSession';
 import { ViewHelpButton } from '../components/ViewHelpButton';
 import { SpaceExportButton } from '../components/SpaceExportButton';
@@ -737,6 +739,7 @@ const { startViewTour, pulseHelp } = useViewOnboarding(viewMode);
           liveSessionsSlot={user && space?.communityId && !live.isLiveSpace && spaceId ? (
             <ParentSessionsButton spaceId={spaceId} canCreate={spaceCommunity?.role === 'OWNER' || adminMode} />
           ) : undefined}
+          aiSummarySlot={user && spaceId ? <AiSummaryButton spaceId={spaceId} canEdit={canEdit} /> : undefined}
           liveSessionBarSlot={live.isLiveSpace && live.state ? (
             <LiveSessionBar state={live.state} live={live} members={liveParentMembers} onOpenItem={setEditingItemId} />
           ) : undefined}

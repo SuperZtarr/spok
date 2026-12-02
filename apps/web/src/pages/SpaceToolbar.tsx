@@ -30,6 +30,8 @@
  * Zones data-devzone toolbar-vues/ordre/filtre/apercu/actions : vocabulaire de DevZoneInspector ET zones du mode Aide
  * (textes : help/shellZones.ts).
  * Bouton Historique : en mode admin seulement (règle space-history-admin-only).
+ * aiSummarySlot (2026-12-02) : bouton « Résumer avec l'IA » (AiSummaryButton) fourni par SpacePage, rendu avant
+ * Historique ; la barre ne connaît pas la logique de l'IA.
  */
 import { Fragment, useState, useEffect, useRef } from 'react';
 import { Link } from 'react-router-dom';
@@ -163,6 +165,8 @@ export interface SpaceToolbarProps {
   spaceRole?: string;
   // Séances live (bouton fourni par SpacePage)
   liveSessionsSlot?: React.ReactNode;
+  // Résumer avec l'IA (AiSummaryButton fourni par SpacePage, utilisateur connecté)
+  aiSummarySlot?: React.ReactNode;
   // Bandeau de séance (LiveSessionBar, espace de séance uniquement) — 3e ligne de la toolbar
   liveSessionBarSlot?: React.ReactNode;
 }
@@ -200,6 +204,7 @@ export function SpaceToolbar({
   spaceId,
   spaceRole,
   liveSessionsSlot,
+  aiSummarySlot,
   liveSessionBarSlot,
 }: SpaceToolbarProps) {
   const adminMode = useAdminMode();
@@ -500,6 +505,7 @@ export function SpaceToolbar({
             {(activeTypeFilter || activeStatusFilter) && <span className="absolute -top-1 -right-1 w-2 h-2 rounded-full bg-primary" />}
           </button>
           </HelpHint>
+          {aiSummarySlot}
           {adminMode && (
             <HelpHint text={H.history}>
               {/* Un seul arrêt clavier : le lien porte le nom, le bouton n'est que l'habillage */}
