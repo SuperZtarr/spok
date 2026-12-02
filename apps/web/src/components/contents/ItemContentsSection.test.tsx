@@ -140,7 +140,7 @@ describe('coordonnées (2026-11-25)', () => {
       c('a1', 'ADDRESS', 0, { url: null, name: null, value: '1 rue X\n75000 Paris' }),
     ]} />)
     const hrefs = [...container.querySelectorAll('a')].map((a) => a.getAttribute('href'))
-    expect(hrefs).toEqual(['tel:+33123' + '45', 'mailto:a@b.test', 'https://www.openstreetmap.org/search?query=1%20rue%20X%2C%2075000%20Paris'])
+    expect(hrefs).toEqual(['tel:+33123' + '45', 'mailto:a@b.test', 'https://www.google.com/maps/search/?api=1&query=1%20rue%20X%2C%2075000%20Paris'])
     expect(screen.getByText('Standard :')).toBeTruthy()
   })
 
@@ -156,6 +156,18 @@ describe('coordonnées (2026-11-25)', () => {
     fireEvent.change(input, { target: { value: 'a@b.test' } })
     fireEvent.click(btn)
     await waitFor(() => expect(api.add).toHaveBeenCalledWith('s1', 'i1', { kind: 'EMAIL', value: 'a@b.test', name: null }))
+  })
+
+  it('modification d\'une adresse (2026-12-02) : formulaire prérempli, envoi value + name', async () => {
+    api.update.mockResolvedValue({ id: 'a1' })
+    renderZone({ contents: [c('a1', 'ADDRESS', 0, { url: null, name: 'Siège', value: '1 rue X\n75000 Paris' })] })
+    fireEvent.click(screen.getByLabelText('Modifier'))
+    const input = screen.getByLabelText('Adresse') as HTMLTextAreaElement
+    expect(input.value).toBe('1 rue X\n75000 Paris')
+    expect((screen.getByLabelText('Libellé') as HTMLInputElement).value).toBe('Siège')
+    fireEvent.change(input, { target: { value: '2 rue Y\n69000 Lyon' } })
+    fireEvent.click(screen.getByRole('button', { name: 'Enregistrer' }))
+    await waitFor(() => expect(api.update).toHaveBeenCalledWith('s1', 'i1', 'a1', { value: '2 rue Y\n69000 Lyon', name: 'Siège' }))
   })
 })
 

@@ -24,7 +24,9 @@
  * Données sécurisées (2026-11-20) : dernière section (ITEM_CONTENT_SECTIONS), entrée « Donnée sécurisée » du menu
  * « + Ajouter » ; rendues par ItemSecretsSection (table et routes à part, jamais dans item.contents).
  * Coordonnées (Téléphone, E-mail, Adresse — 2026-11-25) : lignes compactes (ContactRow) dans les deux modes, saisie
- * ContactForm ; libellés et icônes du registre (@spok/shared, constants/itemContentIcons.ts).
+ * ContactForm ; libellés et icônes du registre (@spok/shared, constants/itemContentIcons.ts). Modifier (crayon, 2026-12-02) :
+ * la ligne devient le même formulaire prérempli (editingContactId), enregistré par PATCH { value, name }.
+ * Adresse : lien vers la recherche Google Maps (contactHref, 2026-12-02).
  * Aperçu des liens (2026-11-25) : image du site (previewUrl, rangée par l'API) en haut de la vignette d'un lien ; bouton
  * « Actualiser l'aperçu » (↻) au pied ; fiche relue 6 s après l'ajout d'un lien (aperçu cherché en tâche de fond).
  * « Déplacer vers… » (2026-11-21) : bouton → au pied de chaque vignette, MoveToItemDialog (choix de l'élément cible).
@@ -105,13 +107,15 @@ export function ItemContentsSection({ spaceId, itemId, contents, canEdit, onTitl
   const [adding, setAdding] = useState<ItemContentSection | null>(null);
   const [toRemove, setToRemove] = useState<ItemContent | null>(null);
   const [toMove, setToMove] = useState<ItemContent | null>(null);
+  // Coordonnée en cours de modification (2026-12-02) : sa ligne est remplacée par le formulaire prérempli
+  const [editingContactId, setEditingContactId] = useState<string | null>(null);
   const [lightbox, setLightbox] = useState<ItemContent | null>(null);
   const groups = groupContents(contents);
   const writable = canEdit && !!itemId;
   const error = [api.add, api.upload, api.update, api.remove, api.reorder].find((m) => m.isError)?.error as Error | undefined;
 
   // Changement d'élément dans la même fiche : formulaires d'ajout refermés
-  useEffect(() => { setAdding(null); setMenuOpen(false); setToRemove(null); }, [itemId]);
+  useEffect(() => { setAdding(null); setMenuOpen(false); setToRemove(null); setEditingContactId(null); }, [itemId]);
 
   const choose = (kind: ItemContentSection) => {
     setMenuOpen(false);
@@ -198,9 +202,18 @@ export function ItemContentsSection({ spaceId, itemId, contents, canEdit, onTitl
             <h4 className="text-xs font-medium uppercase tracking-wide text-muted-foreground">{KIND_LABELS[kind]}</h4>
             {isContact(kind) ? (
               <ul className="space-y-1">
-                {list.map((c) => (
+                {list.map((c) => editingContactId === c.id && isContact(c.kind) ? (
+                  <li key={c.id}>
+                    <ContactForm kind={c.kind} initialValue={c.value ?? ''} initialName={c.name ?? ''} pending={api.update.isPending}
+                      onCancel={() => setEditingContactId(null)}
+                      onSubmit={(value, name) => api.update.mutate({ id: c.id, value, name: name || null }, { onSuccess: () => setEditingContactId(null) })} />
+                  </li>
+                ) : (
                   <ContactRow key={c.id} content={c} actions={writable ? (
                     <span className="flex items-center gap-0.5">
+                      <HelpHint text={pageHint('item-contents', 'editContact')}>
+                        <button type="button" className="p-1 rounded hover:bg-accent text-muted-foreground" onClick={() => setEditingContactId(c.id)} aria-label="Modifier"><Pencil className="w-3.5 h-3.5" /></button>
+                      </HelpHint>
                       <HelpHint text={pageHint('item-contents', 'moveTo')}>
                         <button type="button" className="p-1 rounded hover:bg-accent text-muted-foreground" onClick={() => setToMove(c)} aria-label="Déplacer vers un autre élément"><MoveRight className="w-3.5 h-3.5" /></button>
                       </HelpHint>
@@ -284,10 +297,12 @@ function ContactRow({ content: c, actions }: { content: ItemContent; actions?: R
   );
 }
 
-/** Saisie d'une coordonnée : valeur (adresse sur plusieurs lignes) et libellé facultatif — l'API vérifie le format */
-function ContactForm({ kind, onSubmit, onCancel, pending }: { kind: ContactContentKind; onSubmit: (value: string, name: string) => void; onCancel: () => void; pending: boolean }) {
-  const [value, setValue] = useState('');
-  const [name, setName] = useState('');
+/** Saisie d'une coordonnée : valeur (adresse sur plusieurs lignes) et libellé facultatif — l'API vérifie le format.
+ *  initialValue / initialName : modification d'une coordonnée existante (2026-12-02), bouton « Enregistrer ». */
+function ContactForm({ kind, onSubmit, onCancel, pending, initialValue, initialName }: { kind: ContactContentKind; onSubmit: (value: string, name: string) => void; onCancel: () => void; pending: boolean; initialValue?: string; initialName?: string }) {
+  const editing = initialValue !== undefined;
+  const [value, setValue] = useState(initialValue ?? '');
+  const [name, setName] = useState(initialName ?? '');
   const v = value.trim();
   const valid = kind === 'PHONE' ? PHONE_PATTERN.test(v) : kind === 'EMAIL' ? /^\S+@\S+\.\S+$/.test(v) : v.length > 0;
   const submit = () => { if (valid) onSubmit(v, name.trim()); };
@@ -303,8 +318,8 @@ function ContactForm({ kind, onSubmit, onCancel, pending }: { kind: ContactConte
       <FieldHelp page="item-contents" field="contact" />
       <div className="flex gap-2 justify-end">
         <Button type="button" variant="bordered" size="sm" onClick={onCancel}>Annuler</Button>
-        <HelpHint text={pageHint('item-contents', 'addContactConfirm')}>
-          <Button type="button" size="sm" disabled={!valid || pending} onClick={submit}>Ajouter</Button>
+        <HelpHint text={pageHint('item-contents', editing ? 'editContactConfirm' : 'addContactConfirm')}>
+          <Button type="button" size="sm" disabled={!valid || pending} onClick={submit}>{editing ? 'Enregistrer' : 'Ajouter'}</Button>
         </HelpHint>
       </div>
     </div>

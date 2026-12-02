@@ -101,6 +101,9 @@
  * titre en mode Afficher.
  * Références externes (2026-11-12, règle item-external-refs) : externalRefsText, une ligne « Appli : Réf | … » (ExternalRefsField),
  * comprise dans hasChanges, la fusion serveur et le brouillon ; envoyée découpée (splitExternalRefs) par doSubmit si elle a changé.
+ * Placée sous le titre (2026-12-02) : saisie en mode Modifier (fiche complète ou déjà renseignée), ligne grise en lecture.
+ * Statut et changement de type (2026-12-02) : le statut part toujours avec le nouveau type, même « Non défini » (null),
+ * pour que l'API ne reprenne pas le statut par défaut du type.
  * Visiteur anonyme (lecture seule, spec « Sécurité & Accès ») : réactions en compteurs seuls (ReactionBar readOnly),
  * pas d'enregistrement « vu » (markViewed) à l'ouverture.
  * Type ARTICLE : en mode « Afficher », les blocs sont lus dans la fiche (ArticleReadBlocks) et Imprimer sort l'article
@@ -915,7 +918,9 @@ export function ItemEditModal({
       updates.parentId = newParentId;
     }
 
-    if (status !== (item.status || '')) {
+    // Changement de type : statut toujours envoyé, même « Non défini » (null) — sans lui, l'API reprendrait le statut par
+    // défaut du nouveau type alors que l'utilisateur l'a retiré (règle item-type-default-status, 2026-12-02)
+    if (status !== (item.status || '') || updates.type !== undefined) {
       updates.status = status || null;
     }
 
@@ -1029,8 +1034,9 @@ export function ItemEditModal({
     doSubmit(true);
   };
 
-  // Ctrl+S = « Enregistrer » : la fiche reste ouverte (2026-10-28)
-  useCtrlS(hasChanges && !updateMutation.isPending, () => doSubmit(false));
+  // Ctrl+S = « Enregistrer » : la fiche reste ouverte (2026-10-28) ; toujours capté fiche ouverte, même sans
+  // modification (sinon le navigateur propose d'enregistrer la page — 2026-12-02)
+  useCtrlS(hasChanges && !updateMutation.isPending, () => doSubmit(false), isOpen);
 
   // Build parent options excluding current item and its descendants
   const parentOptions = useMemo(() => {
@@ -1386,6 +1392,23 @@ export function ItemEditModal({
                   />
                 ) : (
                   <h1 className="text-lg sm:text-2xl font-bold leading-tight break-words">{item.title || title}</h1>
+                )}
+                {/* Références externes sous le titre (règle item-external-refs, 2026-12-02) : saisie en mode Modifier (fiche
+                    complète, ou déjà renseignées), petite ligne grise en lecture si l'élément en a */}
+                {formMode && canEdit ? (
+                  (showAll || externalRefsText.trim() !== '') && (
+                    <div className="mt-1 flex items-center gap-1.5" data-tour="item-external-refs" data-devzone="item-references">
+                      <HelpHint text={itemFields?.externalRefs}><span className="text-xs text-muted-foreground whitespace-nowrap">Réf. externes</span></HelpHint>
+                      <ElementHelp page="item-modal" element="references" />
+                      <div className="flex-1 min-w-0">
+                        <ExternalRefsInput value={externalRefsText} onChange={setExternalRefsText} placeholder="Appli1 : Réf1 | appli2 : réf2" />
+                      </div>
+                    </div>
+                  )
+                ) : (item?.externalRefs?.length ?? 0) > 0 && (
+                  <div className="mt-1" data-devzone="item-references">
+                    <ExternalRefsList refs={item?.externalRefs} className="text-xs text-muted-foreground" />
+                  </div>
                 )}
               </div>
             </div>
@@ -2053,16 +2076,6 @@ export function ItemEditModal({
                 </div>
                   <Select value={parentId} onChange={(e) => setParentId(e.target.value)} options={parentOptions} />
               </div>
-              )}
-
-              {/* Références externes (règle item-external-refs) : fiche complète, saisie sur une ligne */}
-              {showAll && (canEdit || (item?.externalRefs?.length ?? 0) > 0) && (
-                <div className={`space-y-2 ${filledZone(canEdit ? externalRefsText.trim() !== '' : (item?.externalRefs?.length ?? 0) > 0)}`} data-tour="item-external-refs" data-devzone="item-references">
-                  <label className="text-sm font-medium flex items-center gap-1.5"><HelpHint text={itemFields?.externalRefs}><span>Références externes</span></HelpHint> <ElementHelp page="item-modal" element="references" /></label>
-                  {canEdit
-                    ? <ExternalRefsInput value={externalRefsText} onChange={setExternalRefsText} placeholder="Appli1 : Réf1 | appli2 : réf2" />
-                    : <ExternalRefsList refs={item?.externalRefs} className="text-sm" />}
-                </div>
               )}
 
               {/* Dépendances */}

@@ -3,7 +3,7 @@
  * multiples, lot 2). Pas de lecture propre : les contenus arrivent avec l'élément (item.contents, clé
  * ['item', spaceId, itemId]) — détail complet avec le xml des schémas.
  * Mutations : add (lien, image par adresse, schéma), upload (image ou fichier ; previewOf = aperçu PNG d'un schéma),
- * refreshPreview (aperçu d'un lien, 2026-11-25), update (nom, adresse, xml), remove, reorder (ordre complet d'une sorte), move (vers un autre élément, 2026-11-21).
+ * refreshPreview (aperçu d'un lien, 2026-11-25), update (nom, adresse, xml, valeur d'une coordonnée — 2026-12-02), remove, reorder (ordre complet d'une sorte), move (vers un autre élément, 2026-11-21).
  * Après chaque écriture, la fiche ['item', …] et les listes ['items', spaceId] sont relues : updatedAt a changé (sinon
  * faux conflit 409 à l'enregistrement de la fiche) et les vignettes des listes reprennent les contenus.
  * Réservé à ItemContentsSection.
@@ -40,7 +40,7 @@ export function useItemContents(spaceId: string, itemId: string | undefined) {
     onSuccess: refresh,
   });
   const update = useMutation({
-    mutationFn: ({ id, ...body }: { id: string; name?: string | null; url?: string | null; xml?: string }) =>
+    mutationFn: ({ id, ...body }: { id: string; name?: string | null; url?: string | null; xml?: string; value?: string }) =>
       itemContentsApi.update(spaceId, itemId!, id, body),
     onSuccess: refresh,
   });

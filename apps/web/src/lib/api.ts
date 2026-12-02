@@ -2,6 +2,10 @@
  * Client API REST : fetch typé + gestion des tokens (refresh proactif < 1 min et retry sur 401 —
  * ne pas simplifier, cf. zones fragiles CLAUDE.md) + tous les endpoints groupés par domaine.
  * 401 sans session (visiteur anonyme) : simple ApiError, jamais d'expiration forcée (hasSession).
+ * Plusieurs onglets partagent les jetons (localStorage) : refresh sérialisé entre onglets (verrou Web Locks), un
+ * onglet reprend les jetons renouvelés par un autre, et une déconnexion dans un onglet déconnecte les autres
+ * (écouteur `storage`). Un onglet qui se croit connecté sans jeton n'appelle jamais l'API en anonyme : il tente
+ * le refresh puis expire (bug cmx4ge1c201tkyzo5seoqsfzi, 2026-12-02, règle session-shared-tabs).
  * Uploads de fichiers : toujours via uploadFile (passe par fetchApi → header admin + refresh).
  * liveSessionsApi + getValidAccessToken / LIVE_API_URL : séances live (le flux SSE est dans lib/liveStream.ts).
  * processApi : canevas d'un élément Process (via hooks/useProcessCanvas, pas d'appel direct dans les vues).
@@ -161,10 +165,23 @@ function isTokenExpired(marginSec = 30): boolean {
 
 let refreshPromise: Promise<boolean> | null = null;
 
-// Proactive token refresh on tab focus
-document.addEventListener('visibilitychange', () => {
+/** État d'auth rangé dans le stockage partagé par tous les onglets (clé du store persisté). */
+function storedAuthState(): { refreshToken?: string | null; user?: { id?: string } | null } | null {
+  try {
+    return JSON.parse(localStorage.getItem('auth-storage') || '{}')?.state ?? null;
+  } catch {
+    return null;
+  }
+}
+
+/**
+ * Contrôle de session à la reprise (onglet visible, fenêtre au premier plan, réseau revenu) : la sortie de
+ * veille ne déclenche pas toujours visibilitychange (onglet resté visible), d'où focus et online aussi.
+ */
+function checkSessionOnResume() {
   if (document.visibilityState !== 'visible') return;
-  if (!localStorage.getItem('accessToken')) return;
+  const authenticated = useAuthStore.getState().isAuthenticated;
+  if (!localStorage.getItem('accessToken') && !authenticated) return; // visiteur anonyme
   if (!isTokenExpired(60)) return; // still valid for > 60s, skip
 
   if (!refreshPromise) {
@@ -173,9 +190,61 @@ document.addEventListener('visibilitychange', () => {
   refreshPromise.then(ok => {
     if (!ok) clearAuth();
   });
+}
+document.addEventListener('visibilitychange', checkSessionOnResume);
+window.addEventListener('focus', checkSessionOnResume);
+window.addEventListener('online', checkSessionOnResume);
+
+/**
+ * Un autre onglet a changé les jetons partagés : déconnexion → on se déconnecte aussi ; renouvellement → on
+ * reprend les nouveaux jetons en mémoire ; autre utilisateur connecté → rechargement (repart du stockage).
+ */
+window.addEventListener('storage', (event) => {
+  if (event.key !== 'auth-storage' && event.key !== null) return; // null = localStorage.clear()
+  const state = useAuthStore.getState();
+  if (!state.isAuthenticated) return;
+  const stored = storedAuthState();
+  if (!stored?.refreshToken) {
+    clearAuth();
+    return;
+  }
+  if (stored.user?.id && state.user?.id && stored.user.id !== state.user.id) {
+    window.location.reload();
+    return;
+  }
+  adoptStoredTokens();
 });
 
+/** Recopie en mémoire les jetons rangés par un autre onglet. Retourne false s'il n'y en a pas. */
+function adoptStoredTokens(): boolean {
+  const accessToken = localStorage.getItem('accessToken');
+  const refreshToken = storedAuthState()?.refreshToken;
+  if (!accessToken || !refreshToken) return false;
+  const state = useAuthStore.getState();
+  if (state.accessToken !== accessToken || state.refreshToken !== refreshToken) {
+    state.updateTokens(accessToken, refreshToken);
+  }
+  return true;
+}
+
+/**
+ * Rafraîchit les jetons. Sérialisé entre onglets par un verrou (Web Locks) : le jeton de rafraîchissement est à
+ * usage unique côté API, deux onglets qui l'envoient en même temps feraient échouer le second. Si un autre
+ * onglet l'a renouvelé entre-temps, on reprend ses jetons au lieu d'en redemander.
+ */
 async function tryRefreshToken(): Promise<boolean> {
+  const expected = storedAuthState()?.refreshToken;
+  if (!expected) return false;
+  const locks = typeof navigator !== 'undefined' ? navigator.locks : undefined;
+  if (!locks) return refreshWith(expected);
+  try {
+    return await locks.request('spok-auth-refresh', () => refreshWith(expected));
+  } catch {
+    return refreshWith(expected);
+  }
+}
+
+async function refreshWith(expected: string): Promise<boolean> {
   const authStorage = localStorage.getItem('auth-storage');
   if (!authStorage) return false;
 
@@ -183,6 +252,7 @@ async function tryRefreshToken(): Promise<boolean> {
     const { state } = JSON.parse(authStorage);
     const refreshToken = state?.refreshToken;
     if (!refreshToken) return false;
+    if (refreshToken !== expected) return adoptStoredTokens(); // renouvelé par un autre onglet
 
     const response = await fetch(`${API_URL}/auth/refresh`, {
       method: 'POST',
@@ -190,7 +260,12 @@ async function tryRefreshToken(): Promise<boolean> {
       body: JSON.stringify({ refreshToken }),
     });
 
-    if (!response.ok) return false;
+    if (!response.ok) {
+      // Refusé parce qu'un autre onglet (sans verrou) l'a consommé entre-temps : on reprend ses jetons
+      const current = storedAuthState()?.refreshToken;
+      if (current && current !== expected) return adoptStoredTokens();
+      return false;
+    }
 
     const data = await response.json();
     const newAccessToken = data.tokens.accessToken;
@@ -251,9 +326,11 @@ async function fetchApi<T>(
   isRetry = false
 ): Promise<T> {
   let token = localStorage.getItem('accessToken');
+  // Onglet qui se croit connecté sans jeton (effacé par un autre onglet) : jamais d'appel anonyme silencieux
+  const lostToken = !token && useAuthStore.getState().isAuthenticated && !endpoint.startsWith('/auth/');
 
   // Proactive token refresh: if token exists but is expired, refresh BEFORE making the request
-  if (token && isTokenExpired(30) && !isRetry && !endpoint.startsWith('/auth/refresh')) {
+  if ((token || lostToken) && isTokenExpired(30) && !isRetry && !endpoint.startsWith('/auth/refresh')) {
     if (!refreshPromise) {
       refreshPromise = tryRefreshToken().finally(() => { refreshPromise = null; });
     }
@@ -997,7 +1074,7 @@ export const itemContentsApi = {
     const query = `kind=${kind}${previewOf ? `&previewOf=${encodeURIComponent(previewOf)}` : ''}`;
     return fetchApi<ItemContent>(`/spaces/${spaceId}/items/${itemId}/contents/upload?${query}`, { method: 'POST', body: formData });
   },
-  update: (spaceId: string, itemId: string, contentId: string, body: { name?: string | null; url?: string | null; xml?: string }) =>
+  update: (spaceId: string, itemId: string, contentId: string, body: { name?: string | null; url?: string | null; xml?: string; value?: string }) =>
     fetchApi<ItemContent>(`/spaces/${spaceId}/items/${itemId}/contents/${contentId}`, { method: 'PATCH', body: JSON.stringify(body) }),
   remove: (spaceId: string, itemId: string, contentId: string) =>
     fetchApi<void>(`/spaces/${spaceId}/items/${itemId}/contents/${contentId}`, { method: 'DELETE' }),

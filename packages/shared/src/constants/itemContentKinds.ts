@@ -30,12 +30,14 @@ export function itemContentKindDef(kind: string): ItemContentKindDef | undefined
   return ITEM_CONTENT_KIND_DEFS.find((d) => d.id === kind);
 }
 
-/** Lien cliquable d'une coordonnée : tel: (sans espaces), mailto:, carte OpenStreetMap ; null si vide */
+/** Lien cliquable d'une coordonnée : tel: (sans espaces), mailto:, carte ; null si vide.
+ *  Carte = recherche Google Maps (2026-12-02) : place l'adresse sur la carte et ouvre l'appli Maps sur mobile — la page
+ *  de recherche OpenStreetMap n'affichait qu'une liste de résultats, sans localiser l'adresse. */
 export function contactHref(kind: string, value: string | null | undefined): string | null {
   const v = (value ?? '').trim();
   if (!v) return null;
   if (kind === 'PHONE') return `tel:${v.replace(/[\s().-]/g, '')}`;
   if (kind === 'EMAIL') return `mailto:${v}`;
-  if (kind === 'ADDRESS') return `https://www.openstreetmap.org/search?query=${encodeURIComponent(v.replace(/\s*\n\s*/g, ', '))}`;
+  if (kind === 'ADDRESS') return `https://www.google.com/maps/search/?api=1&query=${encodeURIComponent(v.replace(/\s*\n\s*/g, ', '))}`;
   return null;
 }

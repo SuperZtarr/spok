@@ -23,7 +23,7 @@ describe('registre des sortes de contenus', () => {
   it('liens des coordonnées', () => {
     expect(contactHref('PHONE', '+33 (0)1 23-45.67')).toBe('tel:+330123456' + '7')
     expect(contactHref('EMAIL', 'a@b.test')).toBe('mailto:a@b.test')
-    expect(contactHref('ADDRESS', '1 rue X\n75000 Paris')).toBe('https://www.openstreetmap.org/search?query=1%20rue%20X%2C%2075000%20Paris')
+    expect(contactHref('ADDRESS', '1 rue X\n75000 Paris')).toBe('https://www.google.com/maps/search/?api=1&query=1%20rue%20X%2C%2075000%20Paris')
     expect(contactHref('PHONE', '  ')).toBeNull()
   })
 })
