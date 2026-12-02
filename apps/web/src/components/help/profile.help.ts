@@ -27,7 +27,7 @@ const elements: HelpElements = {
   deconnexion: {
     title: 'Déconnexion',
     short: 'Ferme votre session sur cet appareil.',
-    text: 'Ferme votre session sur cet appareil et revient à l\'accueil. Vos autres appareils et vos jetons Claude restent connectés.',
+    text: 'Ferme votre session sur cet appareil et revient à l\'accueil : tous les onglets SPOK de ce navigateur sont déconnectés en même temps, et une session expirée l\'est aussi dans tous les onglets. Vos autres appareils et vos jetons Claude restent connectés.',
     side: 'left',
   },
   email: {
@@ -103,7 +103,7 @@ export const help: HelpEntry = {
     ...derived.hints,
     avatarChange: 'Choisir une nouvelle photo : elle remplace l\'ancienne partout dans SPOK.',
     avatarDelete: 'Retire votre photo de profil, partout dans SPOK. Vous pourrez en remettre une.',
-    logout: 'Ferme votre session sur cet appareil et revient à l\'accueil. Vos autres appareils et vos jetons Claude restent connectés.',
+    logout: 'Ferme votre session sur cet appareil et dans tous les onglets SPOK de ce navigateur, puis revient à l\'accueil. Vos autres appareils et vos jetons Claude restent connectés.',
     passwordSave: 'Remplace votre mot de passe. Les sessions déjà ouvertes ailleurs restent connectées.',
     tutorialsReset: 'Efface la mémoire des tutoriels déjà vus (ce navigateur et votre compte) : chacun se reproposera à la prochaine visite de sa page.',
     tokenRequest: 'Envoie une notification aux administrateurs. Vous pourrez créer un jeton dès que l\'accès est accordé.',

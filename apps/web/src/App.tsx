@@ -2,7 +2,8 @@
  * Point d'entrée React de l'application.
  * Gère le routage global et l'écouteur d'événement `auth:logout` (expiration forcée de session).
  * Distinction volontaire/forcée : déconnexion forcée → `spok_session_expired` en sessionStorage
- * pour déclencher le bouton "Retourner à" dans GlobalNavBar après reconnexion.
+ * pour déclencher le bouton "Retourner à" dans GlobalNavBar après reconnexion ; le cache des requêtes est vidé
+ * (aucune donnée de la session close ne reste affichée, bug cmx4ge1c201tkyzo5seoqsfzi).
  * LiveSessionHost (utilisateur connecté) : fenêtre de la séance live active, visible sur toutes les pages.
  * /admin/tags : TagsPage (tags globaux et doublons de tags, 2026-11-11).
  * /items/:itemId : ItemLinkPage, lien court d'un élément (« Copier le lien » de la fiche, règle item-share-link).
@@ -11,6 +12,7 @@ import { useEffect, useState } from 'react';
 import { Routes, Route, Navigate, useLocation, useNavigate } from 'react-router-dom';
 import { useAuthStore } from './stores/auth';
 import { setAppNavigate } from './lib/appNavigate';
+import { queryClient } from './lib/queryClient';
 import { LiveSessionHost } from './components/live/LiveSessionHost';
 import { LoginPage } from './pages/LoginPage';
 import { RegisterPage } from './pages/RegisterPage';
@@ -184,6 +186,8 @@ export default function App() {
       // Forced expiry: mark session as expired so resume button shows after re-login
       sessionStorage.setItem('spok_session_expired', 'true');
       sessionStorage.removeItem('spok_current_item');
+      // Aucune donnée de la session close ne reste affichée (cache des requêtes vidé)
+      queryClient.clear();
       logout();
       navigate('/login', { replace: true });
     };
