@@ -515,9 +515,10 @@ function ProcessCanvas({
             proOptions={{ hideAttribution: true }}
           >
             {/* Grille de points : repère pour poser, seulement en composition (demande Thomas 2026-11-26) */}
-            {/* Points foncés, de taille et d'espacement fixes à l'écran (demande Thomas « accentue le contraste ») : la
-                bibliothèque réduit les points avec le zoom, et un canevas cadré en vue d'ensemble les rendait invisibles */}
-            {canEdit && <Background gap={18 / zoom} size={2 / zoom} color="#334155" />}
+            {/* Points de taille et d'espacement fixes à l'écran (demande Thomas « accentue le contraste ») : la
+                bibliothèque réduit les points avec le zoom, et un canevas cadré en vue d'ensemble les rendait invisibles.
+                Teinte atténuée (slate-400, 1,5 px) le 2026-12-03 : slate-700 / 2 px était trop présent */}
+            {canEdit && <Background gap={18 / zoom} size={1.5 / zoom} color="#94a3b8" />}
             <Controls showInteractive={false} />
           </ReactFlow>
           {!isLoading && placed.length === 0 && lanes.length === 0 && (
