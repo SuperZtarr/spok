@@ -4,8 +4,11 @@
  * Les secrets (URLs DB, credentials) viennent du .env racine (gitignoré) — AUCUN secret en dur ici :
  * ce fichier est tracké sur un repo public (fuite corrigée le 2026-07-11, credentials rotés).
  * Clés .env requises : PROD_DATABASE_URL, SPOK_EMAIL, SPOK_PASSWORD (+ DATABASE_URL pour le local).
+ * Prod : prodPrisma() passe obligatoirement par le tunnel `pnpm prod:tunnel` (127.0.0.1:25499) — l'hôte public de
+ * PROD_DATABASE_URL ne répond plus ; seuls ses identifiants servent. Écriture en prod : sur demande de Thomas.
  */
 import { PrismaClient } from '@spok/database';
+import { spawnSync } from 'child_process';
 import * as fs from 'fs';
 import * as path from 'path';
 import { fileURLToPath } from 'url';
@@ -61,9 +64,35 @@ export const isProd = process.env.DATABASE_URL?.includes('railway') || process.a
 /** Admin ID selon l'environnement */
 export const ADMIN_ID = isProd ? ENV.PROD_ADMIN_ID : ENV.LOCAL_ADMIN_ID;
 
-/** Crée un PrismaClient pointant vers la prod */
+/** Port local du tunnel Railway ouvert par `pnpm prod:tunnel` (scripts/prod-tunnel.ps1). */
+export const PROD_TUNNEL_PORT = Number(process.env.PROD_TUNNEL_PORT || 25499);
+
+/** Vrai si quelque chose écoute sur 127.0.0.1:port (test synchrone, ~100 ms, via un node enfant). */
+function isLocalPortOpen(port: number): boolean {
+  const probe = `require('net').connect(${port},'127.0.0.1').on('connect',()=>process.exit(0)).on('error',()=>process.exit(1))`;
+  return spawnSync(process.execPath, ['-e', probe], { timeout: 3000 }).status === 0;
+}
+
+/** URL de la base de prod réécrite vers le tunnel local (mêmes identifiants, hôte:port = 127.0.0.1:tunnel). */
+export function prodTunnelUrl(): string {
+  const url = new URL(ENV.PROD_DB_URL);
+  url.hostname = '127.0.0.1';
+  url.port = String(PROD_TUNNEL_PORT);
+  return url.toString();
+}
+
+/**
+ * Crée un PrismaClient pointant vers la prod, TOUJOURS par le tunnel Railway : l'accès public de
+ * PROD_DATABASE_URL est fermé (P1001 depuis 2026-11). Tunnel fermé → erreur explicite au lieu d'un P1001.
+ */
 export function prodPrisma() {
-  return new PrismaClient({ datasources: { db: { url: ENV.PROD_DB_URL } } });
+  if (!isLocalPortOpen(PROD_TUNNEL_PORT)) {
+    throw new Error(
+      `Tunnel prod fermé (127.0.0.1:${PROD_TUNNEL_PORT}) : lancer « pnpm prod:tunnel » en tâche de fond, ` +
+      'puis relancer. S\'il répond « Session Railway expirée », Thomas doit faire « railway login ».',
+    );
+  }
+  return new PrismaClient({ datasources: { db: { url: prodTunnelUrl() } } });
 }
 
 /** Crée un PrismaClient pointant vers le local */
