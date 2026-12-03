@@ -248,6 +248,11 @@ export const elements = {
       kind: 'evolution',
       text: 'Le pied de la fiche est simplifié : les icônes sans nom sont rangées dans un menu « Actions » (en bas à droite), avec un libellé et une explication pour chacune. Le même pied sert en mode Afficher.',
       date: '2026-11-13',
+    }, {
+      id: 'item-pdf-formatting',
+      kind: 'evolution',
+      text: '« Exporter en PDF » (fiche) et l\'export PDF de la vue Texte gardent la mise en forme des descriptions et des contributions : titres, gras, italique, listes, cases à cocher et liens cliquables. Une longue description continue sur les pages suivantes.',
+      date: '2026-12-03',
     }],
   },
 } satisfies HelpElements;
@@ -271,7 +276,7 @@ export const help: HelpEntry = {
     copyIdDone: 'Identifiant copié',
     copyLink: 'Copier le lien : met dans le presse-papier une adresse courte vers cet élément. À l\'ouverture, SPOK retrouve son espace. Le lien ne donne aucun accès : il faut pouvoir lire l\'espace. Rien n\'est modifié.',
     copyLinkDone: 'Lien copié',
-    actionExportPdf: 'Exporter en PDF : télécharge la fiche en PDF (champs, description, enfants). Rien n\'est modifié dans SPOK.',
+    actionExportPdf: 'Exporter en PDF : télécharge la fiche en PDF (champs, description, contenus, enfants, relations, contributions). La description et les contributions gardent leur mise en forme (titres, gras, listes, liens cliquables) ; les images y sont seulement mentionnées. Rien n\'est modifié dans SPOK.',
     actionBookmark: 'Épingler : ajoute l\'élément à vos épingles (ou l\'en retire). Personnel : les autres membres ne le voient pas.',
     actionMarkUnread: 'Marquer comme non lu : l\'élément redevient « non lu » pour vous seul, et la fiche se ferme.',
     actionDuplicate: 'Dupliquer vers un espace : choisissez l\'espace où créer une copie. L\'original ne change pas.',

@@ -10,8 +10,14 @@ _(aucun lot en attente)_
 
 ## EN COURS
 
+- 2026-12-03 — MEP : 6 lots en 7 commits (tunnel prod `pnpm prod:tunnel` ; doc Claude une seule source, TODO.md et MODELE-DONNEES.md retirés ; grille du Process atténuée — bloc Background seul, le reste de ProcessView.tsx est le chantier Schéma non livré ; carte mentale : cache après déplacement + bouton Sous-espaces ; Gantt en un seul commit (fichier commun aux deux parties) ; exports PDF mis en forme). Skills spok-api, spok-doc, spok-rebuild modifiées : redémarrer Claude. Non livré (aucun lot) : chantier Schéma (schema.prisma, typeRegistry, item-process, ConcretizeDialog…).
+ 2026-12-03 — Exports PDF fiche + vue Texte, mise en forme (cmx7lfrb3) : inscrit PRÊT POUR MEP, NON COMMITÉ, éléments en to_validate.
+
+- 2026-12-03 — Gantt (cmx7e633c cible relation, cmx7jblp4 ligne aujourd'hui, cmx7en8s0 Décennies) : inscrit PRÊT POUR MEP, NON COMMITÉ, éléments en to_validate.
+- 2026-12-03 — Carte mentale (cmx7c31ek cache après déplacement, cmx7c9fnw bouton Sous-espaces) : inscrit PRÊT POUR MEP, NON COMMITÉ, éléments en to_validate.
+- 2026-12-03 — Grille du canevas Process atténuée (cmx7lzly6) : inscrit PRÊT POUR MEP, NON COMMITÉ, élément en to_validate.
 - 2026-12-03 — MEP : 2 lots (connexion Google, colonnes User passwordHash nullable + googleId par le db push ; Résumer avec l'IA, Gemini). Annonces datées. Typecheck OK, TNR 3336/3336. Inactifs tant que Thomas n'a pas posé GOOGLE_CLIENT_ID et GEMINI_API_KEY dans Railway (spok-api → Variables) ; dev à redémarrer par la session Start (client Prisma).
-- 2026-12-03 — Connexion Google (rattachement par email certifié, création à la volée, compte sans mot de passe) : inscrit PRÊT POUR MEP, NON COMMITÉ. Spec cmnxpqf1g en to_validate.
+- 2026-12-03 — Connexion Google (rattachement par email certifié, création à la volée, compte sans mot de passe) : déployé (9464ea48), confirmé en prod par Thomas après rafraîchissement du cache. Bug cmvz3xomm → done ; spec cmnxpqf1g en to_validate.
 
 - 2026-12-02 — Résumer avec l'IA (Gemini) : lot codé, inscrit PRÊT POUR MEP, NON COMMITÉ. Spec cmw24ps14 en to_validate.
 

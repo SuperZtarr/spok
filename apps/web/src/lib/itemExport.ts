@@ -4,17 +4,17 @@
  * Contenus (contenus multiples, lot 3a, 2026-11-08) : section « Contenus » après la description, regroupée dans l'ordre
  * Images, Fichiers, Liens, coordonnées (valeur en clair, lien tel: / mailto: / carte — 2026-11-25), Schémas (exportContents ; libellés du registre @spok/shared) — impression : images et aperçus de schéma affichés, fichiers et
  * liens en liste (nom + adresse) ; PDF : une ligne par contenu (sorte, nom, adresse). Schéma sans aperçu : nom seul.
- * Priorités : priorityLabel du registre @spok/shared (2026-12-02), jamais de table locale. */
+ * Priorités : priorityLabel du registre @spok/shared (2026-12-02), jamais de table locale.
+ * PDF : description et contributions écrites avec leur mise en forme (titres, gras, listes, liens…) par renderRichText
+ * (lib/pdfRichText.ts), avec saut de page ligne par ligne — jamais aplaties en texte brut (signalement 2026-12-03). */
 import { jsPDF } from 'jspdf';
 import autoTable from 'jspdf-autotable';
 import type { Item, ItemWithRelations, ContributionWithAuthor, ItemContentKind } from '@spok/shared';
 import { ITEM_CONTENT_KINDS, sortItemContents, itemContentKindDef, CONTACT_CONTENT_KINDS, contactHref, priorityLabel } from '@spok/shared';
 import { fileNameFromUrl } from './itemClipboard';
-import { htmlToText, sanitizeHtml, isSafeUrl } from './sanitizeHtml';
+import { sanitizeHtml, isSafeUrl } from './sanitizeHtml';
 import { assigneeLabel } from './assignee';
-
-// Texte brut sans exécuter le HTML (DOMParser) — innerHTML sur un div exécutait les onerror d'image
-const stripHtml = htmlToText;
+import { renderRichText } from './pdfRichText';
 
 function formatDate(d?: string | null): string {
   if (!d) return '';
@@ -279,16 +279,8 @@ export function exportItemPDF(data: ItemExportData) {
     doc.text('Description', 14, y);
     y += 5;
     doc.setFont(undefined!, 'normal');
-    doc.setFontSize(9);
-    const descText = stripHtml(item.description);
-    const lines = doc.splitTextToSize(descText, 180);
-    // Check if we need a new page
-    if (y + lines.length * 4 > 280) {
-      doc.addPage();
-      y = 15;
-    }
-    doc.text(lines, 14, y);
-    y += lines.length * 4 + 4;
+    // Mise en forme conservée, saut de page ligne par ligne (pdfRichText)
+    y = renderRichText(doc, item.description, { x: 14, y, width: 182, fontSize: 9 }) + 3;
   }
 
   // Contenus : une ligne par contenu
@@ -395,12 +387,8 @@ export function exportItemPDF(data: ItemExportData) {
       doc.setFont(undefined!, 'bold');
       doc.text(`${(c as any).author?.name || 'Anonyme'} — ${formatDate(c.createdAt)}`, 14, y);
       doc.setFont(undefined!, 'normal');
-      y += 4;
-      const cText = stripHtml(c.content);
-      const cLines = doc.splitTextToSize(cText, 180);
-      if (y + cLines.length * 4 > 280) { doc.addPage(); y = 15; }
-      doc.text(cLines, 14, y);
-      y += cLines.length * 4 + 4;
+      y += 4.5;
+      y = renderRichText(doc, c.content, { x: 14, y, width: 182, fontSize: 9 }) + 3;
     }
   }
 

@@ -6,6 +6,8 @@
  * EXPORT_FIELD_VALUES ci-dessous. Sans `fields`, tout le registre dans son ordre.
  * Données brutes (JSON, XML réimportables, 2026-11-27) : exportRawData — fichier produit par l'API (lib/rawExportApi.ts),
  * remplace l'ancien export JSON à plat (pas plus utile qu'un CSV).
+ * PDF de la Vue Texte (exportTextDocumentPDF) : descriptions et contributions avec leur mise en forme (renderRichText,
+ * lib/pdfRichText.ts, 2026-12-03) ; le PDF données reste en texte brut (cellules de tableau).
  */
 import * as XLSX from 'xlsx';
 import { jsPDF } from 'jspdf';
@@ -14,6 +16,7 @@ import { toPng } from 'html-to-image';
 import type { Item, ItemRelation, ExportFieldId, RawExportFileFormat } from '@spok/shared';
 import { VIEW_REGISTRY, EXPORT_FIELD_IDS, getExportFieldLabel, formatExternalRefs, RAW_EXPORT_FILE_FORMATS } from '@spok/shared';
 import { fetchRawExport } from './rawExportApi';
+import { renderRichText } from './pdfRichText';
 import type { ViewMode } from '../stores/viewMode';
 
 export function sanitizeFilename(name: string): string {
@@ -227,17 +230,6 @@ export function exportTextDocumentPDF(
     }
   };
 
-  const writeLines = (text: string, x: number, width: number, fontSize: number, lineHeight: number) => {
-    if (!text) return;
-    doc.setFontSize(fontSize);
-    const lines = doc.splitTextToSize(text, width);
-    for (const line of lines) {
-      ensureSpace(lineHeight);
-      doc.text(line, x, y);
-      y += lineHeight;
-    }
-  };
-
   const writeItem = (item: TextDocItem) => {
     const depth = item._depth || 0;
     const indent = marginX + depth * 6;
@@ -255,11 +247,10 @@ export function exportTextDocumentPDF(
     }
     doc.setFont('helvetica', 'normal');
 
-    const description = stripHtmlSafe(item.description || '').trim();
-    if (description) {
-      doc.setTextColor(60);
-      writeLines(description, indent, width, 9, 4.5);
-      doc.setTextColor(0);
+    // Description et contributions : mise en forme conservée, saut de page ligne par ligne (pdfRichText)
+    const richPage = { pageTop: 15, pageBottom: pageHeight - marginBottom };
+    if (item.description?.trim()) {
+      y = renderRichText(doc, item.description, { x: indent, y, width, fontSize: 9, color: 60, ...richPage });
     }
 
     for (const c of item.contributions || []) {
@@ -268,9 +259,7 @@ export function exportTextDocumentPDF(
       doc.setTextColor(100);
       doc.text(`${c.author.name} — ${formatDate(c.createdAt)}`, indent + 3, y);
       y += 4.5;
-      doc.setTextColor(40);
-      writeLines(stripHtmlSafe(c.content || '').trim(), indent + 3, width - 3, 8.5, 4.2);
-      doc.setTextColor(0);
+      y = renderRichText(doc, c.content, { x: indent + 3, y, width: width - 3, fontSize: 8.5, color: 40, ...richPage });
     }
     y += 3;
   };
