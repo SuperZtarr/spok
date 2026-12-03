@@ -3,7 +3,7 @@
  * Affiche les items avec dates sous forme de barres horizontales sur une frise temporelle.
  * Barre de vue : data-compact="1400" (index.css) — sous ce seuil de largeur de BARRE, la plage de dates et le compteur
  * (vh-info) disparaissent d'abord, puis les libellés (vh-label) → icônes seules ; ensuite défilement. Disposition stable (25cf263a).
- * Gère : zoom (jour/semaine/mois/trimestre/année), navigation centerDate, DnD repositionnement dates,
+ * Gère : zoom (échelles de timeline-constants, de Jour à Décennies), navigation centerDate, DnD repositionnement dates,
  * DnD réordonnancement arborescence panneau gauche (RootDropZone pour remonter un item à la racine),
  * création de relations par glisser-déposer, chemin critique, export, scrollbar de navigation temporelle en bas de vue.
  * Échéance (losange rouge) : clic droit sur la zone chronologique d'une ligne = poser/déplacer au jour
@@ -21,6 +21,9 @@
  * Déplacement de barre au jour près dans tous les zooms ; seul le resize (poignées) s'aimante au calendrier.
  * Props clés : items, relations, onUpdateDates, onUpdateDueDate, onCascadeShift, onCreateRelation, onDeleteRelation, spaceId.
  * Ne pas modifier la logique de relationDrag sans vérifier timelineAreaRef et les offsets de coordonnées.
+ * Cible d'une relation glissée : itemIdAtY (en-têtes d'espace de HEADER_HEIGHT compris) — jamais y / ROW_HEIGHT,
+ * qui visait l'élément suivant dès qu'un espace lié ajoutait un en-tête (bug 2026-12-03).
+ * Ligne « aujourd'hui » (trait rouge, todayX) dans l'entête et les lignes, à tous les zooms (2026-12-03).
  * En-tête : chaque commande sous HelpHint (textes : timeline.help.ts → hints), pas de `title` natif.
  * Libellé de plage et sélecteur d'échelle à largeur fixe : naviguer ou zoomer ne décale pas la barre (2026-11-11).
  * Bouton « Tout le projet » (icône seule, groupe zoom, 2026-11-20) : échelle et plage ajustées à la période des éléments
@@ -353,6 +356,18 @@ treeSort: treeSortProp,
     return map;
   }, [flatRows]);
 
+  // Ligne d'élément sous une ordonnée de la zone des lignes (en-têtes d'espace compris) — glisser une relation.
+  // Jamais `y / ROW_HEIGHT` : les en-têtes d'espace (HEADER_HEIGHT) décaleraient la cible d'une ligne (bug 2026-12-03).
+  const itemIdAtY = useCallback((y: number): string | null => {
+    let top = 0;
+    for (const row of flatRows) {
+      const h = row.kind === 'header' ? HEADER_HEIGHT : ROW_HEIGHT;
+      if (y >= top && y < top + h) return row.kind === 'item' ? row.item.id : null;
+      top += h;
+    }
+    return null;
+  }, [flatRows]);
+
   // Compute effective dates for parents without own dates — derived from descendants
   const effectiveDates = useMemo(() => {
     const result = new Map<string, { start: string; end: string }>();
@@ -546,15 +561,31 @@ treeSort: treeSortProp,
     return result;
   }, [days]);
 
+  // Group years by decade — entête du zoom Décennies (nombre de jours visibles par décennie)
+  const decades = useMemo(() => {
+    const result: { decade: number; days: number }[] = [];
+    for (const y of years) {
+      const decade = Math.floor(y.year / 10) * 10;
+      const last = result[result.length - 1];
+      if (last && last.decade === decade) last.days += y.days.length;
+      else result.push({ decade, days: y.days.length });
+    }
+    return result;
+  }, [years]);
+
   const dayWidth = zoomConfig.dayWidth;
+
+  // Ligne « aujourd'hui » : abscisse (dans la frise) du milieu du jour courant, à tous les zooms ; null hors plage.
+  const todayIdx = differenceInDays(new Date(), visibleStartDate);
+  const todayX = todayIdx >= 0 && todayIdx < visibleDays ? (todayIdx + 0.5) * dayWidth : null;
 
   // Navigation — déplace centerDate, visibleStartDate se recalcule
   const goToPrevious = () => setCenterDate(prev => addDays(prev, -zoomConfig.navStep));
   const goToNext = () => setCenterDate(prev => addDays(prev, zoomConfig.navStep));
 
-  // Scrollbar horizontale — plage ±3 ans autour d'aujourd'hui
-  const SCROLL_RANGE_DAYS = 365 * 8;
-  const scrollRangeStart = useMemo(() => startOfDay(addDays(new Date(), -SCROLL_RANGE_DAYS / 2)), []);
+  // Scrollbar horizontale — plage ±4 ans autour d'aujourd'hui, élargie à 3 fenêtres visibles (zoom Décennies)
+  const SCROLL_RANGE_DAYS = Math.max(365 * 8, visibleDays * 3);
+  const scrollRangeStart = useMemo(() => startOfDay(addDays(new Date(), -Math.floor(SCROLL_RANGE_DAYS / 2))), [SCROLL_RANGE_DAYS]);
   const scrollValue = differenceInDays(centerDate, scrollRangeStart);
   const handleScrollbarChange = (e: React.ChangeEvent<HTMLInputElement>) => {
     setCenterDate(addDays(scrollRangeStart, Number(e.target.value)));
@@ -741,6 +772,10 @@ treeSort: treeSortProp,
         const daysFromMonday = dow === 0 ? 6 : dow - 1;
         newDate = addDays(raw, daysFromMonday <= 3.5 ? -daysFromMonday : 7 - daysFromMonday);
       }
+    } else if (snap === 365) {
+      // Décennies : début au 1er janvier, fin au 31 décembre de l'année la plus proche
+      const y = raw.getFullYear() + (raw.getMonth() >= 6 ? 1 : 0);
+      newDate = dragging.type === 'end' ? new Date(y - 1, 11, 31) : new Date(y, 0, 1);
     } else if (snap === 30) {
       if (dragging.type === 'end') {
         // Snap au dernier jour du mois le plus proche
@@ -891,7 +926,7 @@ treeSort: treeSortProp,
     if (idx === -1) return;
 
     const centerX = barLeft + barWidth / 2;
-    const centerY = idx * 40 + 20; // ROW_HEIGHT / 2
+    const centerY = (itemYOffset.get(itemId) ?? idx * ROW_HEIGHT) + ROW_HEIGHT / 2;
     setRelationDrag({
       fromItemId: itemId,
       fromX: centerX,
@@ -899,7 +934,7 @@ treeSort: treeSortProp,
       currentX: centerX,
       currentY: centerY,
     });
-  }, [flatItems]);
+  }, [flatItems, itemYOffset]);
 
   // Handle relation drag move
   const handleRelationDragMove = useCallback((e: MouseEvent) => {
@@ -926,17 +961,14 @@ treeSort: treeSortProp,
     if (!area) { setRelationDrag(null); return; }
     const rect = area.getBoundingClientRect();
     const relY = e.clientY - rect.top;
-    const targetIdx = Math.floor(relY / 40); // ROW_HEIGHT
+    const targetId = itemIdAtY(relY);
 
-    if (targetIdx >= 0 && targetIdx < flatItems.length) {
-      const targetItem = flatItems[targetIdx];
-      if (targetItem.id !== relationDrag.fromItemId) {
-        setPendingConnection({ source: relationDrag.fromItemId, target: targetItem.id });
-      }
+    if (targetId && targetId !== relationDrag.fromItemId) {
+      setPendingConnection({ source: relationDrag.fromItemId, target: targetId });
     }
 
     setRelationDrag(null);
-  }, [relationDrag, flatItems, onCreateRelation]);
+  }, [relationDrag, onCreateRelation, itemIdAtY]);
 
   // Handle relation type selection from modal
   const handleRelationTypeSelect = useCallback((type: string, label?: string) => {
@@ -1013,9 +1045,7 @@ treeSort: treeSortProp,
   }, []);
 
   // Compute hovered row index during relation drag
-  const relationDragTargetIdx = relationDrag
-    ? Math.floor(relationDrag.currentY / 40)
-    : -1;
+  const relationDragTargetId = relationDrag ? itemIdAtY(relationDrag.currentY) : null;
 
   const getBarStyle = (item: Item, overrideStartDate?: string | null, overrideEndDate?: string | null) => {
     const rawStart = overrideStartDate !== undefined ? overrideStartDate : item.startDate;
@@ -1101,9 +1131,11 @@ treeSort: treeSortProp,
   }, [relations, flatItems, itemYOffset, visibleStartDate, visibleDays, zoomConfig, dayWidth, effectiveDates, dragPreview]);
 
   // Determine which header rows to show based on zoom level
-  const showYearRow = zoomLevel === 'multiyear';
+  // Année : Trimestre + Mois ; Multi-années : Année + Trimestre ; Décennies : Décennie + Année
+  const showDecadeRow = zoomLevel === 'decade';
+  const showYearRow = zoomLevel === 'multiyear' || zoomLevel === 'decade';
   const showQuarterRow = zoomLevel === 'multiyear' || zoomLevel === 'year';
-  const showMonthRow = zoomLevel !== 'multiyear'; // Année : Trimestre + Mois ; Multi-années : Année + Trimestre
+  const showMonthRow = zoomLevel !== 'multiyear' && zoomLevel !== 'decade';
   const showWeekRow = zoomLevel === 'day' || zoomLevel === 'week' || zoomLevel === 'month' || zoomLevel === 'quarter';
 
   return (
@@ -1238,7 +1270,27 @@ treeSort: treeSortProp,
         <div>
           {/* Header */}
           <div className="sticky top-0 bg-background z-10 border-b" data-help-zone="timeline:dates">
-            {/* Year row (multiyear zoom) */}
+            {/* Decade row (decade zoom) */}
+            {showDecadeRow && (
+              <div className="flex border-b">
+                <div style={{ width: GANTT_LABEL_WIDTH }} className="flex-shrink-0 px-3 py-1 text-xs font-medium text-muted-foreground border-r bg-muted/50 sticky left-0 z-20">
+                  Décennie
+                </div>
+                <div className="flex">
+                  {decades.map((d, idx) => (
+                    <div
+                      key={`${d.decade}-${idx}`}
+                      className="text-xs font-semibold text-center py-1 border-r bg-muted/30 overflow-hidden whitespace-nowrap"
+                      style={{ width: d.days * dayWidth }}
+                    >
+                      {d.decade}–{d.decade + 9}
+                    </div>
+                  ))}
+                </div>
+              </div>
+            )}
+
+            {/* Year row (multiyear / decade zoom) */}
             {showYearRow && (
               <div className="flex border-b">
                 <div style={{ width: GANTT_LABEL_WIDTH }} className="flex-shrink-0 px-3 py-1 text-xs font-medium text-muted-foreground border-r bg-muted/50 sticky left-0 z-20">
@@ -1248,7 +1300,7 @@ treeSort: treeSortProp,
                   {years.map((y, idx) => (
                     <div
                       key={`${y.year}-${idx}`}
-                      className="text-xs font-semibold text-center py-1 border-r bg-muted/30"
+                      className="text-xs font-semibold text-center py-1 border-r bg-muted/30 overflow-hidden whitespace-nowrap"
                       style={{ width: y.days.length * dayWidth }}
                     >
                       {y.year}
@@ -1347,6 +1399,13 @@ treeSort: treeSortProp,
                 )}
               </div>
             </div>
+            {todayX !== null && (
+              <div
+                className="absolute top-0 bottom-0 w-0.5 bg-red-500/80 pointer-events-none z-30"
+                style={{ left: GANTT_LABEL_WIDTH + todayX - 1 }}
+                aria-hidden
+              />
+            )}
           </div>
 
           {/* Items rows */}
@@ -1458,6 +1517,10 @@ treeSort: treeSortProp,
                         weeks.map((week, idx) => (
                           <div key={idx} className="border-r border-muted/50" style={{ width: week.days.length * dayWidth }} />
                         ))
+                      ) : zoomLevel === 'decade' ? (
+                        years.map((y, idx) => (
+                          <div key={idx} className="border-r border-muted/50" style={{ width: y.days.length * dayWidth }} />
+                        ))
                       ) : zoomLevel === 'multiyear' ? (
                         quarters.map((q, idx) => (
                           <div key={idx} className="border-r border-muted/50" style={{ width: q.days.length * dayWidth }} />
@@ -1484,7 +1547,7 @@ treeSort: treeSortProp,
                             ? 'ring-2 ring-primary shadow-xl opacity-100'
                             : 'hover:shadow-lg hover:opacity-100')
                         } ${dragging?.itemId === item.id ? 'cursor-grabbing' : ''} ${
-                          relationDrag && relationDragTargetIdx === itemIndex && item.id !== relationDrag.fromItemId
+                          relationDrag && relationDragTargetId === item.id && item.id !== relationDrag.fromItemId
                             ? 'ring-2 ring-green-500 shadow-xl'
                             : ''
                         } ${criticalPathIds.has(item.id) ? 'ring-2 ring-red-500' : ''
@@ -1639,6 +1702,16 @@ treeSort: treeSortProp,
               );
             })}
 
+            {/* Ligne « aujourd'hui » — tous les zooms, sous les barres survolées mais au-dessus de la grille */}
+            {todayX !== null && (
+              <div
+                data-testid="gantt-today-line"
+                className="absolute top-0 bottom-0 w-0.5 bg-red-500/60 pointer-events-none z-[5]"
+                style={{ left: GANTT_LABEL_WIDTH + todayX - 1 }}
+                aria-hidden
+              />
+            )}
+
             {/* Dependency arrows SVG overlay */}
             {dependencyArrows.length > 0 && (
               <svg
@@ -1757,8 +1830,7 @@ treeSort: treeSortProp,
                   fill="hsl(var(--primary))"
                 />
                 {/* Target indicator */}
-                {relationDragTargetIdx >= 0 && relationDragTargetIdx < flatItems.length &&
-                  flatItems[relationDragTargetIdx].id !== relationDrag.fromItemId && (
+                {relationDragTargetId && relationDragTargetId !== relationDrag.fromItemId && (
                   <circle
                     cx={relationDrag.currentX}
                     cy={relationDrag.currentY}

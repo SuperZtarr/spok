@@ -1,16 +1,19 @@
 /* Aide utilisateur de la vue « Gantt » (timeline), écrite en éléments d'aide (help/elements.ts) : un texte par fonction, repris par le
    « ? » (ViewHelpButton), le tour (useViewOnboarding), le mode Aide et les infobulles de l'en-tête (hints, via HelpHint dans
-   TimelineView : les clés lues là-bas ne doivent pas changer). */
+   TimelineView : les clés lues là-bas ne doivent pas changer). Liste des échelles : dérivée de timeline-constants
+   (zoomLevelsText), jamais écrite à la main. */
 import type { HelpEntry } from '../../../help/types';
 import { elementTourSteps, helpFromElements, type HelpElements } from '../../../help/elements';
 import { ITEM_MENU_STEP, SPACE_TOOLBAR_STEPS } from '../../../help/commonTourSteps';
+import { zoomLevelsText } from '../timeline-constants';
 
 const elements: HelpElements = {
   dates: {
     title: 'Échelle de temps',
-    short: 'Les années, mois, semaines ou jours.',
-    text: 'Les années, mois, semaines ou jours selon le zoom choisi.',
+    short: 'Les décennies, années, mois, semaines ou jours.',
+    text: 'Les décennies, années, mois, semaines ou jours selon le zoom choisi. Le trait rouge vertical marque aujourd\'hui, à toutes les échelles.',
     side: 'bottom',
+    changes: [{ id: 'gantt-today-line', kind: 'evolution', text: 'Dans le Gantt, un trait rouge marque aujourd\'hui à toutes les échelles, même en Trimestre, Année ou au-delà.', date: '2026-12-03' }],
   },
   lignes: {
     title: 'Lignes',
@@ -78,9 +81,12 @@ const elements: HelpElements = {
   },
   zoom: {
     title: 'Échelle',
-    short: 'Du jour à plusieurs années.',
-    text: 'Choisissez l\'échelle de la frise d\'un clic : Jour, Semaine, Mois, Trimestre, Année ou Multi-années (l\'échelle affichée est foncée ; liste déroulante sur petit écran). « Tout le projet », juste à côté, choisit l\'échelle qui montre tous les éléments datés.',
-    changes: [{ id: 'gantt-scale-buttons', kind: 'evolution', text: 'Dans la barre du Gantt, l\'échelle se choisit maintenant par des boutons (Jour à Multi-années) au lieu du zoom avant / arrière, et les boutons à icône portent leur nom (Précédent, Suivant, Réordonner, Sans date, Chemin critique, Tout le projet).', date: '2026-11-20' }],
+    short: 'Du jour à la décennie.',
+    text: `Choisissez l'échelle de la frise d'un clic : ${zoomLevelsText()} (l'échelle affichée est foncée ; liste déroulante sur petit écran). En Décennies, chaque colonne est une année. « Tout le projet », juste à côté, choisit l'échelle qui montre tous les éléments datés.`,
+    changes: [
+      { id: 'gantt-scale-buttons', kind: 'evolution', text: 'Dans la barre du Gantt, l\'échelle se choisit maintenant par des boutons (Jour à Multi-années) au lieu du zoom avant / arrière, et les boutons à icône portent leur nom (Précédent, Suivant, Réordonner, Sans date, Chemin critique, Tout le projet).', date: '2026-11-20' },
+      { id: 'gantt-decade-scale', kind: 'new', text: 'Nouvelle échelle « Décennies » dans le Gantt : une dizaine d\'années d\'un coup d\'œil, une colonne par année.', date: '2026-12-03' },
+    ],
     target: '[data-tour="timeline-zoom"]',
     noZone: true,
     side: 'bottom',
@@ -103,7 +109,7 @@ export const help: HelpEntry = {
     compactOff: 'Masquer les éléments sans date',
     criticalOn: 'Masquer le chemin critique',
     criticalOff: 'Afficher le chemin critique : la suite de tâches qui fixe la date de fin',
-    zoomLevel: 'Échelle de la frise : du jour à plusieurs années',
+    zoomLevel: 'Échelle de la frise : du jour à la décennie',
     fitProject: 'Tout le projet : ajuste l’échelle et la période à tous les éléments datés',
   },
   tour: [
