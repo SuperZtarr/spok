@@ -3,7 +3,8 @@
  * Aide : fiche components/help/move-to-space.help.ts (« ? », tour move-targets / move-children / move-confirm,
  * rappels pageHint sur « Inclure les éléments enfants » et « Déplacer »).
  * Chaque ouverture repart à zéro (aucun espace coché, recherche vide, enfants inclus) : le composant reste monté
- * entre deux déplacements, l'ancien choix ne doit pas rester coché. */
+ * entre deux déplacements, l'ancien choix ne doit pas rester coché.
+ * Après déplacement : TOUTES les listes ['items'] sont périmées (origine, cible, parents qui les incluent). */
 import { useState, useMemo, useRef, useEffect } from 'react';
 import { useDialogFocus } from '../hooks/useDialogFocus';
 import { useQuery, useMutation, useQueryClient } from '@tanstack/react-query';
@@ -52,8 +53,9 @@ export function MoveToSpaceModal({ isOpen, onClose, currentSpaceId, itemIds }: M
         includeChildren,
       }),
     onSuccess: () => {
-      queryClient.invalidateQueries({ queryKey: ['items', currentSpaceId] });
-      queryClient.invalidateQueries({ queryKey: ['items', selectedSpaceId] });
+      // Toutes les listes d'éléments : l'élément peut venir d'un sous-espace affiché dans currentSpaceId, et les
+      // espaces parents qui incluent l'origine ou la cible gardaient sinon l'ancien contenu (bug cmx7c31ek005h6tl9w2v6r1gu)
+      queryClient.invalidateQueries({ queryKey: ['items'] });
       queryClient.invalidateQueries({ queryKey: ['space', currentSpaceId] });
       queryClient.invalidateQueries({ queryKey: ['space', selectedSpaceId] });
       // La place dans le process (positions, couloirs) a changé d'espace côté API (processPlacement.ts)

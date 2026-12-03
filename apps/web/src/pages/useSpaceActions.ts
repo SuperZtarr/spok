@@ -5,6 +5,8 @@
  * mises à jour par drag dans le Gantt puis relues par ItemEditModal) doit appliquer
  * une mise à jour optimiste du cache React Query — sinon l'UI lit des données stales
  * pendant la fenêtre réseau entre le clic et la réponse du serveur.
+ * Déplacement vers un autre espace (executeCrossSpaceMove, executeMoveUnderItem) : invalide TOUTES les listes ['items']
+ * (origine, cible et parents qui les affichent), sinon l'espace d'origine resservait son cache (2026-12-03).
  * handleOpen(id, mode) : navigation vers l'item dans son espace, mode Afficher porté par ?mode=lecture.
  * handleMove : un dépôt refusé par l'API (parent d'un autre espace, cycle) est signalé par window.alert (pas de toast dans l'app).
  * handleAbsorbChildren : même signalement d'un refus (plafond de contenus du parent dépassé, lot 5 contenus multiples).
@@ -422,11 +424,13 @@ export function useSpaceActions({ spaceId, allItems, communityId, communitySpace
       if (updates) {
         await itemsApi.update(targetSpaceId, itemId, updates);
       }
-      queryClient.invalidateQueries({ queryKey: ['items', spaceId] });
     } catch (e) {
       console.error('Failed to move item to space:', e);
     }
-  }, [queryClient, spaceId]);
+    // Toutes les listes d'éléments, pas seulement l'espace courant : l'espace d'origine (souvent un sous-espace
+    // affiché dans la carte) gardait ses éléments en cache (bug cmx7c31ek005h6tl9w2v6r1gu)
+    queryClient.invalidateQueries({ queryKey: ['items'] });
+  }, [queryClient]);
 
   const handleMoveItemToSpace = useCallback((itemId: string, sourceSpaceId: string, targetSpaceId: string, updates?: { status?: string; type?: ItemType }) => {
     const item = allItems.find((i) => i.id === itemId);

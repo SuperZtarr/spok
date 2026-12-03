@@ -604,9 +604,10 @@ export function Layout() {
     mutationFn: ({ itemId, sourceSpaceId, targetSpaceId }: { itemId: string; sourceSpaceId: string; targetSpaceId: string }) =>
       // Règle de déplacement SPOK (spec MoveToSpaceModal) : l'élément part avec toute sa descendance
       itemsApi.bulkMove(sourceSpaceId, { itemIds: [itemId], targetSpaceId, includeChildren: true }),
-    onSuccess: (_, { sourceSpaceId, targetSpaceId }) => {
-      queryClient.invalidateQueries({ queryKey: ['items', sourceSpaceId] });
-      queryClient.invalidateQueries({ queryKey: ['items', targetSpaceId] });
+    // Toutes les listes d'éléments : un espace parent qui affiche l'origine ou la cible (sous-espaces inclus) doit
+    // aussi se recharger (bug cmx7c31ek005h6tl9w2v6r1gu)
+    onSuccess: () => {
+      queryClient.invalidateQueries({ queryKey: ['items'] });
     },
   });
 
