@@ -145,7 +145,7 @@ Espace racine SPOK : **Projet SPOK** `cmmtjoiih00gdf03n9hscbkeq`
 | Espace | ID | Contenu |
 |--------|----|---------|
 | Claude — Global | `cmofn4cma003bu1pvwzxj4hs1` | Consignes universelles, skills et plugins tous projets |
-| Claude — SPOK | `cmofml3lf0022u1pvkbdb5xlm` | Consignes et skills spécifiques SPOK |
+| Claude — SPOK | `cmofml3lf0022u1pvkbdb5xlm` | Liste des skills SPOK, une ligne chacune (item « Skills SPOK ») — les consignes ne s'y recopient plus |
 | CLAUDE Documentations | `cmmtsblm400gmwbfky28czun6` | Compte et abonnements Claude |
 
 ---
@@ -158,7 +158,9 @@ Espace racine SPOK : **Projet SPOK** `cmmtjoiih00gdf03n9hscbkeq`
 **Question sur une page (login, accueil, admin) ?** → Pages publiques / Pages utilisateur / Administration
 **Question sur les espaces ou les vues ?** → Espaces
 **Question sur les modales ?** → Modales & Overlays
-**Question sur les consignes ou comportements de Claude ?** → Claude — SPOK ou Claude — Global
+**Question sur les consignes ou comportements de Claude ?** → les fichiers eux-mêmes, seule source (décision Thomas
+2026-12-03) : `~/.claude/CLAUDE.md` (universel), `CLAUDE.md` du projet (SPOK), `.claude/skills/*/SKILL.md`
+(procédures). Les espaces « Claude — SPOK / Global » n'en gardent qu'une liste, jamais une copie.
 
 Séquence :
 1. Identifier la branche (structurel / interfaces / consignes)
