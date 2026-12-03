@@ -1,6 +1,7 @@
 /* Aide utilisateur de la vue « Carte mentale » (mindmap), écrite en éléments d'aide (help/elements.ts) : un texte par fonction, repris par
    le « ? » (ViewHelpButton), le tour (useViewOnboarding), le mode Aide et les infobulles de l'en-tête (hints, via HelpHint dans
    MindMapView : les clés lues là-bas ne doivent pas changer). Zone fragile : cette fiche ne touche ni aux nœuds ni aux liens.
+   sousEspaces (2026-12-03) : bouton qui affiche ou masque les sous-espaces (hints subspacesOn/Off/None).
    noeud (2026-11-15) : dépôt sous un élément d'un autre espace = changement d'espace de la branche (UnderItemMoveModal). */
 import type { HelpEntry } from '../../../help/types';
 import { elementTourSteps, helpFromElements, type HelpElements } from '../../../help/elements';
@@ -53,6 +54,15 @@ const elements: HelpElements = {
     noZone: true,
     side: 'bottom',
   },
+  sousEspaces: {
+    title: 'Sous-espaces',
+    short: 'Affiche ou masque les sous-espaces et leurs éléments.',
+    text: 'Affiche ou masque les sous-espaces autour de l\'espace, avec leurs éléments, pour ne garder que l\'espace courant. Le choix est retenu pour cet espace dans ce navigateur ; les positions ne sont pas perdues. Grisé quand l\'espace n\'a pas de sous-espace.',
+    changes: [{ id: 'mindmap-subspaces-toggle', kind: 'evolution', text: 'Carte mentale : le bouton « Sous-espaces » affiche ou masque les sous-espaces et leurs éléments.', date: '2026-12-03' }],
+    target: '[data-tour="mindmap-subspaces"]',
+    noZone: true,
+    side: 'bottom',
+  },
   legende: {
     title: 'Légende',
     short: 'Couleurs des statuts et types de liens.',
@@ -83,6 +93,9 @@ export const help: HelpEntry = {
     ...derived.hints,
     relationsOn: 'Masquer les relations entre éléments',
     relationsOff: 'Afficher les relations entre éléments (Bloque, Permet, Entraîne, Lié à)',
+    subspacesOn: 'Masquer les sous-espaces et leurs éléments',
+    subspacesOff: 'Afficher les sous-espaces et leurs éléments',
+    subspacesNone: 'Cet espace n\'a pas de sous-espace',
     legendOn: 'Masquer la légende',
     legendOff: 'Afficher la légende : couleurs des statuts et types de liens',
   },

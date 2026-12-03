@@ -15,7 +15,9 @@
  * changer d'espace compte comme un changement de branche ; la branche cible est ré-éventaillée ; à la racine ou en cas
  * d'échec, l'élément est posé sur une place libre (placeMovedRef, freeSpotAround) — il ne reste jamais à l'endroit du lâcher.
  * Espaces affichés (2026-11-11) : tous les sous-espaces descendants de l'espace courant, à toute profondeur (childSpaces),
- * chacun relié au nœud de son parent.
+ * chacun relié au nœud de son parent. Bouton « Sous-espaces » (2026-12-03, cmx7c9fnw006b6tl9wi8oe0nz) : les masque avec
+ * leurs éléments (childSpaces vide, hiddenSubspaceIds filtre portalItemsBySpace) ; choix par espace en localStorage
+ * (mindmap-subspaces-<id>, « 0 » = masqués), affichés par défaut ; bouton grisé sans sous-espace. Les portails manuels restent.
  * Dépôt sous un élément d'un autre espace (2026-11-15) : onMoveUnderItem (branche déplacée dans l'espace de la cible puis
  * rattachée, confirmation si des relations sont coupées) ; onMove ne sert qu'au reparentage dans un même espace.
  * Dépôt sur le nœud de son propre sous-espace = retour à la racine de ce sous-espace (onMove parent null).
@@ -62,7 +64,7 @@ import '@xyflow/react/dist/style.css';
 import type { ItemWithRelations, SpaceReferentiels, SpaceWithRole } from '@spok/shared';
 import { SidebarDropContext } from '../Layout';
 import { DEFAULT_REFERENTIELS } from '@spok/shared';
-import { ChevronRight, FolderOpen, ExternalLink, Link2, Maximize2, RotateCcw, Share2 } from 'lucide-react';
+import { ChevronRight, FolderOpen, FolderTree, ExternalLink, Link2, Maximize2, RotateCcw, Share2 } from 'lucide-react';
 import { ViewHelpButton } from '../ViewHelpButton';
 import { toPng } from 'html-to-image';
 import { getViewportForBounds } from '@xyflow/react';
@@ -241,6 +243,20 @@ function MindMapViewInner({
   const portalsStorageKey = spaceId ? `mindmap-portals-${spaceId}` : null;
   const positionsStorageKey = spaceId ? `mindmap-positions-v3-${spaceId}` : null;
   const pinnedStorageKey = spaceId ? `mindmap-pinned-${spaceId}` : null;
+  const subspacesStorageKey = spaceId ? `mindmap-subspaces-${spaceId}` : null;
+  // Bouton « Sous-espaces » (2026-12-03) : affichés par défaut ; « 0 » enregistré = masqués pour cet espace
+  const [showSubspaces, setShowSubspaces] = useState(() => {
+    try { return !subspacesStorageKey || localStorage.getItem(subspacesStorageKey) !== '0'; } catch { return true; }
+  });
+  const toggleSubspaces = useCallback(() => {
+    setShowSubspaces(v => {
+      const next = !v;
+      if (subspacesStorageKey) {
+        try { if (next) localStorage.removeItem(subspacesStorageKey); else localStorage.setItem(subspacesStorageKey, '0'); } catch { /* ignore */ }
+      }
+      return next;
+    });
+  }, [subspacesStorageKey]);
 
   // Saved node positions
   const savedPositions = useRef<Record<string, { x: number; y: number }>>({});
@@ -325,7 +341,7 @@ function MindMapViewInner({
 
   // Tous les sous-espaces descendants de l'espace courant, à toute profondeur (2026-11-11) — chacun est
   // rattaché au nœud de son parent par buildPortalNodesAndEdges (displayedParentOf)
-  const childSpaces = useMemo(() => {
+  const allChildSpaces = useMemo(() => {
     const descendantIds = new Set<string>();
     let frontier = new Set<string>(spaceId ? [spaceId] : []);
     while (frontier.size > 0) {
@@ -340,6 +356,12 @@ function MindMapViewInner({
     }
     return communitySpaces.filter(s => descendantIds.has(s.id));
   }, [communitySpaces, spaceId]);
+  // Sous-espaces masqués (bouton « Sous-espaces ») : ni leurs nœuds, ni leurs éléments (filtrés de portalItemsBySpace)
+  const childSpaces = useMemo(() => (showSubspaces ? allChildSpaces : []), [showSubspaces, allChildSpaces]);
+  const hiddenSubspaceIds = useMemo(
+    () => new Set(showSubspaces ? [] : allChildSpaces.map(s => s.id)),
+    [showSubspaces, allChildSpaces],
+  );
 
   const handleAddPortal = useCallback((parentItemId: string) => {
     setPendingPortalParentId(parentItemId);
@@ -406,14 +428,14 @@ function MindMapViewInner({
     if (!spaceId) return new Map<string, ItemWithRelations[]>();
     const map = new Map<string, ItemWithRelations[]>();
     for (const item of items) {
-      if (item.spaceId && item.spaceId !== spaceId) {
+      if (item.spaceId && item.spaceId !== spaceId && !hiddenSubspaceIds.has(item.spaceId)) {
         const list = map.get(item.spaceId) || [];
         list.push(item);
         map.set(item.spaceId, list);
       }
     }
     return map;
-  }, [items, spaceId]);
+  }, [items, spaceId, hiddenSubspaceIds]);
 
   const fullTree = useMemo(() => buildTree(currentSpaceItems), [currentSpaceItems]);
 
@@ -1516,6 +1538,20 @@ function MindMapViewInner({
           >
             <Share2 className="w-3.5 h-3.5" />
             <span className="hidden sm:inline vh-label">Relations</span>
+          </button>
+        </HelpHint>
+        <HelpHint text={allChildSpaces.length === 0 ? MH.subspacesNone : showSubspaces ? MH.subspacesOn : MH.subspacesOff}>
+          <button
+            type="button"
+            onClick={toggleSubspaces}
+            disabled={allChildSpaces.length === 0}
+            data-tour="mindmap-subspaces"
+            aria-label="Sous-espaces"
+            aria-pressed={showSubspaces}
+            className={`inline-flex items-center gap-1 h-7 px-2 rounded text-xs font-medium transition-colors disabled:opacity-50 disabled:cursor-not-allowed ${showSubspaces && allChildSpaces.length > 0 ? 'bg-accent text-foreground font-semibold' : 'text-muted-foreground hover:bg-accent hover:text-foreground'}`}
+          >
+            <FolderTree className="w-3.5 h-3.5" />
+            <span className="hidden sm:inline vh-label">Sous-espaces</span>
           </button>
         </HelpHint>
         <div className="flex-1" />
