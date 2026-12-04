@@ -9,6 +9,9 @@
  *      defaultMaxHeight accepte px (number) ou une valeur CSS (ex. "40vh" en mode Forum, pour laisser
  *      les contributions visibles sous la description). minHeight reste en px (utilisé par le resize).
  *
+ * Barre d'outils collante (sticky) : visible en bas d'un long texte quand c'est le conteneur parent qui défile
+ * (fiche, defaultMaxHeight="none"). Le cadre est en overflow-clip, jamais overflow-hidden (qui casserait le sticky).
+ *
  * Focus : anneau sur le cadre complet (focus-within), jamais sur la surface .tiptap (cf. index.css).
  */
 import { useEffect, useRef, useState, useCallback, useMemo } from 'react';
@@ -446,11 +449,12 @@ export function RichTextEditor({ content, onChange, placeholder, editable = true
   });
 
   return (
-    <div className="rounded-md border border-input shadow-sm overflow-hidden focus-within:ring-2 focus-within:ring-ring">
+    <div className="rounded-md border border-input shadow-sm overflow-clip focus-within:ring-2 focus-within:ring-ring">
 
-      {/* Toolbar */}
+      {/* Toolbar collante (2026-12-04) : reste en haut de la zone qui défile tant que l'éditeur est à l'écran ;
+          fond opaque (muted/30 posé sur card) pour masquer le texte qui passe dessous */}
       {editable && (
-        <div className="flex items-center gap-0.5 px-2 py-1.5 bg-muted/30 border-b border-input flex-wrap">
+        <div className="sticky top-0 z-10 flex items-center gap-0.5 px-2 py-1.5 [background:linear-gradient(hsl(var(--muted)/0.3),hsl(var(--muted)/0.3)),hsl(var(--card))] border-b border-input flex-wrap">
         {/* Text formatting */}
         <ToolbarButton
           onClick={() => editor.chain().focus().toggleBold().run()}
