@@ -5,7 +5,7 @@
  * de la communauté avant de choisir. Plus de vue « overview »
  * (supprimée le 2026-11-13) : la présentation est la page SpaceOverviewPage, bouton « Présentation » de la barre.
  * Vue Process (élément Process, 2026-11-21) : sans ?process=, liste des process de l'espace (ProcessesView,
- * « Nouveau process » crée un élément PROCESS et ouvre sa fiche) ; avec ?process=<id>, son canevas (ProcessView) :
+ * « Nouveau process » / « Nouveau schéma » crée un élément PROCESS ou SCHEMA — types à canevas, isCanvasType — et ouvre sa fiche) ; avec ?process=<id>, son canevas (ProcessView) :
  * éléments de l'espace courant pour le panneau, onCreateNote (double-clic = élément vide + fiche), onOpenItem (fiche ici,
  * nouvel onglet pour un élément d'un autre espace). Le paramètre tombe quand on quitte la vue Process.
  * Clic sur un élément Process dans une autre vue : son canevas (processPageUrl).
@@ -69,7 +69,7 @@ import { matchesTags, matchesAssignees, matchesPriorities, matchesSearchText, as
 import { useTreeDropPosition } from '../lib/useTreeDropPosition';
 import { SpaceUnavailable } from '../components/SpaceUnavailable';
 import type { Item, ItemType } from '@spok/shared';
-import { buildStatusColorMap, buildStatusLabelMap } from '@spok/shared';
+import { buildStatusColorMap, buildStatusLabelMap, isCanvasType } from '@spok/shared';
 import { useReferentiels } from '../hooks/useReferentiels';
 import { useViewOnboarding } from '../hooks/useOnboarding';
 import { useSpaces } from '../hooks/useSpaces';
@@ -360,7 +360,7 @@ const { startViewTour, pulseHelp } = useViewOnboarding(viewMode);
   // consultation) dans la fiche, la vue et sa barre restant derrière (décision Thomas 2026-11-26).
   const openItemFromView = (itemId: string) => {
     const clicked = itemsData?.data?.find((i) => i.id === itemId);
-    if (clicked?.type === 'ARTICLE' || clicked?.type === 'PROCESS') setItemOpenMode('read');
+    if (clicked?.type === 'ARTICLE' || isCanvasType(clicked?.type)) setItemOpenMode('read');
     setEditingItemId(itemId);
   };
 
@@ -402,7 +402,7 @@ const { startViewTour, pulseHelp } = useViewOnboarding(viewMode);
   const openCanvasItem = (item: CanvasItem, mode?: ItemOpenMode) => {
     if (!item.spaceId) return;
     if (item.spaceId === spaceId) { if (mode) setItemOpenMode(mode); openItemFromView(item.id); return; }
-    window.open(item.type === 'PROCESS' ? processPageUrl(item.spaceId, item.id) : itemUrl(item.spaceId, item.id), '_blank', 'noopener');
+    window.open(isCanvasType(item.type) ? processPageUrl(item.spaceId, item.id) : itemUrl(item.spaceId, item.id), '_blank', 'noopener');
   };
 
   const portalGroups = useMemo(() => {
@@ -1050,7 +1050,8 @@ const { startViewTour, pulseHelp } = useViewOnboarding(viewMode);
                 canEdit={canEdit}
                 canEditItem={canEditItem}
                 onOpenProcess={(p) => navigate(processPageUrl(spaceId!, p.id), { state: articleReturnState(location) })}
-                onCreateProcess={canEdit ? () => { createItemMutation.mutateAsync({ type: 'PROCESS', title: '', status: '' }).then((created: any) => { setEditingItemId(created.id); queryClient.invalidateQueries({ queryKey: ['sidebar-spaces'] }); }); } : undefined}
+                // « Nouveau process » / « Nouveau schéma » (2026-12-03) : même création, type canevas choisi
+                onCreateProcess={canEdit ? (type) => { createItemMutation.mutateAsync({ type, title: '', status: '' }).then((created: any) => { setEditingItemId(created.id); queryClient.invalidateQueries({ queryKey: ['sidebar-spaces'] }); }); } : undefined}
                 onEdit={(id) => setEditingItemId(id)}
                 onDelete={actions.handleDelete}
                 onUpdateStatus={(id, status) => actions.handleInlineUpdate(id, { status })}

@@ -115,6 +115,7 @@
  * Article : sa page en composition ; Process : canevas — la fiche se ferme ; un lecteur voit « Lire l'article » /
  * « Afficher le process ».
  * Avant enregistrement dans ce type : bouton grisé + phrase openArticleUnsaved / openProcessUnsaved sous la Description.
+ * Schéma (type SCHEMA, 2026-12-03) : traité comme le Process partout ici (isCanvasType, registre des types).
  * Type QUESTION (2026-11-08) : bloc QuestionPanel (réponses, votes, issue) au-dessus de la zone Contenus et en mode Afficher ;
  * Statut (2026-11-11) = QuestionStatusField, ses 4 statuts réservés appliqués tout de suite (issue), hors « Enregistrer ».
  * Statuts proposés aux autres types : statusesForType (Réunion et Article : leurs statuts réservés, 2026-11-19) ; au
@@ -138,7 +139,7 @@ import { buildLiveItemActions } from '../lib/liveItemActions';
 import { useLiveSession } from '../hooks/useLiveSession';
 import { useActiveLiveSessionStore } from '../stores/activeLiveSession';
 import { ConfirmModal } from './ConfirmModal';
-import { DEFAULT_REFERENTIELS, getItemTypeDef, isComposedType, defaultStatusForType, statusForType, statusesForType, typeHasStatus, getInterfaceMode } from '@spok/shared';
+import { DEFAULT_REFERENTIELS, getItemTypeDef, isCanvasType, isComposedType, defaultStatusForType, statusForType, statusesForType, typeHasStatus, getInterfaceMode } from '@spok/shared';
 import { statusChangeFields } from '../lib/statusChange';
 import { Modal } from './ui/Modal';
 import { Input } from './ui/Input';
@@ -201,7 +202,7 @@ import { MoveToSpaceModal } from './MoveToSpaceModal';
 import { DuplicateToSpaceModal } from './DuplicateToSpaceModal';
 import { SaveAsTemplateModal } from './SaveAsTemplateModal';
 import { InsertTemplateModal } from './InsertTemplateModal';
-import { hasHeadings, markItemUnread } from '../lib/itemMenuGroups';
+import { canSplitItem, markItemUnread } from '../lib/itemMenuGroups';
 import { useInterfaceModeStore } from '../stores/interfaceMode';
 import { isFreshDraft, isItemEmpty } from '../lib/emptyNewItem';
 
@@ -1118,7 +1119,7 @@ export function ItemEditModal({
   const readMode = !composing && (displayMode !== 'edit' || !canEdit);
   const formMode = !readMode && !composing;
   // Canevas d'un process dans la fiche (Lire = consultation sans grille, Composer = modifiable)
-  const processCanvas = (compose: boolean) => item?.type === 'PROCESS' && itemId ? (
+  const processCanvas = (compose: boolean) => item && isCanvasType(item.type) && itemId ? (
     <ProcessView
       embedded
       composing={compose}
@@ -1212,7 +1213,7 @@ export function ItemEditModal({
     move: () => setShowMoveModal(true),
     convertToSpace: onConvertToSpace ? () => { onConvertToSpace(itemId); onClose(); } : undefined,
     absorbChildren: onAbsorbChildren && allItems.some(i => i.parentId === itemId) ? () => { onAbsorbChildren(itemId); onClose(); } : undefined,
-    splitDescription: onSplitDescription && hasHeadings(item.description) ? () => { onSplitDescription(itemId); onClose(); } : undefined,
+    splitDescription: onSplitDescription && canSplitItem(item) ? () => { onSplitDescription(itemId); onClose(); } : undefined,
     merge: onMerge ? () => { onMerge(itemId); onClose(); } : undefined,
     saveAsTemplate: () => setShowSaveAsTemplateModal(true),
     insertTemplate: () => setShowInsertTemplateModal(true),
@@ -1274,7 +1275,7 @@ export function ItemEditModal({
       )}
       {/* Process pas encore enregistré comme tel : phrase visible (comme l'Article) ; son canevas s'ouvre ensuite par
           « Composer » du sélecteur de modes (composeTargets, 2026-11-25) */}
-      {type === 'PROCESS' && (!itemId || item?.type !== 'PROCESS') && (
+      {isCanvasType(type) && (!itemId || item?.type !== type) && (
         <p className="text-xs text-muted-foreground">{itemHints?.openProcessUnsaved}</p>
       )}
       {/* Question : options, votes, issue (QuestionPanel) — seulement une fois enregistrée comme Question */}
@@ -1460,7 +1461,7 @@ export function ItemEditModal({
                     </div>
                   ) : item?.type === 'QUESTION' && itemId ? (
                     <QuestionPanel spaceId={item.spaceId ?? spaceId} itemId={itemId} />
-                  ) : item?.type === 'PROCESS' && itemId ? (
+                  ) : isCanvasType(item?.type) && itemId ? (
                     <div className="h-[65vh] rounded-md border border-border overflow-hidden">{processCanvas(false)}</div>
                   ) : undefined}
                   contents={item?.type === 'ARTICLE' ? [] : (item?.contents ?? [])}
@@ -1487,7 +1488,7 @@ export function ItemEditModal({
                 {item.type === 'ARTICLE' && articleState.article && (
                   <ArticleComposer spaceId={workSpaceId} articleId={item.id} article={articleState.article} state={articleState} />
                 )}
-                {item.type === 'PROCESS' && <div className="h-full min-h-[60vh]">{processCanvas(true)}</div>}
+                {isCanvasType(item.type) && <div className="h-full min-h-[60vh]">{processCanvas(true)}</div>}
               </div>
               <div className="flex flex-wrap items-center gap-2 pt-4 border-t border-border mt-4 flex-shrink-0" data-tour="item-actions" data-devzone="item-pied">
                 <Button type="button" variant="bordered" onClick={onClose}>Fermer</Button>
@@ -1576,8 +1577,9 @@ export function ItemEditModal({
               {mediaSection}
 
               {/* Description — visible pour tous les types, y compris Lien/Doc/Image/Diagramme (demande 2026-07-15) ;
-                  hauteur : 120 px vide, grandit avec le contenu jusqu'à 80vh puis défile, dans les deux fiches
-                  (2026-11-25, remplace le minimum de 480 px du 2026-11-18) */}
+                  hauteur : 120 px vide, grandit avec le contenu sans plafond : c'est la fiche (ou la colonne en fiche
+                  complète) qui défile, jamais l'éditeur en plus — deux barres côte à côte sinon (2026-12-03,
+                  remplace le plafond 80vh du 2026-11-25) */}
               <div className={`space-y-2 ${filledZone(hasText(description))}`} data-tour="item-description" data-devzone="item-description">
                 <label className="text-sm font-medium flex items-center gap-1.5">Description <ElementHelp page="item-modal" element="description" /></label>
                 <RichTextEditor
@@ -1587,7 +1589,7 @@ export function ItemEditModal({
                   editable={canEdit}
                   spaceId={spaceId}
                   minHeight={120}
-                  defaultMaxHeight="80vh"
+                  defaultMaxHeight="none"
                   mentionableItems={allItems.map((i) => ({ id: i.id, title: i.title, type: i.type }))}
                 />
               </div>

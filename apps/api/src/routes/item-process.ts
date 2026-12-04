@@ -1,5 +1,6 @@
 /*
- * Process (type d'item PROCESS, 2026-11-21) : canevas d'éléments de tous espaces — places (process_item_nodes) et
+ * Process (type d'item PROCESS, 2026-11-21) et Schéma (SCHEMA, 2026-12-03 : mêmes tables, couloirs affichés en
+ * conteneurs — grouping de la vue, tiré du registre des types via isCanvasType / canvasGrouping) : canevas d'éléments de tous espaces — places (process_item_nodes) et
  * couloirs (process_item_lanes) rattachés à l'élément Process, comme les blocs d'un Article. Remplace le process
  * unique par espace (routes/process-nodes.ts, supprimée ; données abandonnées sans reprise, accord Thomas).
  * Droits de lecture (règles de l'Article) :
@@ -21,14 +22,15 @@
  * - DELETE …/process/nodes/:itemId : retire du process (l'élément n'est pas supprimé), idempotent.
  * - POST …/process/lanes { itemId, confirmLessVisible? } : l'élément devient couloir (en dernier) et cesse d'être une
  *   place ; mêmes contrôles qu'une nouvelle place s'il n'était pas déjà posé ; 409 s'il est déjà couloir.
- * - PUT …/process/lanes/order { ids } ; PUT …/process/lanes/layout { lanes: [{ id, x, y }] } (x/y null = pile) ;
+ * - PUT …/process/lanes/order { ids } ; PUT …/process/lanes/layout { lanes: [{ id, x, y, width?, height? }] } (x/y null =
+ *   pile ; width/height = taille d'un conteneur de Schéma, absente = inchangée) ;
  *   DELETE …/process/lanes/:laneId (places du couloir rendues libres via onDelete SetNull — le client convertit
  *   d'abord leurs coordonnées en absolu).
  * Mise en page : pas d'audit log (comme l'ancienne vue).
  */
 import { FastifyPluginAsync, FastifyReply, FastifyRequest } from 'fastify';
 import { z } from 'zod';
-import { DEFAULT_STATUSES, isQuestionAnswered } from '@spok/shared';
+import { DEFAULT_STATUSES, canvasGrouping, isCanvasType, isQuestionAnswered } from '@spok/shared';
 import type { ItemType, ProcessCanvasView, ProcessItemView } from '@spok/shared';
 import { checkSpaceAccess, filterReadableSpaceIds, getEffectiveVisibilities } from '../utils/articleAccess.js';
 import { isLessVisible, type VisibilityInfo } from '../utils/articleVisibility.js';
@@ -105,7 +107,7 @@ export async function resolveProcessItems(prisma: any, rows: Row[], readerId: st
   return out;
 }
 
-/** Charge le process (null si illisible ou pas un PROCESS) et son canevas pour le lecteur. */
+/** Charge le canevas (null si illisible ou si le type n'a pas de canevas : Process, Schéma) pour le lecteur. */
 export async function loadProcessView(prisma: any, spaceId: string, processId: string, readerId: string | undefined, isAdminMode: boolean): Promise<ProcessCanvasView | null> {
   const membership = await checkSpaceAccess(prisma, readerId, spaceId, isAdminMode);
   if (!membership) return null;
@@ -113,7 +115,7 @@ export async function loadProcessView(prisma: any, spaceId: string, processId: s
     where: { id: processId, spaceId },
     select: { id: true, type: true, lockedAt: true },
   });
-  if (!process || process.type !== 'PROCESS') return null;
+  if (!process || !isCanvasType(process.type)) return null;
   const [nodeRows, laneRows] = await Promise.all([
     prisma.processNode.findMany({ where: { processId }, include: { item: { select: PROCESS_ITEM_SELECT } } }),
     prisma.processLane.findMany({ where: { processId }, orderBy: { position: 'asc' }, include: { item: { select: PROCESS_ITEM_SELECT } } }),
@@ -135,6 +137,7 @@ export async function loadProcessView(prisma: any, spaceId: string, processId: s
   return {
     processId,
     spaceId,
+    grouping: canvasGrouping(process.type) ?? 'lanes',
     canEditProcess: !process.lockedAt && (membership.role === 'OWNER' || membership.role === 'MEMBER') && !!readerId,
     nodes: nodeRows.map((n: any) => ({
       itemId: n.itemId, x: n.x, y: n.y, laneId: n.laneId ?? null,
@@ -142,6 +145,7 @@ export async function loadProcessView(prisma: any, spaceId: string, processId: s
     })),
     lanes: laneRows.map((l: any) => ({
       id: l.id, itemId: l.itemId, position: l.position, x: l.x ?? null, y: l.y ?? null,
+      width: l.width ?? null, height: l.height ?? null,
       available: !!resolved.get(l.itemId), item: resolved.get(l.itemId) ?? null,
     })),
     relations: relations.map((r: any) => ({ id: r.id, fromItemId: r.fromItemId, toItemId: r.toItemId, type: r.type, label: r.label ?? null })),
@@ -170,11 +174,16 @@ const bulkSchema = z.object({
 const addLaneSchema = z.object({ itemId: z.string().min(1), confirmLessVisible: z.boolean().optional() });
 const laneOrderSchema = z.object({ ids: z.array(z.string().min(1)).max(500) });
 const laneLayoutSchema = z.object({
-  lanes: z.array(z.object({ id: z.string().min(1), x: z.number().finite().nullable(), y: z.number().finite().nullable() })).max(500),
+  lanes: z.array(z.object({
+    id: z.string().min(1), x: z.number().finite().nullable(), y: z.number().finite().nullable(),
+    // Taille d'un conteneur (Schéma) : absente = inchangée, null = par défaut
+    width: z.number().finite().positive().max(20000).nullable().optional(),
+    height: z.number().finite().positive().max(20000).nullable().optional(),
+  })).max(500),
 });
 
 const NODE_SELECT = { itemId: true, x: true, y: true, laneId: true } as const;
-const LANE_SELECT = { id: true, itemId: true, position: true, x: true, y: true } as const;
+const LANE_SELECT = { id: true, itemId: true, position: true, x: true, y: true, width: true, height: true } as const;
 
 type Params = { spaceId: string; id: string };
 type Ctx = { process: { id: string; spaceId: string }; userId: string };
@@ -198,7 +207,7 @@ export const itemProcessWriteRoutes: FastifyPluginAsync = async (fastify) => {
     const membership = await checkSpaceAccess(prisma, userId, spaceId, request.isAdminMode);
     if (!membership) { reply.notFound('Process not found'); return null; }
     const process = await prisma.item.findFirst({ where: { id, spaceId }, select: { id: true, type: true, spaceId: true, lockedAt: true } });
-    if (!process || process.type !== 'PROCESS') { reply.notFound('Process not found'); return null; }
+    if (!process || !isCanvasType(process.type)) { reply.notFound('Process not found'); return null; }
     if (process.lockedAt || (membership.role !== 'OWNER' && membership.role !== 'MEMBER')) {
       reply.forbidden('You cannot edit this process');
       return null;
@@ -320,10 +329,11 @@ export const itemProcessWriteRoutes: FastifyPluginAsync = async (fastify) => {
     if (!ctx) return reply;
     const { lanes } = laneLayoutSchema.parse(request.body);
     await prisma.$transaction(async (tx: any) => {
-      for (const { id, x, y } of lanes) {
+      for (const { id, x, y, width, height } of lanes) {
         // x et y vont ensemble : un seul des deux à null remet le couloir dans la pile
         const free = x !== null && y !== null;
-        await tx.processLane.updateMany({ where: { id, processId: ctx.process.id }, data: free ? { x, y } : { x: null, y: null } });
+        const size = { ...(width === undefined ? {} : { width }), ...(height === undefined ? {} : { height }) };
+        await tx.processLane.updateMany({ where: { id, processId: ctx.process.id }, data: free ? { x, y, ...size } : { x: null, y: null, ...size } });
       }
     });
     return reply.status(204).send();

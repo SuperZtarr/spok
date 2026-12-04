@@ -1056,7 +1056,7 @@ export const communitiesApi = {
     }),
 };
 
-// Process (type PROCESS) : places et couloirs d'un élément Process (routes/item-process.ts)
+// Canevas (types Process et Schéma) : places et couloirs / conteneurs (routes/item-process.ts) ; layoutLanes : width/height = taille d'un conteneur
 type ProcessNodePosition = { itemId: string; x: number; y: number; laneId?: string | null };
 type ProcessLaneRow = { id: string; itemId: string; position: number; x?: number | null; y?: number | null };
 
@@ -1193,7 +1193,7 @@ export const processApi = {
     fetchApi<void>(`/spaces/${spaceId}/items/${processId}/process/lanes/order`, { method: 'PUT', body: JSON.stringify({ ids }) }),
 
   // Position libre des couloirs (x/y null = remis dans la pile)
-  layoutLanes: (spaceId: string, processId: string, lanes: Array<{ id: string; x: number | null; y: number | null }>) =>
+  layoutLanes: (spaceId: string, processId: string, lanes: Array<{ id: string; x: number | null; y: number | null; width?: number | null; height?: number | null }>) =>
     fetchApi<void>(`/spaces/${spaceId}/items/${processId}/process/lanes/layout`, { method: 'PUT', body: JSON.stringify({ lanes }) }),
 
   deleteLane: (spaceId: string, processId: string, laneId: string) =>

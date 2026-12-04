@@ -1,5 +1,6 @@
 /* TNR de la logique pure de la vue Process : canevas d'un élément Process (places, non placés, éléments indisponibles,
-   branches d'une Question — 2026-11-21), arêtes des relations, recherche du panneau, rangement, couloirs. */
+   branches d'une Question — 2026-11-21), arêtes des relations, recherche du panneau, rangement, couloirs, conteneurs
+   d'un Schéma (2026-12-03). */
 import { describe, it, expect } from 'vitest';
 import type { Item, ItemRelation, ProcessCanvasView, ProcessItemView } from '@spok/shared';
 import {
@@ -7,6 +8,7 @@ import {
   PROCESS_NODE_WIDTH,
   PROCESS_COLUMN_GAP, PROCESS_ROW_GAP, LANE_MIN_HEIGHT, LANE_GAP, LANE_PADDING, LANE_CONTENT_X, PROCESS_NODE_HEIGHT,
   LANE_COLLAPSED_HEIGHT, LANE_COLLAPSED_WIDTH,
+  CONTAINER_DEFAULT_WIDTH, CONTAINER_DEFAULT_HEIGHT, CONTAINER_MIN_WIDTH, CONTAINER_MIN_HEIGHT, CONTAINER_COLLAPSED_WIDTH,
 } from './process-utils';
 import { getRelationMeta } from '../../constants/relationTypes';
 
@@ -350,5 +352,31 @@ describe('filterUnplaced', () => {
   it('ignore casse et accents', () => {
     const items = [item('1', 'Réunion'), item('2', 'Budget')];
     expect(filterUnplaced(items, 'reu').map((i) => i.title)).toEqual(['Réunion']);
+  });
+});
+
+// Conteneurs du canevas Schéma (2026-12-03) : rectangles libres à leur taille choisie, agrandis pour leurs membres
+describe('computeLaneLayout — conteneurs (Schéma)', () => {
+  it('taille par défaut, empilés sans place choisie ; place et taille choisies respectées', () => {
+    const lanes = [
+      { id: 'C1', itemId: 'p1', position: 0, x: null, y: null },
+      { id: 'C2', itemId: 'p2', position: 1, x: 900, y: 50, width: 600, height: 300 },
+    ];
+    const layout = computeLaneLayout(lanes, [], new Set(), 'containers');
+    expect(layout.lanes[0]).toMatchObject({ x: 0, y: 0, width: CONTAINER_DEFAULT_WIDTH, height: CONTAINER_DEFAULT_HEIGHT });
+    expect(layout.lanes[1]).toMatchObject({ x: 900, y: 50, width: 600, height: 300 });
+    expect(findLaneAt(layout, { x: 1000, y: 100 })).toBe('C2');
+  });
+
+  it('jamais plus petit que ses éléments ni que le minimum ; replié = petite boîte', () => {
+    const lanes = [{ id: 'C1', itemId: 'p1', position: 0, x: 0, y: 0, width: 50, height: 50 }];
+    const members = [{ x: 400, y: 300, laneId: 'C1' }];
+    const layout = computeLaneLayout(lanes, members, new Set(), 'containers');
+    expect(layout.lanes[0].width).toBe(400 + PROCESS_NODE_WIDTH + LANE_PADDING);
+    expect(layout.lanes[0].height).toBe(300 + PROCESS_NODE_HEIGHT + LANE_PADDING);
+    const empty = computeLaneLayout(lanes, [], new Set(), 'containers');
+    expect(empty.lanes[0]).toMatchObject({ width: CONTAINER_MIN_WIDTH, height: CONTAINER_MIN_HEIGHT });
+    const folded = computeLaneLayout(lanes, members, new Set(['C1']), 'containers');
+    expect(folded.lanes[0]).toMatchObject({ collapsed: true, width: CONTAINER_COLLAPSED_WIDTH, height: LANE_COLLAPSED_HEIGHT });
   });
 });

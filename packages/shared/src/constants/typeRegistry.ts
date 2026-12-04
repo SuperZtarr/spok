@@ -60,6 +60,12 @@ export interface ItemTypeDefinition {
    * Lu par defaultStatusForType (defaultReferentiels.ts) : API, MCP (via l'API) et fiche.
    */
   defaultStatus?: string;
+  /**
+   * Type canevas (page dédiée ProcessView, places et relations d'éléments de tous espaces, 2026-12-03) : `lanes` =
+   * regroupement en couloirs empilés (Process), `containers` = rectangles libres redimensionnables (Schéma). Lu par
+   * isCanvasType / canvasGrouping : ne jamais tester `type === 'PROCESS'` pour savoir si un élément a un canevas.
+   */
+  canvas?: 'lanes' | 'containers';
 }
 
 export const ITEM_TYPE_REGISTRY = [
@@ -71,7 +77,10 @@ export const ITEM_TYPE_REGISTRY = [
   { id: 'ARTICLE',   label: 'Article',    plural: 'Articles',      icon: 'Newspaper',             emoji: '📰', hue: 'fuchsia', group: 'deliverables', content: true, defaultStatus: 'article_draft' },
   { id: 'QUESTION',  label: 'Question',   plural: 'Questions',     icon: 'MessageCircleQuestion', emoji: '❓', hue: 'sky',     group: 'deliverables', content: true, defaultStatus: 'question_open' },
   // Process (2026-11-21) : canevas d'éléments de tous espaces (places, couloirs, liens), comme l'Article ; page dédiée
-  { id: 'PROCESS',   label: 'Process',    plural: 'Process',       icon: 'Workflow',              emoji: '🔀', hue: 'indigo',  group: 'deliverables', content: false, defaultStatus: 'todo' },
+  { id: 'PROCESS',   label: 'Process',    plural: 'Process',       icon: 'Workflow',              emoji: '🔀', hue: 'indigo',  group: 'deliverables', content: false, defaultStatus: 'todo', canvas: 'lanes' },
+  // Schéma (2026-12-03) : canevas de conception — mêmes places et relations que le Process, regroupement en conteneurs,
+  // cases concrétisées sur place en Tâche / Projet / Réunion / Période (types du groupe activities)
+  { id: 'SCHEMA',    label: 'Schéma',     plural: 'Schémas',       icon: 'Shapes',                emoji: '🧩', hue: 'cyan',    group: 'deliverables', content: false, defaultStatus: 'todo', canvas: 'containers' },
 ] as const satisfies readonly ItemTypeDefinition[];
 
 /** Identifiant d'un type d'élément, tiré du registre */
@@ -93,6 +102,21 @@ export function getItemTypeDef(type: string | null | undefined): ItemTypeDefinit
 /** Type à composants propres (groupe « Compositions » : Article, Question, Process) — enregistré dès qu'il est choisi dans la fiche */
 export function isComposedType(type: string | null | undefined): boolean {
   return getItemTypeDef(type)?.group === 'deliverables';
+}
+
+/** Type à canevas (Process, Schéma) : page dédiée, places et relations (propriété canvas du registre) */
+export function isCanvasType(type: string | null | undefined): boolean {
+  return !!getItemTypeDef(type)?.canvas;
+}
+
+/** Regroupement du canevas d'un type : couloirs (Process), conteneurs (Schéma) ; null si le type n'a pas de canevas */
+export function canvasGrouping(type: string | null | undefined): 'lanes' | 'containers' | null {
+  return getItemTypeDef(type)?.canvas ?? null;
+}
+
+/** Types vers lesquels une case de canevas se concrétise (groupe activities : Projet, Tâche, Réunion, Période) */
+export function concretizeTargetTypes(): ItemType[] {
+  return itemTypesWhere((t) => t.group === 'activities');
 }
 
 /** Le type a-t-il un statut ? Non s'il porte noStatus (aucun aujourd'hui) ; type inconnu ou absent : oui */

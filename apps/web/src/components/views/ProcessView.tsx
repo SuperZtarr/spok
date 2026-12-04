@@ -34,6 +34,11 @@
  *   un couloir replié (préférence locale, localStorage process-collapsed-lanes:<process>) masque ses éléments et
  *   rattache leurs liens au couloir (endpointOverrides de buildProcessEdges) ; ses liens internes sont masqués.
  * Pas d'autre disposition automatique : hors ce bouton, la place choisie par l'utilisateur fait foi.
+ * - Schéma (type SCHEMA, 2026-12-03 ; view.grouping = 'containers', registre des types) : même canevas, mais les
+ *   couloirs deviennent des conteneurs (rectangles libres redimensionnables, taille enregistrée par moveLanes) — créé à
+ *   la place de la case dont il vient ; pas de « Réorganiser en processus » ; menu ⋯ d'une case modifiable :
+ *   « Concrétiser… » (ConcretizeDialog : type d'activité + dates, la case change de type sur place). Libellés selon
+ *   le regroupement (couloir / conteneur, process / schéma) : hints de process.help.ts.
  */
 import { matchesStatus, matchesType } from '../../lib/itemHighlight';
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
@@ -42,11 +47,11 @@ import {
   type Connection, type Edge, type NodeChange,
 } from '@xyflow/react';
 import '@xyflow/react/dist/style.css';
-import { Rows3, Undo2, Wand2 } from 'lucide-react';
+import { CalendarCheck, Group, Rows3, Undo2, Wand2 } from 'lucide-react';
 import { HelpHint } from '../../help/HelpHint';
 import { help as processHelp } from './help/process.help';
 import type { Item, SpaceReferentiels } from '@spok/shared';
-import { DEFAULT_REFERENTIELS } from '@spok/shared';
+import { DEFAULT_REFERENTIELS, concretizeTargetTypes } from '@spok/shared';
 import { ApiError } from '../../lib/api';
 import { useProcessCanvas } from '../../hooks/useProcessCanvas';
 import { useTrackpadPinchZoom } from '../../hooks/useTrackpadPinchZoom';
@@ -65,12 +70,14 @@ import { getStatusColor, tailwindBgToHex } from './mindmap-utils';
 import {
   buildProcessEdges, buildQuestionEdges, canvasItemOf, layoutAsProcess, computeLaneLayout, findLaneAt, assignEdgeChannels,
   placedFromView, unplacedItems,
-  PROCESS_NODE_WIDTH, PROCESS_NODE_HEIGHT, type CanvasItem, type PlacedItem, type ProcessPosition, type NodeBox,
+  PROCESS_NODE_WIDTH, PROCESS_NODE_HEIGHT, LANE_PADDING, CONTAINER_HEADER_HEIGHT, CONTAINER_MIN_WIDTH, CONTAINER_MIN_HEIGHT,
+  CONTAINER_DEFAULT_WIDTH, CONTAINER_DEFAULT_HEIGHT, type CanvasItem, type PlacedItem, type ProcessPosition, type NodeBox,
 } from './process-utils';
 import { ProcessNode, type ProcessFlowNode } from './ProcessNode';
 import { ProcessLaneNode, type ProcessLaneFlowNode } from './ProcessLaneNode';
 import { RelationEdge } from './RelationEdge';
 import { ProcessUnplacedPanel, PROCESS_DRAG_TYPE } from './ProcessUnplacedPanel';
+import { ConcretizeDialog } from './ConcretizeDialog';
 
 const NODE_TYPES = { process: ProcessNode, lane: ProcessLaneNode };
 // Arête partagée avec la MindMap : icône de commentaire + infobulle (ne pas la modifier ici, zone fragile MindMap)
@@ -128,8 +135,10 @@ function ProcessCanvas({
 }: ProcessViewProps) {
   const {
     view, isLoading, isError, move, placeNew, remove, placeMany, addLane, reorderLanes, removeLane, moveLanes,
-    createRelation, updateRelation, deleteRelation,
+    createRelation, updateRelation, deleteRelation, concretize,
   } = useProcessCanvas(spaceId, processId);
+  // Schéma : regroupement en conteneurs (sinon couloirs de Process) — tiré du registre des types par l'API
+  const containers = view?.grouping === 'containers';
   // Droit de modifier le process ; le canevas ne se modifie qu'en « Composer » (sinon consultation)
   const canEditProcess = !!view?.canEditProcess;
   const canEdit = canEditProcess && composing;
@@ -145,7 +154,7 @@ function ProcessCanvas({
   // Couloirs dans l'ordre d'empilement, avec l'élément qui les nomme
   const lanes = useMemo(
     () => [...(view?.lanes ?? [])].sort((a, b) => a.position - b.position)
-      .map((l) => ({ id: l.id, itemId: l.itemId, position: l.position, x: l.x, y: l.y, item: canvasItemOf(l.itemId, l.item) })),
+      .map((l) => ({ id: l.id, itemId: l.itemId, position: l.position, x: l.x, y: l.y, width: l.width, height: l.height, item: canvasItemOf(l.itemId, l.item) })),
     [view],
   );
   const placed = useMemo(() => placedFromView(view), [view]);
@@ -170,7 +179,10 @@ function ProcessCanvas({
     return next;
   }), [collapsedKey]);
 
-  const laneLayout = useMemo(() => computeLaneLayout(lanes, placed, collapsedLaneIds), [lanes, placed, collapsedLaneIds]);
+  const laneLayout = useMemo(
+    () => computeLaneLayout(lanes, placed, collapsedLaneIds, containers ? 'containers' : 'lanes'),
+    [lanes, placed, collapsedLaneIds, containers],
+  );
   // Origine de chaque couloir sur le canevas (empilé ou déplacé) : les membres y sont relatifs
   const laneOriginById = useMemo(() => new Map(laneLayout.lanes.map((l) => [l.id, { x: l.x, y: l.y }])), [laneLayout]);
   const laneOrigin = useCallback((laneId: string | null | undefined) => (laneId && laneOriginById.get(laneId)) || { x: 0, y: 0 }, [laneOriginById]);
@@ -220,6 +232,8 @@ function ProcessCanvas({
   };
 
   // Pose d'un nouvel élément : « moins visible » → confirmation, autre refus → message
+  // Case en cours de concrétisation (Schéma) : ConcretizeDialog
+  const [concretizing, setConcretizing] = useState<CanvasItem | null>(null);
   const [lessVisible, setLessVisible] = useState<{ itemId: string; x: number; y: number; laneId: string | null } | null>(null);
   const tryPlaceNew = useCallback(async (itemId: string, x: number, y: number, laneId: string | null, confirm = false) => {
     setNotice(null);
@@ -232,10 +246,15 @@ function ProcessCanvas({
       return false;
     }
   }, [placeNew]);
-  const makeLane = useCallback((itemId: string) => {
+  // Conteneur (Schéma) : créé là où était la case (sinon au centre de la vue), à la taille par défaut
+  const makeLane = useCallback((itemId: string, at?: { x: number; y: number }) => {
     setNotice(null);
-    addLane(itemId).catch((e) => setNotice((e as Error).message));
-  }, [addLane]);
+    addLane(itemId).then((lane: any) => {
+      if (containers && lane?.id && at) {
+        moveLanes([{ id: lane.id, x: at.x - LANE_PADDING, y: at.y - CONTAINER_HEADER_HEIGHT - LANE_PADDING, width: CONTAINER_DEFAULT_WIDTH, height: CONTAINER_DEFAULT_HEIGHT }]);
+      }
+    }).catch((e) => setNotice((e as Error).message));
+  }, [addLane, containers, moveLanes]);
 
   // Couloirs : Monter / Descendre / Retirer (membres rendus libres là où ils sont à l'écran)
   const moveLane = useCallback((laneId: string, delta: -1 | 1) => {
@@ -262,10 +281,25 @@ function ProcessCanvas({
     if (item?.canOpen) openRef.current(item, mode);
   }, [itemById]);
 
+  // Conteneur redimensionné : nouvelle place (bord gauche / haut) et taille, enregistrées ensemble
+  const resizeContainer = useCallback((laneId: string, box: { x: number; y: number; width: number; height: number }) => {
+    moveLanes([{ id: laneId, ...box }]);
+  }, [moveLanes]);
+  // Taille minimale d'un conteneur : englobe ses éléments
+  const containerMin = useCallback((laneId: string) => {
+    const own = placed.filter((p) => p.laneId === laneId);
+    return {
+      minWidth: Math.max(CONTAINER_MIN_WIDTH, ...own.map((p) => p.x + PROCESS_NODE_WIDTH + LANE_PADDING)),
+      minHeight: Math.max(CONTAINER_MIN_HEIGHT, ...own.map((p) => p.y + PROCESS_NODE_HEIGHT + LANE_PADDING)),
+    };
+  }, [placed]);
+
   const laneNodes = useMemo<ProcessLaneFlowNode[]>(() => laneLayout.lanes.map((l, index) => ({
     id: laneNodeId(l.id),
     type: 'lane',
     position: { x: l.x, y: l.y },
+    // Conteneur : taille portée par le nœud xyflow (le redimensionnement la modifie en direct)
+    ...(containers ? { width: l.width, height: l.height } : {}),
     // Déplaçable par son titre seulement (dragHandle) ; ses membres suivent (enfants xyflow)
     draggable: canEdit,
     dragHandle: '.process-lane-handle',
@@ -274,7 +308,7 @@ function ProcessCanvas({
     connectable: canEdit,
     // pointerEvents none : un nœud déplaçable capterait tous les clics ; la bande reste transparente (pan, double-clic),
     // seul son titre (pointer-events: auto) les reçoit
-    style: { width: l.width, height: l.height, pointerEvents: 'none' as const },
+    style: containers ? { pointerEvents: 'none' as const } : { width: l.width, height: l.height, pointerEvents: 'none' as const },
     data: {
       laneId: l.id, item: lanes.find((x) => x.id === l.id)!.item, width: l.width, height: l.height, colorIndex: index,
       canEdit, isFirst: index === 0, isLast: index === laneLayout.lanes.length - 1,
@@ -285,8 +319,9 @@ function ProcessCanvas({
       onMoveUp: (id: string) => moveLane(id, -1),
       onMoveDown: (id: string) => moveLane(id, 1),
       onRemove: removeLaneKeepingMembers,
+      ...(containers ? { container: true, ...containerMin(l.id), onResize: resizeContainer } : {}),
     },
-  })), [laneLayout, lanes, canEdit, placed, toggleLaneCollapse, openById, moveLane, removeLaneKeepingMembers]);
+  })), [laneLayout, lanes, canEdit, placed, toggleLaneCollapse, openById, moveLane, removeLaneKeepingMembers, containers, containerMin, resizeContainer]);
 
   const itemNodes = useMemo<ProcessFlowNode[]>(() => placed.filter((p) => !isHidden(p)).map(({ item, x, y, laneId }) => {
     const dimmed = (highlightType ? !matchesType(highlightType, item.type) : false)
@@ -295,8 +330,14 @@ function ProcessCanvas({
     const menuGroups: ItemActionGroup[] = [
       ...(item.canOpen ? [{ actions: [itemAction('read', () => openById(item.id, 'read'), { id: 'process-open' })] }] : []),
       ...(canEdit ? [{ actions: [
-        ...(item.available ? [{ id: 'process-lane', label: 'Définir comme couloir', icon: Rows3, onClick: () => makeLane(item.id) }] : []),
-        { id: 'process-remove', label: 'Retirer du process', icon: Undo2, onClick: () => remove(item.id) },
+        // Schéma : concrétiser une case modifiable qui n'est pas déjà une activité (Tâche, Projet…)
+        ...(containers && item.available && item.canEdit && item.spaceId && !concretizeTargetTypes().includes(item.type as never)
+          ? [{ id: 'schema-concretize', label: 'Concrétiser…', icon: CalendarCheck, onClick: () => setConcretizing(item) }] : []),
+        ...(item.available ? [{
+          id: 'process-lane', label: containers ? 'Définir comme conteneur' : 'Définir comme couloir', icon: containers ? Group : Rows3,
+          onClick: () => { const o = laneOrigin(laneId); makeLane(item.id, { x: x + o.x, y: y + o.y }); },
+        }] : []),
+        { id: 'process-remove', label: containers ? 'Retirer du schéma' : 'Retirer du process', icon: Undo2, onClick: () => remove(item.id) },
       ] }] : []),
     ];
     return {
@@ -309,7 +350,7 @@ function ProcessCanvas({
         statusHex: tailwindBgToHex(getStatusColor(item.status ?? undefined, statuses)),
       },
     };
-  }), [placed, isHidden, canEdit, highlightType, highlightStatus, searchMatchIds, statuses, remove, makeLane, openById]);
+  }), [placed, isHidden, canEdit, highlightType, highlightStatus, searchMatchIds, statuses, remove, makeLane, openById, containers, laneOrigin]);
 
   // Les couloirs (groupes) doivent précéder leurs membres dans la liste xyflow
   const derivedNodes = useMemo<CanvasNode[]>(() => [...laneNodes, ...itemNodes], [laneNodes, itemNodes]);
@@ -360,11 +401,13 @@ function ProcessCanvas({
 
   // « Ajouter d'un autre espace » : élément choisi posé au centre de la vue (libre ou dans le couloir sous ce point)
   const [pickerOpen, setPickerOpen] = useState(false);
-  const centerOfView = useCallback(() => {
+  // Coin haut-gauche d'une case centrée dans la vue, en coordonnées absolues du canevas
+  const absoluteCenter = useCallback(() => {
     const rect = canvasRef.current?.getBoundingClientRect();
     const pos = rect ? screenToFlowPosition({ x: rect.left + rect.width / 2, y: rect.top + rect.height / 2 }) : { x: 0, y: 0 };
-    return toStored({ x: pos.x - PROCESS_NODE_WIDTH / 2, y: pos.y - PROCESS_NODE_HEIGHT / 2 });
-  }, [screenToFlowPosition, toStored]);
+    return { x: pos.x - PROCESS_NODE_WIDTH / 2, y: pos.y - PROCESS_NODE_HEIGHT / 2 };
+  }, [screenToFlowPosition]);
+  const centerOfView = useCallback(() => toStored(absoluteCenter()), [absoluteCenter, toStored]);
   const pickElsewhere = useCallback(async (itemId: string) => {
     const at = centerOfView();
     if (await tryPlaceNew(itemId, at.x, at.y, at.laneId)) setPickerOpen(false);
@@ -419,7 +462,7 @@ function ProcessCanvas({
           « Retour » = là d'où l'on vient (onBack, SpacePage), plus seulement la liste des process */}
       {embedded ? (
         // Dans la fiche : le sélecteur de la fiche commande le mode ; ici seulement Réorganiser (en composition)
-        canEdit && (
+        canEdit && !containers && (
           <div className="flex items-center gap-2 px-2 py-1 border-b border-border flex-shrink-0">
             <div className="flex-1" />
             <HelpHint text={PH.reorganize}>
@@ -448,7 +491,8 @@ function ProcessCanvas({
             ]} />
           </div>
         )}
-        actions={canEdit && (
+        // Réorganiser en processus : Process seulement (un schéma se dispose à la main)
+        actions={canEdit && !containers && (
           <HelpHint text={PH.reorganize}>
             <button
               type="button"
@@ -480,7 +524,8 @@ function ProcessCanvas({
             canEdit={canEdit}
             onAdd={(id) => { const at = centerOfView(); void tryPlaceNew(id, at.x, at.y, at.laneId); }}
             onAddText={onCreateNote ? async () => { const at = centerOfView(); const created = await onCreateNote(); void tryPlaceNew(created.id, at.x, at.y, at.laneId); } : undefined}
-            onMakeLane={makeLane}
+            onMakeLane={(id) => makeLane(id, absoluteCenter())}
+            containers={containers}
             onSearchElsewhere={() => setPickerOpen(true)}
           />
         )}
@@ -554,6 +599,16 @@ function ProcessCanvas({
         confirmLabel="Poser quand même"
         confirmVariant="default"
       />
+      {concretizing && (
+        <ConcretizeDialog
+          item={{ title: concretizing.title, type: concretizing.type }}
+          onConfirm={async (type, dates) => {
+            if (!concretizing.spaceId) return;
+            await concretize({ itemSpaceId: concretizing.spaceId, itemId: concretizing.id, data: { type, ...dates } });
+          }}
+          onClose={() => setConcretizing(null)}
+        />
+      )}
       {pendingConnection && (
         <RelationCreateDialog
           source={relationEnd(pendingConnection.source)}

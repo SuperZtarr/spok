@@ -5,6 +5,7 @@
  * Tags : portée global, communauté ou espace hérité par les sous-espaces (2026-11-12).
  * Références externes (règle item-external-refs, 2026-11-13) : format « Outil : référence », liste remplacée en entier.
  * Type PROCESS (2026-11-21) : canevas (places, couloirs) non géré par MCP ; ses relations passent par create_relation.
+ * Type SCHEMA (2026-12-03) : même canevas, conteneurs au lieu de couloirs ; concrétiser = update_item (type + dates).
  */
 export const SPOK_INSTRUCTIONS = `SPOK structure, relie et planifie des informations.
 
@@ -18,7 +19,10 @@ export const SPOK_INSTRUCTIONS = `SPOK structure, relie et planifie des informat
   question_postponed / question_no_conclusion / question_arbitrated (Tranchée = réponse du groupe, Arbitrée =
   décision d'une autorité ; l'issue avec sa réponse se note dans l'interface), qu'elle seule utilise ; options et votes ne se gèrent pas par MCP),
   PROCESS (canevas où l'on pose des éléments de tous espaces, en couloirs, reliés par leurs relations ; ses places et
-  couloirs ne se gèrent pas par MCP — les relations, elles, se créent normalement avec create_relation).
+  couloirs ne se gèrent pas par MCP — les relations, elles, se créent normalement avec create_relation),
+  SCHEMA (même canevas que PROCESS, pour concevoir un projet : éléments regroupés dans des conteneurs, enchaînés par
+  leurs relations, puis concrétisés sur place en TASK / PROJECT / MEETING / PERIOD datés — par MCP, update_item change
+  le type et les dates ; places et conteneurs ne se gèrent pas par MCP).
   MEETING et ARTICLE ont aussi leurs statuts réservés (meeting_* : à organiser → CR envoyé ; article_* : brouillon →
   publié) : get_space_conventions indique pour chaque statut réservé le type qui l'utilise.
   Les types réellement utilisés et leurs libellés dépendent de la communauté : voir get_space_conventions.

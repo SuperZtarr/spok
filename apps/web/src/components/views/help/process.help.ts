@@ -5,7 +5,9 @@
    (EmptyHelp mode="process") et les infobulles (clés de `hints`, lues par ProcessView, ProcessesView et
    ProcessUnplacedPanel). Les messages (refus, confirmations) sont aussi ici : jamais de texte en dur dans les composants.
    Vocabulaire unique (2026-11-26) : élément `modes` (sélecteur Lire | Modifier | Composer, ItemModeSwitch), rappels
-   readMode / composeMode / openProcessSheet ; annonce item-modes-common (sans date, datée à la MEP). */
+   readMode / composeMode / openProcessSheet ; annonce item-modes-common (sans date, datée à la MEP).
+   Schéma (type SCHEMA, 2026-12-03) : même vue et même fiche d'aide — éléments nouveauSchema, conteneur, concretiser,
+   rappels makeContainer / newSchema / concretize* ; annonce schema-item (sans date, datée à la MEP). */
 import type { HelpEntry } from '../../../help/types';
 import { elementTourSteps, helpFromElements, type HelpElements } from '../../../help/elements';
 import { SPACE_TOOLBAR_STEPS } from '../../../help/commonTourSteps';
@@ -32,6 +34,20 @@ const elements: HelpElements = {
     noZone: true,
     side: 'bottom',
     changes: [{ id: 'compose-common', kind: 'evolution', text: 'Process : son canevas s\'ouvre par « Composer » en haut de sa fiche, comme les blocs d\'un article ; le titre du canevas rouvre la fiche.', date: '2026-11-25' }],
+  },
+  nouveauSchema: {
+    title: 'Nouveau schéma',
+    short: 'Un canevas de conception : regrouper, enchaîner, puis concrétiser.',
+    text: 'Crée un élément de type « Schéma » et ouvre sa fiche. Un schéma est le même canevas qu\'un process, pour réfléchir aux éléments d\'un projet : posez-les, regroupez-les dans des conteneurs, enchaînez-les par de vraies relations, puis concrétisez chaque case en tâche, projet, réunion ou période, qui apparaît aussitôt dans le planning.',
+    target: '[data-tour="schema-new"]',
+    noZone: true,
+    side: 'bottom',
+    changes: [{
+      id: 'schema-item',
+      kind: 'new',
+      text: 'Nouveau type « Schéma » : un canevas pour organiser les éléments d\'un projet — les regrouper dans des conteneurs, les enchaîner par des relations, puis les concrétiser en tâches ou en projet datés, sans les recopier.',
+      date: '2026-12-04',
+    }],
   },
   modes: {
     title: 'Lire, Modifier, Composer',
@@ -105,6 +121,21 @@ const elements: HelpElements = {
     target: '[data-tour="process-lane"]',
     side: 'bottom',
   },
+  conteneur: {
+    title: 'Un conteneur (schéma)',
+    short: 'Un rectangle où regrouper des éléments.',
+    text: 'Sur un schéma, « Définir comme conteneur » (menu ⋯ d\'un élément ou panneau) fait de l\'élément un rectangle nommé, à l\'endroit où il était. Glissez-y les éléments qui vont ensemble ; attrapez son titre pour le déplacer avec eux, tirez ses coins ou ses bords pour l\'agrandir ou le réduire (jamais plus petit que ses éléments). Le chevron le replie ; le menu du titre le retire, ses éléments restant en place. Les relations vers l\'élément du conteneur arrivent sur le conteneur.',
+    target: '[data-tour="schema-container"]',
+    side: 'bottom',
+  },
+  concretiser: {
+    title: 'Concrétiser',
+    short: 'La case devient une tâche, un projet, une réunion ou une période datée.',
+    text: 'Sur un schéma, « Concrétiser… » dans le menu ⋯ d\'une case : choisissez Tâche, Projet, Réunion ou Période et ses dates (échéance pour une tâche, début et fin sinon). C\'est le même élément qui change de type : il reste sur le schéma avec ses relations et apparaît aussitôt dans le Gantt et les listes ; « Bloque » et « Pilote » y enchaînent le planning. Proposé si vous pouvez modifier l\'élément et qu\'il n\'est pas déjà une activité.',
+    target: '[data-tour="process-node"]',
+    noZone: true,
+    side: 'right',
+  },
   reorganize: {
     title: 'Réorganiser en processus',
     short: 'Ranger les éléments placés en colonnes, de gauche à droite, selon leurs liens ; chaque élément reste dans son couloir (remplace la disposition actuelle pour tous les membres)',
@@ -132,6 +163,10 @@ export const help: HelpEntry = {
   hints: {
     ...derived.hints,
     makeLane: 'Définir comme couloir : cet élément devient une bande où ranger d\'autres éléments',
+    makeContainer: 'Définir comme conteneur : cet élément devient un rectangle où regrouper d\'autres éléments, à redimensionner par ses coins',
+    newSchema: 'Nouveau schéma : crée un élément de type « Schéma » — un canevas pour regrouper, enchaîner puis concrétiser les éléments d\'un projet',
+    concretizeIntro: 'La case change de type sur place : elle reste sur le schéma avec ses relations et apparaît dans le planning. Les dates sont facultatives.',
+    concretizeDateOrder: 'La fin doit suivre le début.',
     // Panneau « À ajouter » (uniformisé avec celui d'un article, 2026-11-26)
     trayEmpty: 'Tous les éléments de l\'espace sont posés sur le canevas.',
     trayDrag: 'glissez-le sur le canevas pour le poser, ou « + » pour le poser au centre',
@@ -142,7 +177,7 @@ export const help: HelpEntry = {
     readMode: 'Lire : le canevas en consultation, sans panneau ni déplacement. Rien n\'y est modifié.',
     composeMode: 'Composer : le canevas devient modifiable — poser, déplacer, relier, ranger en couloirs. Les changements sont partagés avec tous les membres.',
     newProcess: 'Nouveau process : crée un élément de type « Process » dans cet espace et ouvre sa fiche',
-    listEmpty: 'Un process est un canevas où poser des éléments de tous vos espaces, les ranger en couloirs et les relier. Créez-en un avec « Nouveau process », ou donnez le type « Process » à un élément depuis sa fiche.',
+    listEmpty: 'Un process est un canevas où poser des éléments de tous vos espaces, les ranger en couloirs et les relier ; un schéma, le même canevas pour regrouper les éléments d\'un projet dans des conteneurs puis les concrétiser en tâches. Créez-en un avec « Nouveau process » ou « Nouveau schéma », ou donnez ce type à un élément depuis sa fiche.',
     searchElsewhere: 'Ajouter d\'un autre espace : cherche un élément dans vos autres espaces et le pose au centre de la vue. L\'élément reste dans son espace.',
     searchElsewhereIntro: 'Choisissez un élément : il est posé au centre de la vue, d\'où vous le déplacez. Il reste dans son espace ; seuls les éléments que vous pouvez lire sont proposés.',
     lessVisible: 'Cet élément est moins visible que le process (espace privé ou autre communauté) : les lecteurs du process verront son titre et son statut, sans accès à l\'élément lui-même.',

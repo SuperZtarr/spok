@@ -1,7 +1,8 @@
 /*
  * TNR du canevas d'un élément Process (routes/item-process.ts, 2026-11-21) : lecture (droits de la personne qui a posé,
  * rien de divulgué d'un élément indisponible, liens limités aux éléments montrés, réponses d'une Question), écritures
- * (contrôles d'une nouvelle place, « moins visible », couloirs, refus sans aucune écriture).
+ * (contrôles d'une nouvelle place, « moins visible », couloirs, refus sans aucune écriture) ; Schéma (2026-12-03) :
+ * regroupement en conteneurs, taille d'un conteneur.
  * Droits simulés par utils/articleAccess.js (comme item-article.test.ts).
  */
 import { describe, it, expect, beforeEach, vi } from 'vitest'
@@ -101,6 +102,17 @@ describe('Process — canevas', () => {
       expect((await get()).json().canEditProcess).toBe(false)
     })
 
+    it('Schéma (type SCHEMA) : même canevas, regroupement en conteneurs ; Process : couloirs', async () => {
+      expect((await get()).json().grouping).toBe('lanes')
+      prisma.item.findFirst.mockResolvedValue({ ...PROCESS, type: 'SCHEMA' })
+      prisma.processLane.findMany.mockResolvedValue([
+        { id: 'C1', itemId: 'a', position: 0, x: 10, y: 20, width: 600, height: 300, addedById: 'adder', item: item('a', SPACE) },
+      ])
+      const view = (await get()).json()
+      expect(view.grouping).toBe('containers')
+      expect(view.lanes[0]).toMatchObject({ id: 'C1', x: 10, y: 20, width: 600, height: 300 })
+    })
+
     it('élément qui n’est pas un Process, ou espace illisible → 404', async () => {
       prisma.item.findFirst.mockResolvedValue({ ...PROCESS, type: 'ARTICLE' })
       expect((await get()).statusCode).toBe(404)
@@ -184,6 +196,16 @@ describe('Process — canevas', () => {
       expect(prisma.processLane.updateMany).toHaveBeenCalledWith({ where: { id: 'L1', processId: 'proc' }, data: { x: null, y: null } })
       await app.inject({ method: 'DELETE', url: url('/lanes/L1'), headers: auth() })
       expect(prisma.processLane.deleteMany).toHaveBeenCalledWith({ where: { id: 'L1', processId: 'proc' } })
+    })
+
+    it('conteneur de Schéma : taille enregistrée avec la position, absente = inchangée', async () => {
+      prisma.item.findFirst.mockResolvedValue({ ...PROCESS, type: 'SCHEMA' })
+      await app.inject({ method: 'PUT', url: url('/lanes/layout'), headers: auth(), payload: { lanes: [{ id: 'C1', x: 5, y: 6, width: 500, height: 280 }] } })
+      expect(prisma.processLane.updateMany).toHaveBeenCalledWith({ where: { id: 'C1', processId: 'proc' }, data: { x: 5, y: 6, width: 500, height: 280 } })
+      await app.inject({ method: 'PUT', url: url('/lanes/layout'), headers: auth(), payload: { lanes: [{ id: 'C1', x: 7, y: 8 }] } })
+      expect(prisma.processLane.updateMany).toHaveBeenLastCalledWith({ where: { id: 'C1', processId: 'proc' }, data: { x: 7, y: 8 } })
+      const bad = await app.inject({ method: 'PUT', url: url('/lanes/layout'), headers: auth(), payload: { lanes: [{ id: 'C1', x: 7, y: 8, width: -1 }] } })
+      expect(bad.statusCode).toBe(400)
     })
 
     it.each([

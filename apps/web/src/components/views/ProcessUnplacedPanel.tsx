@@ -2,12 +2,13 @@
  * ProcessUnplacedPanel — panneau gauche du canevas d'un process : éléments de l'espace du process pas encore posés
  * (unplacedItems, filtrés par ProcessView : ni placés, ni titres de couloir). Enveloppe du panneau partagé ElementTray,
  * uniformisé avec celui d'un article (demande Thomas 2026-11-26) : même titre « À ajouter », même forme (TRAY_CLASS),
- * mêmes boutons sous la recherche (Ajouter d'un autre espace, Texte) et de ligne (« + » puis « Définir comme couloir »).
+ * mêmes boutons sous la recherche (Ajouter d'un autre espace, Texte) et de ligne (« + » puis « Définir comme couloir »,
+ * « Définir comme conteneur » sur un schéma : containers, 2026-12-03).
  * Glisser une ligne la pose à l'endroit lâché (type MIME PROCESS_DRAG_TYPE = id ; dépôt géré par ProcessView) ;
  * « + » la pose au centre de la vue (onAdd) — le glisser n'est jamais le seul accès. « Texte » crée un élément dans
  * l'espace du process, posé au centre (onAddText). Non glissable si !canEdit. Textes : help/process.help.ts (hints).
  */
-import { Plus, Rows3, Type } from 'lucide-react';
+import { Group, Plus, Rows3, Type } from 'lucide-react';
 import type { Item } from '@spok/shared';
 import { ElementTray, TRAY_CLASS, TrayActionButton, TrayElsewhereButton, TrayRowButton } from '../ElementTray';
 import { help as processHelp } from './help/process.help';
@@ -24,13 +25,15 @@ interface ProcessUnplacedPanelProps {
   onAdd?: (itemId: string) => void;
   /** « Texte » : crée un élément dans l'espace du process et le pose au centre */
   onAddText?: () => void;
-  /** « Définir comme couloir » (bouton d'une ligne) : l'élément devient un couloir du process */
+  /** « Définir comme couloir » (bouton d'une ligne) : l'élément devient un couloir du process (conteneur d'un schéma) */
   onMakeLane?: (itemId: string) => void;
   /** « Ajouter d'un autre espace » : ouvre la recherche d'éléments de tous les espaces lisibles */
   onSearchElsewhere?: () => void;
+  /** Canevas Schéma : « Définir comme conteneur » au lieu de « Définir comme couloir » */
+  containers?: boolean;
 }
 
-export function ProcessUnplacedPanel({ items, canEdit, onAdd, onAddText, onMakeLane, onSearchElsewhere }: ProcessUnplacedPanelProps) {
+export function ProcessUnplacedPanel({ items, canEdit, onAdd, onAddText, onMakeLane, onSearchElsewhere, containers = false }: ProcessUnplacedPanelProps) {
   return (
     <div className="flex flex-shrink-0" data-tour="process-unplaced" data-help-zone="process:panneau">
     <ElementTray
@@ -44,7 +47,9 @@ export function ProcessUnplacedPanel({ items, canEdit, onAdd, onAddText, onMakeL
       </>)}
       rowAction={(item) => (<>
         {onAdd && <TrayRowButton onClick={() => onAdd(item.id)} hint={PH.trayAdd ?? ''} icon={Plus} label={`Poser « ${item.title || 'Sans titre'} » au centre`} />}
-        {onMakeLane && <TrayRowButton onClick={() => onMakeLane(item.id)} hint={PH.makeLane} icon={Rows3} label="Définir comme couloir" />}
+        {onMakeLane && (containers
+          ? <TrayRowButton onClick={() => onMakeLane(item.id)} hint={PH.makeContainer} icon={Group} label="Définir comme conteneur" />
+          : <TrayRowButton onClick={() => onMakeLane(item.id)} hint={PH.makeLane} icon={Rows3} label="Définir comme couloir" />)}
       </>)}
       className={TRAY_CLASS}
     />

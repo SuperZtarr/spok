@@ -1,5 +1,6 @@
 /*
- * useProcessCanvas(spaceId, processId) — état du canevas d'un élément Process (type PROCESS, 2026-11-21) : vue résolue
+ * useProcessCanvas(spaceId, processId) — état du canevas d'un élément Process (type PROCESS, 2026-11-21) ou Schéma
+ * (SCHEMA, 2026-12-03 : view.grouping = 'containers') : vue résolue
  * par l'API (ProcessCanvasView sous queryKey ['process', spaceId, processId] : places, couloirs, relations entre
  * éléments montrés). Remplace useProcessNodes (process unique de l'espace).
  * Places : move(itemId, x, y, laneId?) déplace une place existante (laneId : couloir → x/y relatifs ; null → libre ;
@@ -7,9 +8,11 @@
  * (409 LESS_VISIBLE à confirmer par l'appelant, IS_LANE, 403) ; remove(itemId) retire du process (rien n'est supprimé) ;
  * placeMany(positions) enregistre plusieurs places existantes en un appel (Réorganiser).
  * Couloirs : addLane(itemId, confirm?) (promesse, mêmes erreurs) ; reorderLanes(ids) ; moveLanes([{ id, x, y }])
- * (x/y null = pile) ; removeLane(laneId, freed) rend d'abord ses membres libres aux coordonnées `freed` (absolues).
+ * (x/y null = pile ; width/height = taille d'un conteneur de Schéma, 2026-12-03) ; removeLane(laneId, freed) rend d'abord ses membres libres aux coordonnées `freed` (absolues).
  * Relations : createRelation / updateRelation / deleteRelation passent par l'espace de l'élément source (connu seulement
  * si le lecteur peut l'ouvrir, sourceSpaceId) — sans lui, rien n'est envoyé.
+ * concretize({ itemSpaceId, itemId, data }) (Schéma) : change le type et les dates d'une case (promesse ; espace connu
+ * seulement si le lecteur peut l'ouvrir).
  * Écritures optimistes pour les déplacements (cache mis à jour tout de suite, restauré en cas d'échec, resynchronisé).
  * Réservé à ProcessView ; ne pas appeler processApi directement depuis une vue.
  */
@@ -19,7 +22,8 @@ import type { ProcessCanvasView } from '@spok/shared';
 import { itemsApi, processApi } from '../lib/api';
 
 export type CanvasPosition = { itemId: string; x: number; y: number; laneId?: string | null };
-type LaneMove = { id: string; x: number | null; y: number | null };
+/** width / height : taille d'un conteneur (Schéma) — absente = inchangée */
+type LaneMove = { id: string; x: number | null; y: number | null; width?: number | null; height?: number | null };
 
 /** Applique des positions aux places existantes ; laneId absent = couloir conservé. */
 function applyPositions(view: ProcessCanvasView, positions: CanvasPosition[]): ProcessCanvasView {
@@ -105,7 +109,7 @@ export function useProcessCanvas(spaceId: string | undefined, processId: string 
       const moved = new Map(batch.map((b) => [b.id, b]));
       return optimistic((prev) => ({
         ...prev,
-        lanes: prev.lanes.map((l) => { const m = moved.get(l.id); return m ? { ...l, x: m.x, y: m.y } : l; }),
+        lanes: prev.lanes.map((l) => { const m = moved.get(l.id); return m ? { ...l, x: m.x, y: m.y, ...(m.width === undefined ? {} : { width: m.width }), ...(m.height === undefined ? {} : { height: m.height }) } : l; }),
       }));
     },
     onError: rollback,
@@ -135,6 +139,12 @@ export function useProcessCanvas(spaceId: string | undefined, processId: string 
   const updateRelationMutation = useMutation({
     mutationFn: (r: { sourceSpaceId: string; itemId: string; relationId: string; data: { type?: string; label?: string | null } }) =>
       itemsApi.updateRelation(r.sourceSpaceId, r.itemId, r.relationId, r.data),
+    onSettled: settleRelations,
+  });
+  // Concrétiser une case (Schéma, 2026-12-03) : type d'activité + dates, enregistré dans l'espace de l'élément
+  const concretizeMutation = useMutation({
+    mutationFn: (r: { itemSpaceId: string; itemId: string; data: { type: string; startDate?: string | null; endDate?: string | null; dueDate?: string | null } }) =>
+      itemsApi.update(r.itemSpaceId, r.itemId, r.data as any),
     onSettled: settleRelations,
   });
   const deleteRelationMutation = useMutation({
@@ -168,5 +178,6 @@ export function useProcessCanvas(spaceId: string | undefined, processId: string 
     createRelation: createRelationMutation.mutate,
     updateRelation: updateRelationMutation.mutate,
     deleteRelation: deleteRelationMutation.mutate,
+    concretize: concretizeMutation.mutateAsync,
   };
 }

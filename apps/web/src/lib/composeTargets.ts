@@ -9,15 +9,20 @@
  * Ajouter un type = une entrée ici + ses rappels. Ne pas réintroduire de lien ou bouton propre à un type ailleurs.
  */
 import { articleComposeUrl, articlePageUrl, processComposeUrl, processPageUrl } from './itemOpenMode';
+import { itemTypesWhere } from '@spok/shared';
 
 export type ComposeHint = 'composeMode' | 'composeModeUnsaved' | 'openArticleUnsaved' | 'openProcess' | 'openProcessUnsaved';
 
 type UrlOf = (spaceId: string, itemId: string) => string;
 export type ComposeTarget = { readUrl: UrlOf; composeUrl: UrlOf; hint: ComposeHint; unsavedHint: ComposeHint };
 
+/** Canevas (ProcessView) : page du canevas en consultation ou en composition */
+const CANVAS_TARGET: ComposeTarget = { readUrl: processPageUrl, composeUrl: processComposeUrl, hint: 'openProcess', unsavedHint: 'openProcessUnsaved' };
+
 export const COMPOSE_TARGETS: Record<string, ComposeTarget> = {
   ARTICLE: { readUrl: articlePageUrl, composeUrl: articleComposeUrl, hint: 'composeMode', unsavedHint: 'openArticleUnsaved' },
-  PROCESS: { readUrl: processPageUrl, composeUrl: processComposeUrl, hint: 'openProcess', unsavedHint: 'openProcessUnsaved' },
+  // Types à canevas (Process, Schéma depuis le 2026-12-03) : dérivés du registre des types (propriété canvas)
+  ...Object.fromEntries(itemTypesWhere((t) => !!t.canvas).map((t) => [t, CANVAS_TARGET])),
 };
 
 /** Page de travail d'un type (ou undefined pour un élément ordinaire) */
