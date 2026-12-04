@@ -1414,12 +1414,10 @@ const { startViewTour, pulseHelp } = useViewOnboarding(viewMode);
             </div>
           ) : viewMode === 'loupe' ? (
             <div className="flex flex-col h-full overflow-hidden">
-              <div id="view-header" data-devzone="contenu-barre-vue" className="flex items-center gap-1 px-2 py-1 border-b border-border bg-background flex-shrink-0">
-                <div className="flex-1" />
-                <ViewHelpButton viewMode="loupe" onStartTour={() => startViewTour(viewMode)} pulse={pulseHelp} />
-              </div>
+              {/* Pas de barre de vue à part (elle ne portait que « ? ») : l'aide est au bout de la barre de la Loupe (2026-12-04) */}
               <div className="flex-1 overflow-hidden">
                 <LoupeView
+                  helpButton={<ViewHelpButton viewMode="loupe" onStartTour={() => startViewTour(viewMode)} pulse={pulseHelp} />}
                   key={spaceId}
                   items={allItemsData?.data ?? []}
                   spaceId={spaceId!}

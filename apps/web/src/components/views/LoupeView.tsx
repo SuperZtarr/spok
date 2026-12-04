@@ -26,6 +26,7 @@
  * priorité, fond selon le statut, pointillés pour un élément d'un autre espace. La barre gauche couleur du type
  * (2026-11-06) est retirée. Pastille-icône : fond teinté du type (getTypeHex), faute de place pour la règle.
  * « Tout voir » (ex-« Ajuster ») : FitViewButton, bouton de cadrage commun aux vues (2026-12-04).
+ * Aide de la vue (helpButton, 2026-12-04) : au bout de la barre du fil, à la place d'une barre de vue qui ne portait que « ? ».
  */
 import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState, type PointerEvent as ReactPointerEvent } from 'react';
 import { RotateCcw, Unlock } from 'lucide-react';
@@ -69,10 +70,12 @@ interface LoupeViewProps extends ItemMenuCallbacks {
   highlightType?: string[];
   highlightStatus?: string[];
   searchMatchIds?: Set<string>;
+  /** Bouton d'aide de la vue (« ? », fourni par SpacePage), placé au bout de la barre du fil — pas de barre de vue à part. */
+  helpButton?: React.ReactNode;
 }
 
 export function LoupeView(props: LoupeViewProps) {
-  const { items, spaceId, spaceName, referentiels, canEdit, canEditItem, highlightType, highlightStatus, searchMatchIds, ...menuCallbacks } = props;
+  const { items, spaceId, spaceName, referentiels, canEdit, canEditItem, highlightType, highlightStatus, searchMatchIds, helpButton, ...menuCallbacks } = props;
 
   const containerRef = useRef<HTMLDivElement>(null);
   const nodeRefs = useRef(new Map<string, HTMLDivElement>());
@@ -597,6 +600,7 @@ export function LoupeView(props: LoupeViewProps) {
             setView(fitMap(positions, size.width, size.height, rest));
           }}
         />
+        {helpButton}
       </div>
 
       <div

@@ -10,6 +10,9 @@ _(aucun lot en attente)_
 
 ## EN COURS
 
+- 2026-12-04 — MEP : 3 lots (séances : confirmations devant la fenêtre en direct, couleurs du bandeau, pastille « Mode préparation » ; skills : couleurs standardisées ; Loupe : une barre de moins, « ? » au bout de la barre du fil). Aucune annonce. Typecheck OK, TNR 3373/3373.
+- 2026-12-04 — Skill spok-dev : couleurs standardisées (§ 1 ter) : inscrit PRÊT POUR MEP, NON COMMITÉ.
+
 - 2026-12-04 — MEP : 7 lots (barres lisibles + couleurs des familles de boutons ; interrupteurs oui / non uniformisés ; « Tout voir » uniformisé ; Loupe aux couleurs des vignettes ; images en miniature dans les vignettes ; fiche : champs modifiés en orange ; séances : préparation à côté, Rechercher, contenus diffusés) + skill spok-dev (annonce seulement pour une fonction nouvelle). Aucune annonce. Typecheck OK, TNR 3374/3374.
 
 - 2026-12-04 — Séances (préparation à côté de la fenêtre, Rechercher, libellés, mode préparation) : inscrit PRÊT POUR MEP, NON COMMITÉ.
