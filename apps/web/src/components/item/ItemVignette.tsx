@@ -14,6 +14,9 @@
  * Règles : la vignette remplit son conteneur (h-full en carte/grande) et se tronque si le cadre est fixe (Loupe) ;
  * le bouton Ouvrir et le menu arrêtent les événements (pas de clic sur la vignette). Image illisible = icône.
  * Miniature « document » (1re page d'un fichier, 2026-11-11) : cadrée sur le haut, extension en pastille (carte, grande).
+ * Image en miniature dans tous les formats (décision Thomas 2026-12-04 : le bandeau de la carte et la grande image de
+ * la grande vignette prenaient toute l'étiquette) : 24 px en ligne, 40 px en carte, 64 px en grande, à gauche du titre ;
+ * l'image entière se voit dans la fiche. Ne pas remettre de bandeau : aucune vue ne réserve plus de hauteur pour l'image.
  */
 import { useState, type ComponentType, type CSSProperties, type ReactNode, type SyntheticEvent } from 'react';
 import { ExternalLink } from 'lucide-react';
@@ -85,13 +88,20 @@ export function ItemVignette({ format, face, title, Icon, iconClass = '', color,
   const isPage = face.cover.kind === 'document';
   const crop = isPage ? 'object-top' : '';
   const pageLabel = isPage && face.cover.label
-    ? <span className="pointer-events-none absolute right-1 top-1 rounded bg-foreground/75 px-1 text-[10px] font-semibold leading-4 text-background">{face.cover.label}</span>
+    ? <span className="pointer-events-none absolute bottom-0.5 right-0.5 rounded bg-foreground/75 px-0.5 text-[9px] font-semibold leading-3 text-background">{face.cover.label}</span>
     : null;
   const openHref = safeHref(face.openHref);
   const markFailed = () => setImageFailed(true);
   const iconStyle = color ? { color } : undefined;
   const priority = showPriority ? face.priority : undefined;
   const typeIcon = (size: string) => <Icon className={`flex-shrink-0 ${size} ${iconClass}`} style={iconStyle} />;
+  /** Miniature carrée (carte : 40 px, grande : 64 px ; classes écrites en entier pour Tailwind) */
+  const thumbnail = (size: string) => (
+    <div className={`relative flex-shrink-0 ${size}`}>
+      <img src={image} alt="" loading="lazy" draggable={false} onError={markFailed} className={`h-full w-full rounded border border-border bg-muted object-cover ${crop}`} />
+      {pageLabel}
+    </div>
+  );
 
   if (format === 'ligne') {
     return (
@@ -115,15 +125,9 @@ export function ItemVignette({ format, face, title, Icon, iconClass = '', color,
   const showMeta = !!spaceName || meta.length > 0 || !!priority;
   return (
     <div className="flex h-full min-w-0 flex-col" data-vignette={format}>
-      {image && !big && (
-        <div className="relative mb-1.5 flex-shrink-0">
-          <img src={image} alt="" loading="lazy" draggable={false} onError={markFailed} className={`max-h-32 w-full rounded border border-border bg-muted object-cover ${crop}`} />
-          {pageLabel}
-        </div>
-      )}
       <div className="flex min-w-0 flex-shrink-0 items-start gap-1.5">
         {leading}
-        {!image && <span className="mt-0.5">{typeIcon('h-4 w-4')}</span>}
+        {image ? thumbnail(big ? 'h-16 w-16' : 'h-10 w-10') : <span className="mt-0.5">{typeIcon('h-4 w-4')}</span>}
         <span className={`min-w-0 whitespace-normal break-words line-clamp-2 ${big ? 'text-base font-semibold' : 'text-sm font-medium'} ${titleClassName}`} title={title}>
           {title || '—'}
         </span>
@@ -135,13 +139,6 @@ export function ItemVignette({ format, face, title, Icon, iconClass = '', color,
           {spaceName && <SpacePill name={spaceName} />}
           {priority && <PriorityPill priority={priority} />}
           {meta.map((part) => <span key={part} className="truncate">{part}</span>)}
-        </div>
-      )}
-
-      {image && big && (
-        <div className="relative mt-1 flex min-h-0 flex-1">
-          <img src={image} alt="" loading="lazy" draggable={false} onError={markFailed} className={`min-h-0 w-full flex-1 rounded bg-muted object-contain ${crop}`} />
-          {pageLabel}
         </div>
       )}
 

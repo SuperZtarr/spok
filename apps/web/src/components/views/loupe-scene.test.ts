@@ -238,15 +238,14 @@ describe('scène', () => {
     (['f', 'l', 'p'] as const).forEach((id) => expect(scene.get(id)).toEqual(without.get(id)));
   });
 
-  it('élément à miniature : vignettes agrandies plus hautes, zoomé et lié comme en aperçu', () => {
+  it('une seule taille par niveau, image ou non (miniature dans la vignette commune, 2026-12-04)', () => {
     const positions = new Map<string, Point>([['f', { x: 0, y: 0 }], ['l', { x: 300, y: 0 }], ['o', { x: -300, y: 200 }]]);
-    const tallIds = new Set(['f', 'l', 'o']);
-    const scene = computeScene({ ...base, positions, focusId: 'f', linkedIds: ['l'], previewId: 'o', tallIds });
-    expect(scene.get('f')?.size).toBe('bigTall');
-    expect(scene.get('l')?.size).toBe('midTall');
-    expect(scene.get('o')?.size).toBe('midTall');
-    expect(levelOf('bigTall')).toBe('big');
-    expect(levelOf('midTall')).toBe('mid');
+    const scene = computeScene({ ...base, positions, focusId: 'f', linkedIds: ['l'], previewId: 'o' });
+    expect(scene.get('f')?.size).toBe('big');
+    expect(scene.get('l')?.size).toBe('mid');
+    expect(scene.get('o')?.size).toBe('mid');
+    expect(levelOf('big')).toBe('big');
+    expect(levelOf('mid')).toBe('mid');
     expect(levelOf('small')).toBe('small');
   });
 

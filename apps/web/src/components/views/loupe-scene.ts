@@ -21,15 +21,13 @@ import type { ItemLink, LinkedItem } from '../../lib/api';
 import type { FaceContent } from '../../lib/itemFace';
 import { radialLayout } from './mindmap-layout';
 
-export type VignetteSize = 'small' | 'mid' | 'midTall' | 'big' | 'bigTall';
+export type VignetteSize = 'small' | 'mid' | 'big';
 export type VignetteState = 'rest' | 'focus' | 'linked' | 'dim' | 'preview';
 
 export const VIGNETTE_SIZES: Record<VignetteSize, { w: number; h: number }> = {
   small: { w: 108, h: 22 },
   mid: { w: 190, h: 54 },
-  midTall: { w: 190, h: 130 },
   big: { w: 310, h: 190 },
-  bigTall: { w: 340, h: 270 },
 };
 
 /** Agrandissement de l'item le plus lourd de l'espace (le plus léger vaut ×1). */
@@ -149,9 +147,10 @@ export function edgeStrength(degreeFrom: number, degreeTo: number, maxDegree: nu
   return { width: 1 + 2 * t, opacity: 0.3 + 0.55 * t };
 }
 
-/** Niveau de détail du contenu d'une vignette (grille : loupe-vignette.ts) ; les tailles *Tall sont celles des images. */
+/** Niveau de détail du contenu d'une vignette (grille : loupe-vignette.ts). Plus de taille réservée aux images depuis
+ *  qu'elles sont en miniature dans la vignette commune (Thomas 2026-12-04). */
 export const levelOf = (size: VignetteSize): 'small' | 'mid' | 'big' =>
-  (size === 'small' ? 'small' : size === 'mid' || size === 'midTall' ? 'mid' : 'big');
+  size;
 
 /** Au-delà, les liés restants gardent leur petite taille (mis en valeur) : la place manquerait pour les agrandir tous. */
 export const MAX_ZOOMED_LINKS = 24;
@@ -427,7 +426,6 @@ export function fitMap(positions: Map<string, Point>, width: number, height: num
  * Avec : l'item grossit à sa place (ramené dans le cadre s'il le faut), ses liés passent en taille intermédiaire et
  * restent visibles dans le cadre, les autres s'estompent sur place.
  * previewId (zoom figé) : cet item passe en taille intermédiaire par-dessus la carte, sans déplacer aucune autre vignette.
- * tallIds : items à miniature (Image, Diagramme), dont la vignette agrandie est plus haute.
  * rest : forme de chaque item au repos (allocateRest) ; elle ne vaut qu'en petite taille (repos, estompé, lié au-delà
  * du plafond) : zoomé, lié à mi-taille et aperçu gardent leur taille fixe (Thomas 2026-11-20).
  */
@@ -439,11 +437,9 @@ export function computeScene(params: {
   focusId: string | null;
   linkedIds: string[];
   previewId?: string | null;
-  tallIds?: Set<string>;
   rest?: Map<string, RestShape>;
 }): Map<string, SceneNode> {
-  const { positions, offset, width, height, focusId, linkedIds, previewId, tallIds, rest: restShapes } = params;
-  const midSize = (id: string): VignetteSize => (tallIds?.has(id) ? 'midTall' : 'mid');
+  const { positions, offset, width, height, focusId, linkedIds, previewId, rest: restShapes } = params;
   const FULL: RestShape = { scale: 1, shape: 'full' };
   const restOf = (id: string): RestShape => restShapes?.get(id) ?? FULL;
   const placed = (id: string, cx: number, cy: number, size: VignetteSize, fixed: boolean): Placed =>
@@ -462,7 +458,7 @@ export function computeScene(params: {
   }
 
   const focusScreen = toScreen(focusPoint);
-  const focus = placed(focusId, focusScreen.x, focusScreen.y, tallIds?.has(focusId) ? 'bigTall' : 'big', true);
+  const focus = placed(focusId, focusScreen.x, focusScreen.y, 'big', true);
   keepInFrame(focus, width, height);
 
   const pushed = (p: Point): Point => {
@@ -479,7 +475,7 @@ export function computeScene(params: {
   const allLinks = new Set(shownLinks);
   const zoomed: Placed[] = [...zoomedIds].map((id) => {
     const s = pushed(positions.get(id)!);
-    return placed(id, s.x, s.y, midSize(id), false);
+    return placed(id, s.x, s.y, 'mid', false);
   });
 
   for (let round = 0; round < 24; round++) {
@@ -504,7 +500,7 @@ export function computeScene(params: {
 
   const preview = previewId ? scene.get(previewId) : undefined;
   if (previewId && preview?.size === 'small') {
-    const p = placed(previewId, preview.cx, preview.cy, midSize(previewId), false);
+    const p = placed(previewId, preview.cx, preview.cy, 'mid', false);
     keepInFrame(p, width, height);
     scene.set(previewId, { cx: p.cx, cy: p.cy, size: p.size, state: 'preview', rest: FULL });
   }

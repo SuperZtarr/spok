@@ -14,18 +14,22 @@
  * intermédiaire = carte, zoomée = grande ; cadre fixe, sauf la vignette au repos, agrandie selon la richesse de l'élément
  * (weightScore de loupe-scene.ts : contenus + enfants + relations + priorité − 1 + éléments d'un article, rapporté à
  * l'espace par relativeWeights : le plus lourd ×3, le plus léger ×1) ;
- * le contenu s'y tronque. Élément à
- * miniature (image ou schéma) : vignette agrandie plus haute (tallIds). Item d'un autre espace : seuls ses contenus comptent.
+ * le contenu s'y tronque. Image ou schéma : miniature de la vignette commune, sans taille réservée (Thomas 2026-12-04).
+ * Item d'un autre espace : seuls ses contenus comptent.
  * La Loupe sert d'abord à repérer les éléments importants, puis leur détail ; la fenêtre ne bouge pas (2 à 1000 éléments).
  * Forme au repos (allocateRest, décisions Thomas 2026-11-20) : taille = base × facteur d'écran (place réelle) × poids,
  * rapports entre éléments conservés ; une vignette qui serait illisible devient pastille-icône (bas du classement
  * d'abord, les plus importants en dernier). Vignette au repos assez haute = format carte (restFormatFor). Traits au repos épaissis selon le degré (edgeStrength).
  * Calculs (positions, liens, chemin) : loupe-scene.ts. Textes : help/loupe.help.ts. Zones fragiles : aucune modification
  * de la carte mentale ici, radialLayout est seulement importé.
- * Couleur de bord d'une vignette : getTypeHex (registre des types), jamais de table locale.
+ * Cadre d'une vignette : règle commune des vignettes (lib/cardFrame, décision Thomas 2026-12-04) — contour selon la
+ * priorité, fond selon le statut, pointillés pour un élément d'un autre espace. La barre gauche couleur du type
+ * (2026-11-06) est retirée. Pastille-icône : fond teinté du type (getTypeHex), faute de place pour la règle.
+ * « Tout voir » (ex-« Ajuster ») : FitViewButton, bouton de cadrage commun aux vues (2026-12-04).
  */
 import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState, type PointerEvent as ReactPointerEvent } from 'react';
-import { Maximize2, RotateCcw, Unlock } from 'lucide-react';
+import { RotateCcw, Unlock } from 'lucide-react';
+import { FitViewButton } from '../ui/FitViewButton';
 import { DEFAULT_REFERENTIELS, type SpaceReferentiels } from '@spok/shared';
 import type { LinkedItem } from '../../lib/api';
 import { getRelationMeta } from '../../constants/relationTypes';
@@ -39,7 +43,8 @@ import { itemUrl, type ItemOpenMode } from '../../lib/itemOpenMode';
 import { ItemActionMenu } from '../ui/ItemActionMenu';
 import { help } from './help/loupe.help';
 import { ItemVignette } from '../item/ItemVignette';
-import { coverOf, itemFace, type FaceSource, type VignetteFormat } from '../../lib/itemFace';
+import { cardFrameClass, statusColorOf } from '../../lib/cardFrame';
+import { itemFace, type FaceSource, type VignetteFormat } from '../../lib/itemFace';
 import {
   advanceTrail, allocateRest, buildIndex, degrees, edgeStrength, restFormatFor, sceneDims, buildLocalEdges, collectLocalLinks, computeScene, edgesFromLinks,
   externalPosition, fitMap, levelOf, mergeLinks, orderedLinkedIds, relativeWeights, settlePositions, titleLinesFor, weightScore, worldPositions,
@@ -195,13 +200,6 @@ export function LoupeView(props: LoupeViewProps) {
     return all;
   }, [world, visibleExternals, externals]);
 
-  const tallIds = useMemo(() => {
-    const ids = new Set<string>();
-    items.forEach((item) => { if (coverOf(item).kind !== 'icon') ids.add(item.id); });
-    externals.forEach(({ item }) => { if (coverOf(item).kind !== 'icon') ids.add(item.id); });
-    return ids;
-  }, [items, externals]);
-
   // L'écartement ne porte que sur l'espace courant et ne dépend que de l'échelle : ni le survol ni le déplacement de la
   // carte ne le relancent (calcul coûteux, il saturait l'interface sur un grand espace). Les autres espaces s'y ajoutent.
   const settledWorld = useMemo(() => settlePositions(world, view.k, rest, view.bias), [world, view.k, rest, view.bias]);
@@ -216,8 +214,8 @@ export function LoupeView(props: LoupeViewProps) {
   }, [settledWorld, visibleExternals, externals, view.k]);
 
   const scene = useMemo(
-    () => computeScene({ positions: settled, offset: { x: view.x, y: view.y }, width: size.width, height: size.height, focusId, linkedIds, previewId, tallIds, rest }),
-    [settled, view.x, view.y, size, focusId, linkedIds, previewId, tallIds, rest],
+    () => computeScene({ positions: settled, offset: { x: view.x, y: view.y }, width: size.width, height: size.height, focusId, linkedIds, previewId, rest }),
+    [settled, view.x, view.y, size, focusId, linkedIds, previewId, rest],
   );
 
   const edges = useMemo(() => {
@@ -506,7 +504,6 @@ export function LoupeView(props: LoupeViewProps) {
           width: w,
           height: h,
           transform: `translate(${node.cx - w / 2}px, ${node.cy - h / 2}px)`,
-          borderLeftColor: getTypeHex(data.type),
           opacity: node.state === 'dim' ? 0.2 : fadedByCriteria ? 0.35 : 1,
           zIndex: node.state === 'preview' ? 40 : node.state === 'focus' ? 30 : level === 'mid' ? 20 : node.state === 'linked' ? 15 : 10,
           ...(shape === 'mark' ? { backgroundColor: `${getTypeHex(data.type)}26` } : {}),
@@ -514,8 +511,12 @@ export function LoupeView(props: LoupeViewProps) {
         className={[
           'absolute left-0 top-0 overflow-hidden cursor-pointer select-none outline-none focus-visible:ring-2 focus-visible:ring-primary',
           interacting ? '' : 'transition-[transform,width,height,opacity] duration-200 ease-out',
-          shape === 'mark' ? 'flex items-center justify-center rounded-md border text-foreground' : 'rounded-md border border-l-4 text-foreground',
-          external ? 'border-dashed border-amber-500 bg-amber-50 dark:bg-amber-950/40' : shape === 'mark' ? 'border-border' : 'border-border bg-card',
+          // Pastille-icône : fond teinté du type (trop petite pour la règle) ; vignette : règle commune lib/cardFrame
+          // (contour = priorité, fond = statut) ; élément d'un autre espace : même règle, contour en pointillés
+          shape === 'mark'
+            ? 'flex items-center justify-center rounded-md border border-border text-foreground'
+            : `rounded-md text-foreground ${cardFrameClass(data, statusColorOf(data.status, statuses))}`,
+          external ? 'border-dashed' : '',
           node.state === 'focus' ? 'shadow-xl p-3' : level === 'mid' ? 'shadow-sm px-2 py-1' : shape === 'mark' ? 'p-0' : format === 'carte' ? 'px-2 py-1' : 'px-1.5 py-0.5',
           pinnedId === id ? 'ring-2 ring-primary' : '',
           matches ? 'ring-2 ring-amber-400' : '',
@@ -588,20 +589,14 @@ export function LoupeView(props: LoupeViewProps) {
             </button>
           </HelpHint>
         )}
-        <HelpHint text={help.hints?.fit} className="inline-flex flex-shrink-0">
-          <button
-            type="button"
-            data-tour="loupe-fit"
-            onClick={() => {
-              autoFit.current = true;
-              setView(fitMap(positions, size.width, size.height, rest));
-            }}
-            className="inline-flex h-7 items-center gap-1 rounded px-2 font-medium text-muted-foreground transition-colors hover:bg-accent hover:text-foreground"
-          >
-            <Maximize2 className="h-3.5 w-3.5" />
-            <span className="hidden sm:inline">Ajuster</span>
-          </button>
-        </HelpHint>
+        <FitViewButton
+          data-tour="loupe-fit"
+          hint={help.hints?.fit}
+          onClick={() => {
+            autoFit.current = true;
+            setView(fitMap(positions, size.width, size.height, rest));
+          }}
+        />
       </div>
 
       <div
