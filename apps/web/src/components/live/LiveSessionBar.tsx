@@ -7,8 +7,8 @@
  * et « Terminer » (host, en direct, avec confirmation) ; séance terminée : « Créer la suite » (host, si pas encore
  * de suite) → SuiteDialog (date prévue de la suite, qui la nomme) ; liens « Suite de … » / « Suite : … » vers les séances liées. Panneaux en popover simples, pas de modale.
  * members = membres de l'espace PARENT (on peut désigner quelqu'un qui n'a pas encore rejoint).
- * Boutons orange (liveStyles.ts, 2026-10-28) : panneaux en orange clair, actions en orange vif, panneau ouvert = bouton
- * cerclé ; « Terminer » aussi en orange vif (confirmation conservée).
+ * Boutons (liveStyles.ts) : panneaux en gris neutre (2026-12-04, avant orange clair), actions en orange vif, panneau
+ * ouvert = bouton cerclé ; « Terminer » aussi en orange vif (confirmation conservée).
  * Aide (2026-10-28) : « ? » en tête du bandeau (fiche components/help/live-session.help.ts, tour sur les repères
  * live-*) ; l'explication d'un bouton est affichée DANS ce qu'il ouvre (décision Thomas) : en tête du panneau
  * (pageHint('live-session', <panneau>) — Préparation : par AgendaPanel), dans la confirmation de « Terminer », dans la
@@ -23,10 +23,14 @@
  * préparation (N) » / « Voir et compléter la préparation (N) », « Voir l'historique », « Rechercher » — ancien « Présenter »,
  * « Choisir les présentateurs », « Gérer les invités », « Terminer la séance », « Ouvrir / Créer / Régénérer le
  * compte-rendu », « Préparer la suite »). Les noms de panneaux ci-dessus sont les anciens noms, gardés comme clés.
- * Mode préparation (2026-12-04) : séance préparée → ligne orange pleine largeur en tête du bandeau, message selon le
- * rôle (hints preparedHost / preparedPresenter / preparedParticipant) ; « Démarrer la séance » y est placé (animateur).
+ * Mode préparation (2026-12-04) : séance préparée → pastille bleue (information) DANS la ligne du bandeau, à la place
+ * de l'état — « Mode préparation » + message court selon le rôle (hints preparedHost / preparedPresenter /
+ * preparedParticipant). Pas de ligne à part (trop de lignes dans la barre, Thomas). « Démarrer la séance » en bout de ligne.
+ * Confirmations (Terminer, Régénérer) rendues en portail sur document.body : la fenêtre en direct (z-40, portail) les
+ * recouvrait sinon (contexte d'empilement de la barre d'outils).
  */
 import { useState } from 'react';
+import { createPortal } from 'react-dom';
 import { Link, useNavigate } from 'react-router-dom';
 import { useQueryClient } from '@tanstack/react-query';
 import { liveSessionsApi } from '../../lib/api';
@@ -102,21 +106,19 @@ export function LiveSessionBar({ state, live, members, onOpenItem }: Props) {
 
   return (
     <div className="relative flex flex-wrap items-center gap-x-3 gap-y-1 border-b border-border px-4 py-2 text-sm" data-help-zone="live-session:bar">
-      {/* Mode préparation (2026-12-04) : dire clairement que la séance n'est pas démarrée ; « Démarrer » est ici pour l'animateur */}
-      {status === 'PREPARED' && (
-        <div data-tour="live-prepared" data-help-zone="live-session:prepared" className="w-full flex flex-wrap items-center gap-x-3 gap-y-1 rounded-md border border-orange-300 bg-orange-50 px-3 py-2 text-orange-900 dark:border-orange-800 dark:bg-orange-950/40 dark:text-orange-200">
-          <span className="flex-1 min-w-[12rem]">{hint(PREPARED_HINT[state.myRole])}</span>
-          {isHost && (
-            <HelpHint text={hint('start')} className="inline-flex">
-              <button className={LIVE_ACTION_CLASS} data-tour="live-start" onClick={() => run(live.start)}>{LIVE_LABELS.start}</button>
-            </HelpHint>
-          )}
-        </div>
-      )}
       <PageHelpButton pageKey="live-session" />
-      <span data-tour="live-status" className={`font-medium ${isLive || status === 'PREPARED' ? 'text-orange-600' : 'text-muted-foreground'}`}>
-        {STATUS_LABEL[status]}
-      </span>
+      {/* Mode préparation (2026-12-04) : pastille bleue dans la ligne (pas de ligne à part) — la séance n'est pas démarrée */}
+      {status === 'PREPARED' ? (
+        <span data-tour="live-prepared" data-help-zone="live-session:prepared"
+          className="inline-flex flex-wrap items-baseline gap-x-1.5 rounded-md border border-blue-300 bg-blue-50 px-2.5 py-1 text-blue-900 dark:border-blue-800 dark:bg-blue-950/40 dark:text-blue-200">
+          <span data-tour="live-status" className="font-semibold">{STATUS_LABEL[status]}</span>
+          <span className="text-xs">{hint(PREPARED_HINT[state.myRole])}</span>
+        </span>
+      ) : (
+        <span data-tour="live-status" className={`font-medium ${isLive ? 'text-orange-600' : 'text-muted-foreground'}`}>
+          {STATUS_LABEL[status]}
+        </span>
+      )}
       {isLive && (
         <span className="text-muted-foreground" title={state.presence.map((u) => u.name).join(', ')}>
           {state.presence.length} connecté{state.presence.length > 1 ? 's' : ''}
@@ -136,6 +138,11 @@ export function LiveSessionBar({ state, live, members, onOpenItem }: Props) {
       {canPresent && <button className={btn('present')} data-tour="live-present" onClick={() => toggle('present')}>{LIVE_LABELS.search}</button>}
       {isHost && status !== 'ENDED' && <button className={btn('presenters')} data-tour="live-presenters" onClick={() => toggle('presenters')}>{LIVE_LABELS.presenters}</button>}
       {isHost && <button className={btn('invitees')} data-tour="live-invitees" onClick={() => toggle('invitees')}>{LIVE_LABELS.invitees}</button>}
+      {isHost && status === 'PREPARED' && (
+        <HelpHint text={hint('start')} className="inline-flex">
+          <button className={LIVE_ACTION_CLASS} data-tour="live-start" onClick={() => run(live.start)}>{LIVE_LABELS.start}</button>
+        </HelpHint>
+      )}
       {isHost && isLive && <button className={LIVE_ACTION_CLASS} data-tour="live-end" onClick={() => setConfirmEnd(true)}>{LIVE_LABELS.end}</button>}
       {/* Compte-rendu (séance terminée) : ouvrir pour tous ; créer (s'il manque) ou régénérer pour l'animateur */}
       {status === 'ENDED' && reportItemId && (
@@ -183,6 +190,9 @@ export function LiveSessionBar({ state, live, members, onOpenItem }: Props) {
           )}
         </div>
       )}
+      {/* Confirmations en portail sur document.body : sinon piégées sous la fenêtre en direct (z-40, elle-même en portail)
+          par le contexte d'empilement de la barre d'outils (bug 2026-12-04 : « Terminer la séance » derrière la fenêtre) */}
+      {createPortal(<>
       <ConfirmModal
         isOpen={confirmEnd}
         onClose={() => setConfirmEnd(false)}
@@ -200,6 +210,7 @@ export function LiveSessionBar({ state, live, members, onOpenItem }: Props) {
         message={hint('regenerate') ?? ''}
         confirmLabel={LIVE_LABELS.regenerate}
       />
+      </>, document.body)}
     </div>
   );
 }

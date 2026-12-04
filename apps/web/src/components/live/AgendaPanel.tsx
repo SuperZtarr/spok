@@ -7,7 +7,8 @@
  * Tout le monde, séance non terminée : Retirer (sa ligne ; l'animateur, toutes). Les participants n'ont pas Afficher.
  * compact = version resserrée pour la fenêtre en direct.
  * « Ajouter des éléments » (tout membre de la séance, séance non terminée, aussi quand la préparation est vide —
- * demande Thomas 2026-11-04) : AddAgendaItemsDialog ; infobulle dans live-window.help.ts (hints).
+ * demande Thomas 2026-11-04) : AddAgendaItemsDialog ; infobulle dans live-window.help.ts (hints). Bouton bleu de la
+ * famille « ajout » (ACTION_BUTTON_CLASS.add, constants/actionColors.ts — 2026-12-04).
  * Phrase d'explication en tête (hors compact) : hints.agenda de live-session.help.ts (l'explication du bouton
  * « Préparation » du bandeau est ici, pas en infobulle — décision Thomas 2026-10-28).
  * Les lignes sont des liens vers les sources : rien n'est copié avant « Afficher ».
@@ -22,6 +23,7 @@ import { HelpHint } from '../../help/HelpHint';
 import { PAGE_HELP } from '../../help/pageHelp';
 import { pageHint } from '../../help/pageHint';
 import { AddAgendaItemsDialog } from './AddAgendaItemsDialog';
+import { ACTION_BUTTON_CLASS } from '../../constants/actionColors';
 
 const time = (iso: string) => new Date(iso).toLocaleTimeString('fr-FR', { hour: '2-digit', minute: '2-digit' });
 
@@ -46,7 +48,7 @@ export function AgendaPanel({ state, live, compact }: Props) {
   const addButton = canAdd && (
     <>
       <HelpHint text={PAGE_HELP['live-window'].hints?.addAgendaItems} className="inline-flex">
-        <button type="button" className="inline-flex items-center gap-1 text-xs font-medium text-primary hover:underline" onClick={() => setAdding(true)}>
+        <button type="button" className={ACTION_BUTTON_CLASS.add} onClick={() => setAdding(true)}>
           <ListPlus className="w-3.5 h-3.5" /> Ajouter des éléments
         </button>
       </HelpHint>

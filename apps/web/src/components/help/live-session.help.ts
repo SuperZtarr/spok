@@ -13,7 +13,7 @@
    Mode admin (2026-11-20) : le résumé de la fiche dit que l'admin a les droits de l'animateur (businessRules
    live-session-admin-mode) ; fonction réservée à l'admin, pas d'annonce dans les nouveautés.
    Libellés (2026-12-04) : titres des boutons tirés de components/live/liveLabels.ts (jamais réécrits ici) ; « Présenter »
-   est devenu « Rechercher » (clé present conservée). Mode préparation : élément prepared (bandeau orange, zone
+   est devenu « Rechercher » (clé present conservée). Mode préparation : élément prepared (pastille bleue du bandeau, zone
    live-session:prepared) et hints preparedHost / preparedPresenter / preparedParticipant. Pas d'annonce (libellés). */
 import type { HelpEntry } from '../../help/types';
 import { elementTourSteps, helpFromElements, type HelpElements } from '../../help/elements';
@@ -144,9 +144,10 @@ export const help: HelpEntry = {
   hints: {
     ...derived.hints,
     // Mode préparation (séance préparée) : message du bandeau selon le rôle (LiveSessionBar)
-    preparedHost: `Mode préparation : la séance n'est pas démarrée. Les participants ne voient encore aucun élément tant que vous n'avez pas cliqué sur « ${LIVE_LABELS.start} ».`,
-    preparedPresenter: 'Mode préparation : la séance n\'est pas démarrée. Vous pouvez organiser vos éléments ; seul l\'animateur peut démarrer la séance.',
-    preparedParticipant: 'Séance pas encore démarrée.',
+    // Texte court : affiché dans la pastille « Mode préparation », sur la ligne du bandeau
+    preparedHost: `séance pas démarrée, les participants ne voient encore rien avant « ${LIVE_LABELS.start} ».`,
+    preparedPresenter: 'séance pas démarrée : organisez vos éléments, l\'animateur la démarrera.',
+    preparedParticipant: 'séance pas encore démarrée.',
     // Phrase d'explication de la création
     newSessionIntro: 'Éléments de premier niveau de l\'espace, dans leur ordre, à ajouter à la préparation. Décochez ce que vous ne voulez pas présenter ; « avec ses sous-éléments » les ajoute juste après leur parent (sinon ils restent à révéler en séance). Vous pourrez compléter la préparation ensuite.',
   },
