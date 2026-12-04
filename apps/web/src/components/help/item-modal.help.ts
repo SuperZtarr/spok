@@ -255,6 +255,11 @@ export const elements = {
       kind: 'evolution',
       text: '« Exporter en PDF » (fiche) et l\'export PDF de la vue Texte gardent la mise en forme des descriptions et des contributions : titres, gras, italique, listes, cases à cocher et liens cliquables. Une longue description continue sur les pages suivantes.',
       date: '2026-12-03',
+    }, {
+      id: 'item-pdf-images-colors',
+      kind: 'evolution',
+      text: 'Les exports PDF (fiche, vue Texte) affichent maintenant les images de la description et des contributions, et les images des contenus en vignette. Type, statut et priorité y sont en couleur, et les noms de colonnes des tableaux en violet.',
+      date: '2026-12-04',
     }],
   },
 } satisfies HelpElements;
@@ -278,7 +283,7 @@ export const help: HelpEntry = {
     copyIdDone: 'Identifiant copié',
     copyLink: 'Copier le lien : met dans le presse-papier une adresse courte vers cet élément. À l\'ouverture, SPOK retrouve son espace. Le lien ne donne aucun accès : il faut pouvoir lire l\'espace. Rien n\'est modifié.',
     copyLinkDone: 'Lien copié',
-    actionExportPdf: 'Exporter en PDF : télécharge la fiche en PDF (champs, description, contenus, enfants, relations, contributions). La description et les contributions gardent leur mise en forme (titres en bleu, gras, surlignage, listes, tableaux quadrillés, liens cliquables) ; les images y sont seulement mentionnées, les flèches et coches deviennent « -> » et « [x] », les emoji sont omis. Rien n\'est modifié dans SPOK.',
+    actionExportPdf: 'Exporter en PDF : télécharge la fiche en PDF (champs, description, contenus, enfants, relations, contributions). La description et les contributions gardent leur mise en forme (titres en bleu, gras, surlignage, listes, tableaux, liens cliquables) et leurs images ; les images des contenus apparaissent en vignette. Type, statut et priorité sont en couleur, les noms de colonnes des tableaux en violet. Une image illisible est seulement mentionnée ; les flèches et coches deviennent « -> » et « [x] », les emoji sont omis. Rien n\'est modifié dans SPOK.',
     actionBookmark: 'Épingler : ajoute l\'élément à vos épingles (ou l\'en retire). Personnel : les autres membres ne le voient pas.',
     actionMarkUnread: 'Marquer comme non lu : l\'élément redevient « non lu » pour vous seul, et la fiche se ferme.',
     actionDuplicate: 'Dupliquer vers un espace : choisissez l\'espace où créer une copie. L\'original ne change pas.',

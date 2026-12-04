@@ -1,9 +1,11 @@
 /* Rendu du texte riche (HTML des descriptions et contributions) dans un PDF jsPDF, en vrai texte sélectionnable.
  * Pourquoi : l'export PDF de la fiche aplatissait la description en texte brut (signalement cmx7lfrb300i36tl9njnzpimv,
  * 2026-12-03) ; ce module conserve titres, gras / italique / souligné / barré, listes (puces, numéros, cases à cocher),
- * liens cliquables, citations, code, séparateurs ; tableaux = vrais tableaux quadrillés (jspdf-autotable : en-tête gris
- * répété à chaque page, cellules fusionnées gardées ; dans une cellule, texte simple sans gras ni lien) ;
- * images et contenus intégrés = mention entre crochets (pas d'image dans le PDF).
+ * liens cliquables, citations, code, séparateurs ; tableaux = vrais tableaux quadrillés (jspdf-autotable : en-tête
+ * PDF_TABLE_HEAD_STYLES violet répété à chaque page, cellules fusionnées gardées ; dans une cellule, texte simple).
+ * Images (2026-12-04) : dessinées à leur place si l'appelant les a chargées (loadPdfImages → opts.images, clé = src),
+ * largeur ≤ texte et ≤ taille réelle, hauteur ≤ PDF_IMAGE_MAX_H ; sinon (illisible : CORS, réseau) mention
+ * « [Image : alt] ». Contenus intégrés (iframe) : mention. Les exports qui utilisent les images sont donc asynchrones.
  * - htmlToPdfBlocks(html) : HTML → blocs de segments stylés (pur, testable) ; le HTML est d'abord passé par sanitizeHtml.
  *   Texte sans aucune balise (ancien texte brut) : ses retours à la ligne sont gardés.
  * - renderRichText(doc, html, opts) : écrit les blocs à partir de opts.y (ligne de base de la première ligne), passe à la
@@ -70,6 +72,75 @@ export interface PdfBlock {
   heading?: boolean;
   /** Tableau (dessiné par jspdf-autotable) : pas de runs */
   table?: PdfTable;
+  /** Image (src brut de la balise, clé de opts.images) : pas de runs */
+  image?: { src: string; alt: string };
+}
+
+/** Image prête pour jsPDF : JPEG en data URL et dimensions en pixels. */
+export interface PdfImage {
+  dataUrl: string;
+  width: number;
+  height: number;
+}
+
+/** Hauteur maximale d'une image dans le PDF (mm) : environ la moitié de la zone de texte d'une page A4. */
+export const PDF_IMAGE_MAX_H = 130;
+/** Largeur max des images converties : 2× l'affichage, net sans alourdir le PDF. */
+const PDF_IMAGE_MAX_PX = 1280;
+
+/** Charge une image (même origine ou stockage autorisant CORS) et la convertit en JPEG sur fond blanc ; null si
+ *  illisible (CORS, réseau, format) — l'export garde alors la mention « [Image : …] ». */
+export async function loadPdfImage(url: string): Promise<PdfImage | null> {
+  try {
+    const res = await fetch(url, { mode: 'cors', credentials: 'omit' });
+    if (!res.ok) return null;
+    const bitmap = await createImageBitmap(await res.blob());
+    const scale = Math.min(1, PDF_IMAGE_MAX_PX / bitmap.width);
+    const canvas = document.createElement('canvas');
+    canvas.width = Math.max(1, Math.round(bitmap.width * scale));
+    canvas.height = Math.max(1, Math.round(bitmap.height * scale));
+    const ctx = canvas.getContext('2d');
+    if (!ctx) { bitmap.close(); return null; }
+    ctx.fillStyle = '#ffffff';
+    ctx.fillRect(0, 0, canvas.width, canvas.height);
+    ctx.drawImage(bitmap, 0, 0, canvas.width, canvas.height);
+    bitmap.close();
+    return { dataUrl: canvas.toDataURL('image/jpeg', 0.85), width: canvas.width, height: canvas.height };
+  } catch {
+    return null;
+  }
+}
+
+/** Adresses des images (src des balises img) d'un ou plusieurs HTML, sans doublon. */
+export function collectImageSources(htmls: (string | null | undefined)[]): string[] {
+  const out = new Set<string>();
+  for (const html of htmls) {
+    if (!html || !/<img/i.test(html)) continue;
+    const body = new DOMParser().parseFromString(`<body>${sanitizeHtml(html)}</body>`, 'text/html').body;
+    body.querySelectorAll('img[src]').forEach((img) => { const src = img.getAttribute('src'); if (src) out.add(src); });
+  }
+  return [...out];
+}
+
+/** Charge toutes les images en parallèle ; la carte ne contient que celles qui ont pu être lues. */
+export async function loadPdfImages(srcs: string[], load: (url: string) => Promise<PdfImage | null> = loadPdfImage): Promise<Map<string, PdfImage>> {
+  const map = new Map<string, PdfImage>();
+  await Promise.all(srcs.map(async (src) => { const img = await load(src); if (img) map.set(src, img); }));
+  return map;
+}
+
+/** Dessine une image dont le haut est en `top` (mm), dans la largeur donnée ; saute de page si elle ne tient pas.
+ *  Renvoie le bas de l'image. Taille : ≤ largeur, ≤ taille réelle (96 ppp), ≤ maxH. */
+export function drawPdfImage(doc: PdfDoc, img: PdfImage, o: { x: number; top: number; width: number; maxH?: number; pageTop: number; pageBottom: number }): number {
+  const PX_TO_MM = 25.4 / 96;
+  let w = Math.min(o.width, img.width * PX_TO_MM);
+  let h = (w * img.height) / img.width;
+  const maxH = o.maxH ?? PDF_IMAGE_MAX_H;
+  if (h > maxH) { w = (w * maxH) / h; h = maxH; }
+  let top = o.top;
+  if (top + h > o.pageBottom) { doc.addPage(); top = o.pageTop; }
+  doc.addImage(img.dataUrl, 'JPEG', o.x, top, w, h);
+  return top + h;
 }
 
 export interface PdfTableCell {
@@ -178,6 +249,12 @@ class BlockBuilder {
     this.blocks.push({ runs: [], indent: 0, scale: 1, rule: true });
   }
 
+  /** Image : bloc à part (le texte qui suit reprend dessous) ; une puce en attente reste pour le bloc suivant. */
+  image(src: string, alt: string, ctx: Ctx) {
+    this.flush();
+    this.blocks.push({ runs: [], indent: ctx.indent, scale: 1, image: { src, alt } });
+  }
+
   flush() {
     const b = this.cur;
     this.cur = null;
@@ -224,6 +301,8 @@ function walk(node: Node, b: BlockBuilder, style: PdfRunStyle, ctx: Ctx) {
     case 'br': return b.add('\n', style, ctx);
     case 'img': {
       const alt = pdfSafeText(el.getAttribute('alt') || '').trim();
+      const src = el.getAttribute('src');
+      if (src) return b.image(src, alt, ctx);
       return b.add(` [Image${alt ? ` : ${alt}` : ''}] `, { ...style, italic: true }, ctx);
     }
     case 'iframe': return b.add(' [Contenu intégré] ', { ...style, italic: true }, ctx);
@@ -303,7 +382,7 @@ export function htmlToPdfBlocks(html: string | null | undefined): PdfBlock[] {
 
 /** Sous-ensemble de jsPDF utilisé (permet un faux document dans les tests). */
 export type PdfDoc = Pick<jsPDF, 'setFont' | 'setFontSize' | 'setTextColor' | 'setDrawColor' | 'setFillColor' | 'setLineWidth'
-  | 'getTextWidth' | 'text' | 'line' | 'rect' | 'link' | 'addPage'>;
+  | 'getTextWidth' | 'text' | 'line' | 'rect' | 'link' | 'addPage' | 'addImage'>;
 
 export interface RichTextOptions {
   x: number;
@@ -318,6 +397,8 @@ export interface RichTextOptions {
   pageTop?: number;
   /** Dernière ligne de base admise sur la page */
   pageBottom?: number;
+  /** Images déjà chargées (loadPdfImages), par src ; absente ou incomplète → mention « [Image : …] » */
+  images?: Map<string, PdfImage>;
 }
 
 const PT_TO_MM = 0.3528;
@@ -335,7 +416,15 @@ function applyFont(doc: PdfDoc, style: PdfRunStyle, size: number) {
   doc.setFontSize(size);
 }
 
-const TABLE_HEAD_FILL: [number, number, number] = [243, 244, 246];
+/** En-tête de TOUS les tableaux des exports PDF (fiche, vue Texte, PDF données, tableaux des descriptions) : violet,
+ *  texte blanc gras (demande Thomas 2026-12-04). Seule source : ne pas redéfinir de couleur d'en-tête ailleurs. */
+export const PDF_TABLE_HEAD_STYLES = { fillColor: [124, 58, 237] as [number, number, number], textColor: 255, fontStyle: 'bold' as const };
+
+/** '#rrggbb' → [r, g, b] (couleurs hexadécimales des registres, pour jsPDF) ; gris si illisible. */
+export function hexToRgb(hex: string): [number, number, number] {
+  const m = /^#?([0-9a-f]{2})([0-9a-f]{2})([0-9a-f]{2})$/i.exec(hex.trim());
+  return m ? [parseInt(m[1], 16), parseInt(m[2], 16), parseInt(m[3], 16)] : [107, 114, 128];
+}
 
 /** Dessine un tableau (jspdf-autotable) dont la première ligne de texte aurait sa ligne de base en `top` ;
  *  saute de page avec l'en-tête répété ; renvoie la ligne de base de ce qui suit. */
@@ -361,7 +450,7 @@ function renderTable(doc: PdfDoc, table: PdfTable, o: {
     margin: { left: o.x, right: pageW - o.x - o.width, top: o.pageTop - ascent, bottom: pageH - o.pageBottom },
     showHead: 'everyPage',
     styles: { font: 'helvetica', fontSize: o.fontSize * 0.95, cellPadding: 1.5, textColor: o.color, lineColor: 200, lineWidth: 0.2, overflow: 'linebreak' },
-    headStyles: { fillColor: TABLE_HEAD_FILL, textColor: 20, fontStyle: 'bold' },
+    headStyles: PDF_TABLE_HEAD_STYLES,
   });
   const finalY = (pdf as jsPDF & { lastAutoTable?: { finalY: number } }).lastAutoTable?.finalY ?? startY;
   return finalY + ascent;
@@ -371,7 +460,10 @@ function renderTable(doc: PdfDoc, table: PdfTable, o: {
 export function renderRichText(doc: PdfDoc, html: string | null | undefined, opts: RichTextOptions): number {
   const { x, width, fontSize, color = 0, pageTop = 15, pageBottom = 282 } = opts;
   let y = opts.y;
-  const blocks = htmlToPdfBlocks(html);
+  // Image non chargée (illisible ou non demandée) → mention en italique à sa place
+  const blocks = htmlToPdfBlocks(html).map((b): PdfBlock => b.image && !opts.images?.has(b.image.src)
+    ? { runs: [{ text: `[Image${b.image.alt ? ` : ${b.image.alt}` : ''}]`, italic: true }], indent: b.indent, scale: 1 }
+    : b);
 
   const ensureLine = () => {
     if (y > pageBottom) { doc.addPage(); y = pageTop; }
@@ -393,6 +485,15 @@ export function renderRichText(doc: PdfDoc, html: string | null | undefined, opt
     }
     // Un titre ne reste pas seul en bas de page : il faut la place d'une ligne de texte après lui
     if (block.heading && y + bodyLineH > pageBottom) { doc.addPage(); y = pageTop; }
+
+    if (block.image) {
+      const bottom = drawPdfImage(doc, opts.images!.get(block.image.src)!, {
+        x: x + block.indent * INDENT_MM, top: y - bodyLineH * 0.75, width: Math.max(10, width - block.indent * INDENT_MM),
+        pageTop: pageTop - bodyLineH * 0.75, pageBottom,
+      });
+      y = bottom + bodyLineH * 0.75;
+      return;
+    }
 
     if (block.table) {
       y = renderTable(doc, block.table, {

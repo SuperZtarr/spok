@@ -227,7 +227,7 @@ function KanbanCard({ item, columnId, onEdit, onDelete, onUpdateStatus, onAddChi
               label: 'Exporter',
               actions: [
                 { id: 'print', label: 'Imprimer', icon: Printer, onClick: () => { printItem({ item: item as any }); } },
-                { id: 'pdf', label: 'Export PDF', icon: FileDown, onClick: () => { exportItemPDF({ item: item as any }); } },
+                { id: 'pdf', label: 'Export PDF', icon: FileDown, onClick: () => { void exportItemPDF({ item: item as any, statuses: referentiels?.statuses, typeLabels: referentiels?.typeLabels }); } },
               ],
             }],
           })}

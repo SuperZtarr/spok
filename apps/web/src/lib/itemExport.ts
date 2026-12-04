@@ -6,15 +6,20 @@
  * liens en liste (nom + adresse) ; PDF : une ligne par contenu (sorte, nom, adresse). Schéma sans aperçu : nom seul.
  * Priorités : priorityLabel du registre @spok/shared (2026-12-02), jamais de table locale.
  * PDF : description et contributions écrites avec leur mise en forme (titres, gras, listes, liens…) par renderRichText
- * (lib/pdfRichText.ts), avec saut de page ligne par ligne — jamais aplaties en texte brut (signalement 2026-12-03). */
+ * (lib/pdfRichText.ts), avec saut de page ligne par ligne — jamais aplaties en texte brut (signalement 2026-12-03).
+ * PDF (2026-12-04) : exportItemPDF est asynchrone — images de la description, des contributions et des contenus Image /
+ * Schéma chargées d'abord (vignettes sous leur nom dans « Contenus » ; illisible → mention ou ligne seule) ; type, statut,
+ * priorité en libellé et dans leur couleur (en-tête et tableau des enfants ; statuses / typeLabels de la communauté si
+ * l'appelant les passe) ; en-têtes de tableaux PDF_TABLE_HEAD_STYLES (violet). */
 import { jsPDF } from 'jspdf';
 import autoTable from 'jspdf-autotable';
-import type { Item, ItemWithRelations, ContributionWithAuthor, ItemContentKind } from '@spok/shared';
-import { ITEM_CONTENT_KINDS, sortItemContents, itemContentKindDef, CONTACT_CONTENT_KINDS, contactHref, priorityLabel } from '@spok/shared';
+import type { Item, ItemWithRelations, ContributionWithAuthor, ItemContentKind, StatusConfig, TypeLabelConfig } from '@spok/shared';
+import { ITEM_CONTENT_KINDS, sortItemContents, itemContentKindDef, CONTACT_CONTENT_KINDS, contactHref, priorityLabel, DEFAULT_REFERENTIELS, buildStatusLabelMap } from '@spok/shared';
 import { fileNameFromUrl } from './itemClipboard';
 import { sanitizeHtml, isSafeUrl } from './sanitizeHtml';
 import { assigneeLabel } from './assignee';
-import { renderRichText, pdfSafeText } from './pdfRichText';
+import { renderRichText, pdfSafeText, PDF_TABLE_HEAD_STYLES, hexToRgb, collectImageSources, loadPdfImages, drawPdfImage, type PdfImage } from './pdfRichText';
+import { getTypeLabel, getTypeHex, getStatusHex, getPriorityHex } from '../constants/ui';
 
 function formatDate(d?: string | null): string {
   if (!d) return '';
@@ -64,6 +69,11 @@ interface ItemExportData {
   item: ItemWithRelations;
   children?: Item[];
   spaceName?: string;
+  /** Statuts et libellés de types de la communauté (libellés et couleurs du PDF) ; défaut : référentiels par défaut */
+  statuses?: StatusConfig[];
+  typeLabels?: Record<string, TypeLabelConfig>;
+  /** Chargement d'une image (tests) ; défaut : loadPdfImage */
+  loadImage?: (url: string) => Promise<PdfImage | null>;
 }
 
 function buildPrintHtml(data: ItemExportData): string {
@@ -207,12 +217,39 @@ export function printItem(data: ItemExportData) {
   };
 }
 
-export function exportItemPDF(data: ItemExportData) {
-  const { item, children = [], spaceName } = data;
+/** Une ligne « Libellé : valeur  |  Libellé : valeur » ; valeur en gras dans sa couleur si `rgb` est donné. */
+function writeMetaLine(doc: jsPDF, parts: { label: string; value: string; rgb?: [number, number, number] }[], x: number, y: number) {
+  let cx = x;
+  parts.forEach((p, i) => {
+    const segs: { text: string; bold: boolean; rgb: number | [number, number, number] }[] = [
+      ...(i > 0 ? [{ text: '  |  ', bold: false, rgb: 100 }] : []),
+      { text: `${p.label} : `, bold: false, rgb: 100 },
+      { text: pdfSafeText(p.value), bold: !!p.rgb, rgb: p.rgb ?? 100 },
+    ];
+    for (const s of segs) {
+      doc.setFont('helvetica', s.bold ? 'bold' : 'normal');
+      if (Array.isArray(s.rgb)) doc.setTextColor(...s.rgb); else doc.setTextColor(s.rgb);
+      doc.text(s.text, cx, y);
+      cx += doc.getTextWidth(s.text) + (s.text.endsWith(' ') ? 0.6 : 0);
+    }
+  });
+  doc.setFont('helvetica', 'normal');
+}
+
+/** PDF de la fiche. Asynchrone : charge d'abord les images (description, contributions, contenus Image / Schéma). */
+export async function exportItemPDF(data: ItemExportData) {
+  const { item, children = [], spaceName, statuses = DEFAULT_REFERENTIELS.statuses, typeLabels = DEFAULT_REFERENTIELS.typeLabels } = data;
   const contributions = (item.contributions || []) as ContributionWithAuthor[];
   const relationsFrom = item.relationsFrom || [];
   const relationsTo = item.relationsTo || [];
   const tags = item.tags || [];
+  const statusLabels = buildStatusLabelMap(statuses);
+  const contentGroups = exportContents(item);
+  const contentImageUrls = contentGroups.flatMap(g => (g.kind === 'IMAGE' || g.kind === 'DIAGRAM') ? g.contents.map(c => c.url).filter((u): u is string => !!u) : []);
+  const images = await loadPdfImages(
+    [...collectImageSources([item.description, ...contributions.map(c => c.content)]), ...contentImageUrls],
+    data.loadImage,
+  );
 
   const doc = new jsPDF({ orientation: 'portrait', unit: 'mm', format: 'a4' });
   let y = 15;
@@ -222,16 +259,15 @@ export function exportItemPDF(data: ItemExportData) {
   doc.text(pdfSafeText(item.title), 14, y);
   y += 8;
 
-  // Meta
+  // Meta : type, statut et priorité en libellé et dans leur couleur (registres, comme à l'écran)
   doc.setFontSize(9);
+  writeMetaLine(doc, [
+    { label: 'Type', value: getTypeLabel(item.type, typeLabels), rgb: hexToRgb(getTypeHex(item.type, typeLabels)) },
+    ...(item.status ? [{ label: 'Statut', value: statusLabels[item.status] ?? item.status, rgb: hexToRgb(getStatusHex(item.status, statuses)) }] : []),
+    ...(item.priority ? [{ label: 'Priorité', value: priorityLabel(item.priority) ?? String(item.priority), rgb: hexToRgb(getPriorityHex(item.priority)) }] : []),
+    ...(spaceName ? [{ label: 'Espace', value: spaceName }] : []),
+  ], 14, y);
   doc.setTextColor(100);
-  const metaParts = [
-    `Type : ${item.type}`,
-    item.status ? `Statut : ${item.status}` : '',
-    item.priority ? `Priorité : ${priorityLabel(item.priority)}` : '',
-    spaceName ? `Espace : ${spaceName}` : '',
-  ].filter(Boolean);
-  doc.text(metaParts.join('  |  '), 14, y);
   y += 5;
 
   const dateParts = [
@@ -280,11 +316,10 @@ export function exportItemPDF(data: ItemExportData) {
     y += 5;
     doc.setFont(undefined!, 'normal');
     // Mise en forme conservée, saut de page ligne par ligne (pdfRichText)
-    y = renderRichText(doc, item.description, { x: 14, y, width: 182, fontSize: 9 }) + 3;
+    y = renderRichText(doc, item.description, { x: 14, y, width: 182, fontSize: 9, images }) + 3;
   }
 
-  // Contenus : une ligne par contenu
-  const contentGroups = exportContents(item);
+  // Contenus : une ligne par contenu ; images et aperçus de schéma lisibles affichés en vignette dessous
   if (contentGroups.length > 0) {
     if (y > 250) { doc.addPage(); y = 15; }
     doc.setDrawColor(200);
@@ -301,10 +336,14 @@ export function exportItemPDF(data: ItemExportData) {
         const text = c.value !== undefined
           ? `${kindSingular(c.kind)} : ${c.name ? `${c.name} — ` : ''}${c.value}`
           : `${kindSingular(c.kind)} : ${c.name}${c.url ? ` — ${c.url}` : ''}`;
-        const lines = doc.splitTextToSize(text, 180);
+        const lines = doc.splitTextToSize(pdfSafeText(text), 180);
         if (y + lines.length * 4 > 280) { doc.addPage(); y = 15; }
         doc.text(lines, 14, y);
         y += lines.length * 4 + 1;
+        const img = c.url ? images.get(c.url) : undefined;
+        if (img && (g.kind === 'IMAGE' || g.kind === 'DIAGRAM')) {
+          y = drawPdfImage(doc, img, { x: 14, top: y - 2, width: 90, maxH: 60, pageTop: 12, pageBottom: 282 }) + 5;
+        }
       }
     }
     y += 3;
@@ -326,16 +365,26 @@ export function exportItemPDF(data: ItemExportData) {
       startY: y,
       head: [['Titre', 'Type', 'Statut', 'Priorité']],
       body: children.map(c => [
-        c.title,
-        c.type,
-        c.status || '-',
+        pdfSafeText(c.title),
+        getTypeLabel(c.type, typeLabels),
+        c.status ? (statusLabels[c.status] ?? c.status) : '-',
         c.priority ? (priorityLabel(c.priority) ?? '-') : '-',
       ]),
       styles: { fontSize: 8, cellPadding: 2 },
-      headStyles: { fillColor: [59, 130, 246], textColor: 255, fontStyle: 'bold' },
+      headStyles: PDF_TABLE_HEAD_STYLES,
       alternateRowStyles: { fillColor: [245, 247, 250] },
       columnStyles: { 0: { cellWidth: 80 } },
       margin: { left: 14, right: 14 },
+      // Type, statut et priorité dans leur couleur
+      didParseCell: (cell) => {
+        if (cell.section !== 'body') return;
+        const child = children[cell.row.index];
+        const hex = cell.column.index === 1 ? getTypeHex(child.type, typeLabels)
+          : cell.column.index === 2 && child.status ? getStatusHex(child.status, statuses)
+          : cell.column.index === 3 && child.priority ? getPriorityHex(child.priority)
+          : null;
+        if (hex) { cell.cell.styles.textColor = hexToRgb(hex); cell.cell.styles.fontStyle = 'bold'; }
+      },
     });
     y = (doc as any).lastAutoTable.finalY + 6;
   }
@@ -355,14 +404,14 @@ export function exportItemPDF(data: ItemExportData) {
     const relRows = [
       ...relationsFrom.map(r => ['→ sortante', r.type, r.label || '-']),
       ...relationsTo.map(r => ['← entrante', r.type, r.label || '-']),
-    ];
+    ].map(row => row.map(pdfSafeText)); // flèches hors police → « -> » / « <- »
 
     autoTable(doc, {
       startY: y,
       head: [['Direction', 'Type', 'Commentaire']],
       body: relRows,
       styles: { fontSize: 8, cellPadding: 2 },
-      headStyles: { fillColor: [59, 130, 246], textColor: 255, fontStyle: 'bold' },
+      headStyles: PDF_TABLE_HEAD_STYLES,
       alternateRowStyles: { fillColor: [245, 247, 250] },
       margin: { left: 14, right: 14 },
     });
@@ -388,7 +437,7 @@ export function exportItemPDF(data: ItemExportData) {
       doc.text(`${(c as any).author?.name || 'Anonyme'} — ${formatDate(c.createdAt)}`, 14, y);
       doc.setFont(undefined!, 'normal');
       y += 4.5;
-      y = renderRichText(doc, c.content, { x: 14, y, width: 182, fontSize: 9 }) + 3;
+      y = renderRichText(doc, c.content, { x: 14, y, width: 182, fontSize: 9, images }) + 3;
     }
   }
 

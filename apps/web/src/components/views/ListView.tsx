@@ -377,7 +377,7 @@ export function ListView({ items, currentSpaceId, portalGroups, onEdit, onDelete
                             label: 'Exporter',
                             actions: [
                               { id: 'print', label: 'Imprimer', icon: Printer, onClick: () => { const children = items.filter(i => i.parentId === item.id); printItem({ item: item as any, children }); } },
-                              { id: 'pdf', label: 'Export PDF', icon: FileDown, onClick: () => { const children = items.filter(i => i.parentId === item.id); exportItemPDF({ item: item as any, children }); } },
+                              { id: 'pdf', label: 'Export PDF', icon: FileDown, onClick: () => { const children = items.filter(i => i.parentId === item.id); void exportItemPDF({ item: item as any, children, statuses: referentiels?.statuses, typeLabels: referentiels?.typeLabels }); } },
                             ],
                           }],
                         })}

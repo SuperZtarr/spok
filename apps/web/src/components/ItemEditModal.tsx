@@ -1182,7 +1182,7 @@ export function ItemEditModal({
   // que les anciennes icônes (réorganisation et suppression si canEdit, épingle si connecté)
   const sheetActionGroups = item && itemId ? buildSheetActionGroups({
     print: printSheet,
-    exportPdf: () => exportItemPDF({ item: item as any, children: allItems.filter(i => i.parentId === item.id), spaceName }),
+    exportPdf: () => { void exportItemPDF({ item: item as any, children: allItems.filter(i => i.parentId === item.id), spaceName, statuses: referentiels?.statuses, typeLabels: referentiels?.typeLabels }); },
     copySheet,
     copyThumbnail,
     copyId: () => { void navigator.clipboard?.writeText(item.id).then(() => { setIdCopied(true); setTimeout(() => setIdCopied(false), 2000); }).catch(() => {}); },

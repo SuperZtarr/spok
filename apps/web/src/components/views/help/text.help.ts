@@ -23,7 +23,7 @@ const elements: HelpElements = {
 
 export const help: HelpEntry = {
   title: 'Texte',
-  summary: 'Tout l\'espace en lecture continue, comme un document, dans l\'ordre de l\'arborescence : descriptions, contributions et pièces jointes. Il s\'exporte en PDF avec sa mise en forme (titres, gras, listes, liens cliquables ; images seulement mentionnées).',
+  summary: 'Tout l\'espace en lecture continue, comme un document, dans l\'ordre de l\'arborescence : descriptions, contributions et pièces jointes. Il s\'exporte en PDF avec sa mise en forme (titres, gras, listes, tableaux, liens cliquables), ses images et le statut de chaque élément en couleur.',
   short: 'Document texte continu',
   empty: 'Rien à lire pour l\'instant : l\'espace n\'a pas encore d\'élément. Leurs descriptions et contributions s\'afficheront ici à la suite.',
   ...helpFromElements(elements),

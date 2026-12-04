@@ -10,6 +10,13 @@ _(aucun lot en attente)_
 
 ## EN COURS
 
+- 2026-12-04 — MEP : 5 lots (séances : éléments d'un autre espace, plusieurs séances en cours par espace, préparation par glisser-déposer + espace en direct en orange ; Schéma : un parent posé = un conteneur, colonnes process_item_nodes container/width/height par le db push, sans perte — 0 schéma en prod, rien d'impacté ; exports PDF : images et couleurs). 4 annonces datées. Typecheck OK, TNR 3396/3396. Dev local : db push + generate + redémarrage par la session Start avant d'essayer le Schéma.
+- 2026-12-04 — Exports PDF : images, couleurs, en-têtes violets (cmx8zovxz) : inscrit PRÊT POUR MEP, NON COMMITÉ, NON VÉRIFIÉ AVEC LES VRAIES IMAGES.
+
+- 2026-12-04 — Schéma : conteneur = parent posé, synchronisé dans les deux sens : inscrit PRÊT POUR MEP, NON COMMITÉ, NON VÉRIFIÉ À L'ÉCRAN.
+- 2026-12-04 — Séances : glisser-déposer de la préparation + espace en direct orange dans la barre latérale ; docs de la règle retirée terminées : inscrits PRÊT POUR MEP, NON COMMITÉ.
+- 2026-12-04 — Séances : ajout groupé depuis un autre espace (menus Communauté / Espace) : inscrit PRÊT POUR MEP, NON COMMITÉ.
+
 - 2026-12-04 — MEP : 3 lots (séances : confirmations devant la fenêtre en direct, couleurs du bandeau, pastille « Mode préparation » ; skills : couleurs standardisées ; Loupe : une barre de moins, « ? » au bout de la barre du fil). Aucune annonce. Typecheck OK, TNR 3373/3373.
 - 2026-12-04 — Skill spok-dev : couleurs standardisées (§ 1 ter) : inscrit PRÊT POUR MEP, NON COMMITÉ.
 

@@ -2,7 +2,7 @@
  * (styles, liens cliquables, retour à la ligne, saut de page). Signalement cmx7lfrb300i36tl9njnzpimv. */
 import { describe, it, expect } from 'vitest';
 import { jsPDF } from 'jspdf';
-import { htmlToPdfBlocks, renderRichText, pdfSafeText, type PdfDoc } from './pdfRichText';
+import { htmlToPdfBlocks, renderRichText, pdfSafeText, hexToRgb, collectImageSources, loadPdfImages, PDF_IMAGE_MAX_H, type PdfDoc } from './pdfRichText';
 
 const text = (b: { runs: { text: string }[] }) => b.runs.map(r => r.text).join('');
 
@@ -30,7 +30,7 @@ describe('htmlToPdfBlocks', () => {
     expect(blocks[0].runs.find(r => r.text === 'ici')?.href).toBe('https://x.fr');
     expect(blocks[0].runs.some(r => r.href?.startsWith('javascript'))).toBe(false);
     expect(text(blocks[0])).toContain('\nsuite');
-    expect(text(blocks[0])).toContain('[Image : photo]');
+    expect(blocks[1].image).toEqual({ src: 'https://x.fr/i.png', alt: 'photo' });
   });
 
   it('tableau : en-tête, cellules (paragraphes, fusion, th de rangée), citation, séparateur', () => {
@@ -55,6 +55,11 @@ describe('htmlToPdfBlocks', () => {
     expect(text(blocks[0])).toBe('Étape -> suite /!\\');
   });
 
+  it('hexToRgb', () => {
+    expect(hexToRgb('#7c3aed')).toEqual([124, 58, 237]);
+    expect(hexToRgb('n/a')).toEqual([107, 114, 128]);
+  });
+
   it('surlignage gardé', () => {
     expect(htmlToPdfBlocks('<p><mark>clé</mark></p>')[0].runs[0]).toMatchObject({ text: 'clé', highlight: true });
   });
@@ -74,6 +79,7 @@ function fakeDoc() {
     setTextColor: (...args: unknown[]) => { calls.push({ op: 'color', args }); return doc; },
     setDrawColor: () => doc, setLineWidth: () => doc, setFillColor: () => doc,
     rect: (...args: unknown[]) => { calls.push({ op: 'rect', args }); return doc; },
+    addImage: (...args: unknown[]) => { calls.push({ op: 'image', args }); return doc; },
     getTextWidth: (t: string) => t.length * 2,
     text: (...args: unknown[]) => { calls.push({ op: 'text', args, font }); return doc; },
     line: (...args: unknown[]) => { calls.push({ op: 'line', args }); return doc; },
@@ -118,6 +124,29 @@ describe('renderRichText', () => {
     expect(out).toContain('(ligne 79) Tj');
     expect(out).toContain('(Apr\xe8s) Tj');
     expect(y).toBeGreaterThan(20);
+  });
+
+  it('image chargée : dessinée à sa place, réduite à la largeur, texte suivant dessous ; sinon mention', async () => {
+    const html = '<p>avant</p><img src="/a.png" alt="photo"><p>apres</p><img src="/b.png" alt="perdue">';
+    expect(collectImageSources([html, '<p><img src="/a.png"></p>'])).toEqual(['/a.png', '/b.png']);
+    const images = await loadPdfImages(['/a.png', '/b.png'], async (u) => u === '/a.png' ? { dataUrl: 'data:image/jpeg;base64,x', width: 2000, height: 1000 } : null);
+    expect([...images.keys()]).toEqual(['/a.png']);
+    const { doc, calls } = fakeDoc();
+    renderRichText(doc, html, { x: 10, y: 20, width: 100, fontSize: 9, images });
+    const img = calls.find(c => c.op === 'image')!;
+    expect(img.args.slice(1, 6)).toEqual(['JPEG', 10, expect.any(Number), 100, 50]); // 2000×1000 px → 100 × 50 mm
+    const texts = calls.filter(c => c.op === 'text');
+    expect(texts.map(c => c.args[0])).toEqual(['avant', 'apres', '[Image', ':', 'perdue]']);
+    expect(texts[1].args[2] as number).toBeGreaterThan((img.args[3] as number) + 50);
+  });
+
+  it('image trop haute : limitée à PDF_IMAGE_MAX_H ; ne tient pas en bas de page → page suivante', () => {
+    const { doc, calls } = fakeDoc();
+    const images = new Map([['/h.png', { dataUrl: 'd', width: 400, height: 4000 }]]);
+    renderRichText(doc, '<img src="/h.png">', { x: 0, y: 200, width: 100, fontSize: 9, images });
+    const img = calls.find(c => c.op === 'image')!;
+    expect(img.args[5]).toBe(PDF_IMAGE_MAX_H);
+    expect(calls.some(c => c.op === 'addPage')).toBe(true);
   });
 
   it('passe à la ligne selon la largeur et change de page en bas', () => {

@@ -3,7 +3,8 @@
    une ligne au registre (+ enum Prisma), rien ici sauf une icône lucide pas encore citée dans TYPE_ICON_COMPONENTS.
    Couleur d'un type : getTypeColor (classes), getTypeTextColor, getTypeHex (graphes) — jamais de table locale.
    Couleur d'un statut en hexadécimal (graphes) : getStatusHex, tirée du badge du référentiel.
-   Priorités : PRIORITIES dérivé du registre PRIORITY_REGISTRY de @spok/shared (2026-12-02). */
+   Priorités : PRIORITIES dérivé du registre PRIORITY_REGISTRY de @spok/shared (2026-12-02) ; getPriorityHex (exports
+   PDF, 2026-12-04) tiré de sa pastille. */
 import {
   FileText,
   CheckSquare,
@@ -204,6 +205,13 @@ export const PRIORITIES: { value: number; label: string; shortLabel: string; col
 
 export function getPriorityConfig(priority: number | null | undefined) {
   return PRIORITIES.find(p => p.value === priority) || null;
+}
+
+/** Couleur hexadécimale d'une priorité (exports PDF) tirée de la pastille du registre (`bg-<teinte>-<n>`) ; gris sinon. */
+export function getPriorityHex(priority: number | null | undefined): string {
+  const dot = PRIORITY_REGISTRY.find((p) => p.value === priority)?.dot ?? '';
+  const hue = /\bbg-([a-z]+)-\d+/.exec(dot)?.[1] as TypeHue | undefined;
+  return (hue && TYPE_HUE_PALETTE[hue]?.hex) || TYPE_HUE_PALETTE.gray.hex;
 }
 
 // =============================================================================

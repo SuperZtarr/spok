@@ -196,7 +196,8 @@ export function TextView({ items, currentSpaceId, portalGroups, onEdit, onDelete
                 portalItemGroupsFiltered,
                 buildExportFilename(spaceName, 'text'),
                 spaceName,
-                statusLabels
+                statusLabels,
+                referentiels?.statuses
               )
             }
           />

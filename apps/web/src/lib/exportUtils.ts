@@ -8,15 +8,19 @@
  * remplace l'ancien export JSON à plat (pas plus utile qu'un CSV).
  * PDF de la Vue Texte (exportTextDocumentPDF) : descriptions et contributions avec leur mise en forme (renderRichText,
  * lib/pdfRichText.ts, 2026-12-03) ; le PDF données reste en texte brut (cellules de tableau).
+ * 2026-12-04 : exportTextDocumentPDF asynchrone (images des descriptions chargées d'abord, statut après le titre dans sa
+ * couleur) ; PDF données : type / statut / priorité dans leur couleur (référentiels par défaut) ; en-têtes de tableaux
+ * PDF_TABLE_HEAD_STYLES (violet, source unique dans pdfRichText).
  */
 import * as XLSX from 'xlsx';
 import { jsPDF } from 'jspdf';
 import autoTable from 'jspdf-autotable';
 import { toPng } from 'html-to-image';
-import type { Item, ItemRelation, ExportFieldId, RawExportFileFormat } from '@spok/shared';
+import type { Item, ItemRelation, ExportFieldId, RawExportFileFormat, StatusConfig } from '@spok/shared';
 import { VIEW_REGISTRY, EXPORT_FIELD_IDS, getExportFieldLabel, formatExternalRefs, RAW_EXPORT_FILE_FORMATS } from '@spok/shared';
 import { fetchRawExport } from './rawExportApi';
-import { renderRichText, pdfSafeText } from './pdfRichText';
+import { renderRichText, pdfSafeText, PDF_TABLE_HEAD_STYLES, hexToRgb, collectImageSources, loadPdfImages, type PdfImage } from './pdfRichText';
+import { getTypeHex, getStatusHex, getPriorityHex } from '../constants/ui';
 import type { ViewMode } from '../stores/viewMode';
 
 export function sanitizeFilename(name: string): string {
@@ -143,18 +147,28 @@ export function exportDataPDF(items: Item[], filename: string, spaceName: string
   const columns = fields.map(getExportFieldLabel);
   const titleCol = fields.indexOf('title');
   const descCol = fields.indexOf('description');
+  const typeCol = fields.indexOf('type');
+  const statusCol = fields.indexOf('status');
+  const priorityCol = fields.indexOf('priority');
   const clip = (text: string, max: number) => text.length > max ? text.slice(0, max - 3) + '...' : text;
   autoTable(doc, {
     startY: 26, head: [columns],
     body: rows.map(row => columns.map(col => String(row[col] ?? ''))),
     styles: { fontSize: 7, cellPadding: 1.5 },
-    headStyles: { fillColor: [59, 130, 246], textColor: 255, fontStyle: 'bold' },
+    headStyles: PDF_TABLE_HEAD_STYLES,
     alternateRowStyles: { fillColor: [245, 247, 250] },
     columnStyles: titleCol >= 0 ? { [titleCol]: { cellWidth: 60 } } : {},
     didParseCell: (data) => {
       if (data.section !== 'body') return;
       if (data.column.index === titleCol) data.cell.text = [clip(data.cell.text.join(''), 80)];
       if (data.column.index === descCol) data.cell.text = [clip(data.cell.text.join(' '), PDF_DESCRIPTION_MAX)];
+      // Type, statut et priorité dans leur couleur (référentiels par défaut)
+      const item = items[data.row.index];
+      const hex = data.column.index === typeCol ? getTypeHex(item.type)
+        : data.column.index === statusCol && item.status ? getStatusHex(item.status)
+        : data.column.index === priorityCol && item.priority ? getPriorityHex(item.priority)
+        : null;
+      if (hex) { data.cell.styles.textColor = hexToRgb(hex); data.cell.styles.fontStyle = 'bold'; }
     },
   });
   const relationRows = buildRelationRows(items);
@@ -166,7 +180,7 @@ export function exportDataPDF(items: Item[], filename: string, spaceName: string
       startY: 22, head: [['De', 'Vers', 'Type', 'Commentaire']],
       body: relationRows.map(r => [r['De'], r['Vers'], r['Type'], r['Commentaire']]),
       styles: { fontSize: 8, cellPadding: 2 },
-      headStyles: { fillColor: [59, 130, 246], textColor: 255, fontStyle: 'bold' },
+      headStyles: PDF_TABLE_HEAD_STYLES,
       alternateRowStyles: { fillColor: [245, 247, 250] },
     });
   }
@@ -200,13 +214,22 @@ interface TextDocPortalGroup {
  * donc les items déjà triés/filtrés par TextView (recherche en cours, groupes portails inclus),
  * pas la liste brute de l'espace.
  */
-export function exportTextDocumentPDF(
+export async function exportTextDocumentPDF(
   mainItems: TextDocItem[],
   portalGroups: TextDocPortalGroup[],
   filename: string,
   spaceName: string,
   statusLabels: Record<string, string>,
+  /** Statuts de la communauté (couleur du statut après le titre) ; défaut : référentiel par défaut */
+  statuses?: StatusConfig[],
+  loadImage?: (url: string) => Promise<PdfImage | null>,
 ) {
+  // Images des descriptions et contributions chargées d'abord (illisible → mention « [Image : …] »)
+  const allItems = [...mainItems, ...portalGroups.flatMap(g => g.items)];
+  const images = await loadPdfImages(
+    collectImageSources(allItems.flatMap(i => [i.description, ...(i.contributions || []).map(c => c.content)])),
+    loadImage,
+  );
   const doc = new jsPDF({ orientation: 'portrait', unit: 'mm', format: 'a4' });
   const pageHeight = 297;
   const marginX = 14;
@@ -238,19 +261,28 @@ export function exportTextDocumentPDF(
     doc.setFontSize(depth === 0 ? 13 : 11);
     doc.setFont('helvetica', 'bold');
     doc.setTextColor(0);
-    const statusLabel = statusLabels[item.status || ''] || '';
-    const titleLine = pdfSafeText(statusLabel ? `${item.title}  [${statusLabel}]` : item.title);
-    for (const line of doc.splitTextToSize(titleLine, width)) {
+    const statusLabel = item.status ? pdfSafeText(statusLabels[item.status] || '') : '';
+    const titleLines: string[] = doc.splitTextToSize(pdfSafeText(item.title), width);
+    titleLines.forEach((line, i) => {
       ensureSpace(6);
       doc.text(line, indent, y);
+      // Statut entre crochets, dans sa couleur, après la dernière ligne du titre (ou dessous s'il ne tient pas)
+      if (i === titleLines.length - 1 && statusLabel) {
+        const tag = `[${statusLabel}]`;
+        let sx = indent + doc.getTextWidth(line) + 2.5;
+        if (sx + doc.getTextWidth(tag) > indent + width) { y += 6; ensureSpace(6); sx = indent; }
+        doc.setTextColor(...hexToRgb(getStatusHex(item.status, statuses)));
+        doc.text(tag, sx, y);
+        doc.setTextColor(0);
+      }
       y += 6;
-    }
+    });
     doc.setFont('helvetica', 'normal');
 
     // Description et contributions : mise en forme conservée, saut de page ligne par ligne (pdfRichText)
     const richPage = { pageTop: 15, pageBottom: pageHeight - marginBottom };
     if (item.description?.trim()) {
-      y = renderRichText(doc, item.description, { x: indent, y, width, fontSize: 9, color: 60, ...richPage });
+      y = renderRichText(doc, item.description, { x: indent, y, width, fontSize: 9, color: 60, images, ...richPage });
     }
 
     for (const c of item.contributions || []) {
@@ -259,7 +291,7 @@ export function exportTextDocumentPDF(
       doc.setTextColor(100);
       doc.text(`${c.author.name} — ${formatDate(c.createdAt)}`, indent + 3, y);
       y += 4.5;
-      y = renderRichText(doc, c.content, { x: indent + 3, y, width: width - 3, fontSize: 8.5, color: 40, ...richPage });
+      y = renderRichText(doc, c.content, { x: indent + 3, y, width: width - 3, fontSize: 8.5, color: 40, images, ...richPage });
     }
     y += 3;
   };
