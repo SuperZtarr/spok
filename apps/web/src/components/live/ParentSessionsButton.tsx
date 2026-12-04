@@ -3,8 +3,9 @@
  * Liste les séances de l'espace (en direct d'abord), « Rejoindre » (devient membre de l'espace de séance
  * puis y navigue) ; « Nouvelle séance » visible seulement pour un OWNER de la communauté (canCreate),
  * nommée d'après la date prévue choisie dans « Préparer la séance » (aujourd'hui par défaut) et créée « préparée ». Créer ou rejoindre en fait la séance active
- * (useActiveLiveSessionStore) et rafraîchit la barre latérale (['sidebar-spaces']). Une seule séance en cours par espace : si une séance est préparée ou en direct,
- * « Nouvelle séance » est remplacé par « Ouvrir la séance en cours » (l'API refuse aussi la création, 409).
+ * (useActiveLiveSessionStore) et rafraîchit la barre latérale (['sidebar-spaces']). Plus de limite (règle « une seule séance en cours »
+ * retirée, décision Thomas 2026-12-04) : « Nouvelle séance » toujours proposé au propriétaire, « Ouvrir la séance en
+ * cours » en plus s'il y en a une.
  * N'apparaît ni dans un espace de séance, ni hors communauté, ni pour un visiteur non connecté (géré par l'appelant).
  * « Nouvelle séance » ouvre d'abord NewSessionDialog (« Préparer la séance ») : les éléments cochés de cet espace
  * forment la préparation initiale (champ agenda de la création) ; les invités cochés sont transmis (invitees).
@@ -81,12 +82,14 @@ export function ParentSessionsButton({ spaceId, canCreate }: { spaceId: string; 
       </HelpHint>
       {open && (
         <div className="absolute right-0 top-full z-30 mt-1 w-72 rounded-lg border border-border bg-background p-2 shadow-xl text-sm">
-          {ongoing ? (
-            <button className="w-full rounded bg-orange-500 px-2 py-1 text-white mb-2" onClick={() => go(ongoing.id, ongoing.spaceId, ongoing.isMember)}>
+          {/* Plus de règle « une seule séance en cours » (2026-12-04) : « Nouvelle séance » toujours proposé au propriétaire */}
+          {canCreate && (
+            <button className="w-full rounded bg-orange-500 px-2 py-1 text-white mb-2" onClick={() => { setError(null); setOpen(false); setPreparing(true); }}>Nouvelle séance</button>
+          )}
+          {ongoing && (
+            <button className="w-full rounded border border-orange-500 px-2 py-1 text-orange-700 mb-2" onClick={() => go(ongoing.id, ongoing.spaceId, ongoing.isMember)}>
               {ongoing.isMember ? 'Ouvrir' : 'Rejoindre'} la séance en cours
             </button>
-          ) : canCreate && (
-            <button className="w-full rounded bg-orange-500 px-2 py-1 text-white mb-2" onClick={() => { setError(null); setOpen(false); setPreparing(true); }}>Nouvelle séance</button>
           )}
           {error && <p className="text-xs text-red-600 px-1 mb-1">{error}</p>}
           {sorted.length === 0 && <p className="text-muted-foreground px-1">Aucune séance.</p>}

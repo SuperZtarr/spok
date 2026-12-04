@@ -9,7 +9,8 @@
  *   reçoivent isAdminMode), l'état renvoie myRole 'HOST' et la préparation complète (aussi dans le flux : abonné
  *   asHost). L'admin agit SANS devenir animateur : hostId ne change pas, une suite lancée par l'admin garde l'animateur
  *   d'origine. Admin hors mode admin = utilisateur ordinaire. Ne jamais ajouter de garde sans ce contournement ;
- *   une seule séance en cours (PREPARED|LIVE) par espace parent (409 sinon) ; nom unique « Séance date (n) ».
+ *   autant de séances en cours (préparées ou en direct) que voulu par espace parent (règle « une seule séance en
+ *   cours » retirée, décision Thomas 2026-12-04) ; nom unique « Séance date (n) ».
  *   Préparation initiale facultative (agenda: [{ sourceItemId, includeChildren }]) : éléments de l'espace parent
  *   uniquement (400 sinon, rien n'est créé), sous-éléments directs juste après leur parent.
  * - Suite (/:id/suite, animateur, séance ENDED, une seule suite directe) : nouvelle séance PREPARED liée
@@ -26,8 +27,9 @@
  * - Préparation (/:id/agenda) : liens vers des items sources (pas de copie), ajout par HOST/PRESENTER avec accès
  *   à la source ; includeChildren ajoute aussi les sous-éléments directs juste après (/:id/source-children les compte) ;
  *   ordre : l'animateur permute tout, un présentateur seulement ses lignes (les autres restent en place).
- *   /:id/agenda/bulk : ajout groupé d'éléments de l'espace parent en fin de préparation (mêmes règles que la
- *   préparation initiale, resolveParentRows), séance non terminée, HOST/PRESENTER.
+ *   /:id/agenda/bulk : ajout groupé d'éléments d'un espace en fin de préparation (mêmes règles que la
+ *   préparation initiale, resolveParentRows), séance non terminée, HOST/PRESENTER. Espace parent par défaut ;
+ *   sourceSpaceId (2026-12-04) : tout autre espace que l'utilisateur peut lire, sauf l'espace de séance.
  * - Révélation progressive : l'affichage ne copie pas les sous-items ; /:id/pending-children (ANIMATEUR seul) liste
  *   les sous-items restants, /:id/reveal en copie un sous la copie courante.
  * - Accès : membres (OWNER/MEMBER effectif) de l'espace parent ; join = membership MEMBER dans l'espace de séance.
@@ -73,6 +75,8 @@ const displaySchema = z.union([
 const agendaAddSchema = z.object({ sourceItemId: z.string(), sourceSpaceId: z.string().optional(), includeChildren: z.boolean().optional() });
 const agendaBulkSchema = z.object({
   items: z.array(z.object({ sourceItemId: z.string(), includeChildren: z.boolean().optional() })).min(1).max(500),
+  // Espace des éléments cochés (2026-12-04) ; absent = espace parent
+  sourceSpaceId: z.string().optional(),
 });
 const agendaOrderSchema = z.object({ ids: z.array(z.string()) });
 const revealSchema = z.object({ sourceItemId: z.string() });
@@ -111,12 +115,17 @@ async function resolveSource(prisma: any, userId: string, sourceItemId: string, 
 type AgendaWish = { sourceItemId?: string; includeChildren?: boolean };
 type ParentRows = { rows: Array<{ id: string; title: string | null }> } | { forbidden: string } | { badRequest: string };
 
-/** Lignes de préparation tirées de l'espace parent (création de séance, ajout groupé) : tout est vérifié avant
- *  écriture. Seuls des éléments de l'espace parent ; sous-éléments directs juste après leur parent, dans leur ordre.
- *  Un OWNER de communauté peut créer une séance dans un espace privé dont il n'est pas membre : il ne doit pas
- *  pouvoir en recopier les éléments (titres) — même exigence que l'ajout depuis le menu (resolveSource). */
-async function resolveParentRows(prisma: any, userId: string, parentSpaceId: string, wanted: AgendaWish[], isAdminMode = false): Promise<ParentRows> {
-  if (!(await isParentMember(prisma, userId, parentSpaceId, isAdminMode))) return { forbidden: 'Accès à l\'espace requis pour préparer la séance à partir de ses éléments' };
+/** Lignes de préparation tirées d'UN espace (création de séance, ajout groupé) : tout est vérifié avant
+ *  écriture. Seuls des éléments de cet espace ; sous-éléments directs juste après leur parent, dans leur ordre.
+ *  Espace parent (access 'member') : un OWNER de communauté peut créer une séance dans un espace privé dont il n'est
+ *  pas membre : il ne doit pas pouvoir en recopier les éléments (titres) — même exigence que l'ajout depuis le menu.
+ *  Autre espace (access 'read', ajout groupé depuis un autre espace, 2026-12-04) : droit de lecture, même règle que
+ *  l'ajout à l'unité (resolveSource / checkSpaceAccess). */
+async function resolveParentRows(prisma: any, userId: string, parentSpaceId: string, wanted: AgendaWish[], isAdminMode = false, access: 'member' | 'read' = 'member'): Promise<ParentRows> {
+  const allowed = access === 'member'
+    ? await isParentMember(prisma, userId, parentSpaceId, isAdminMode)
+    : !!(await checkSpaceAccess(prisma, userId, parentSpaceId, isAdminMode));
+  if (!allowed) return { forbidden: 'Accès à l\'espace requis pour préparer la séance à partir de ses éléments' };
   const ids = wanted.map((w) => w.sourceItemId as string);
   const found = (await prisma.item.findMany({ where: { id: { in: ids }, spaceId: parentSpaceId }, select: { id: true, title: true } })) ?? [];
   const byId = new Map<string, { id: string; title: string | null }>(found.map((i: any) => [i.id, i]));
@@ -234,10 +243,6 @@ export const liveSessionsRoutes: FastifyPluginAsync = async (fastify) => {
     return s;
   }
 
-  /** Une seule séance en cours (préparée ou en direct) par espace parent. */
-  const ongoingIn = (parentSpaceId: string) =>
-    prisma.liveSession.findFirst({ where: { parentSpaceId, status: { in: ['PREPARED', 'LIVE'] } }, select: { id: true } });
-
   /** Nom unique parmi les séances de l'espace : « Séance 2026-10-10 », puis « Séance 2026-10-10 (2) »… */
   /** Nom par défaut si le client n'en envoie pas : « Séance » + date UTC (le web envoie la date locale). */
   const defaultSessionName = () => `Séance ${new Date().toISOString().slice(0, 10)}`;
@@ -250,7 +255,6 @@ export const liveSessionsRoutes: FastifyPluginAsync = async (fastify) => {
     return name;
   }
 
-  const ONGOING_MESSAGE = 'Une séance est déjà en cours dans cet espace : ouvrez-la ou terminez-la avant d\'en créer une autre';
 
   const roleOf = (sessionId: string, userId: string) =>
     prisma.liveSessionRole.findUnique({ where: { sessionId_userId: { sessionId, userId } } });
@@ -305,8 +309,7 @@ export const liveSessionsRoutes: FastifyPluginAsync = async (fastify) => {
     const cm = await prisma.communityMembership.findUnique({ where: { userId_communityId: { userId, communityId: parent.communityId } } });
     if (cm?.role !== 'OWNER' && !(await adminOn(request))) return reply.forbidden('Seul un propriétaire de la communauté peut créer une séance');
 
-    // Une seule séance en cours (préparée ou en direct) par espace (décision Thomas 2026-10-10)
-    if (await ongoingIn(parent.id)) return reply.conflict(ONGOING_MESSAGE);
+    // Plus de limite au nombre de séances en cours par espace (règle « une seule » retirée, décision Thomas 2026-12-04)
 
     // Préparation initiale : tout est vérifié AVANT la moindre écriture (un élément refusé ne crée rien).
     const wanted = body.agenda ?? [];
@@ -583,8 +586,10 @@ export const liveSessionsRoutes: FastifyPluginAsync = async (fastify) => {
     return broadcastAgenda(s, request);
   });
 
-  // Préparation : ajout groupé d'éléments de l'espace parent, en fin de liste (panneau Préparation → « Ajouter des
-  // éléments »). Mêmes règles qu'à la création (resolveParentRows) ; rien n'est écrit si un élément est refusé.
+  // Préparation : ajout groupé d'éléments d'un espace, en fin de liste (panneau Préparation → « Ajouter des
+  // éléments »). Espace parent par défaut ; sourceSpaceId (2026-12-04) = un autre espace lisible par l'utilisateur,
+  // jamais l'espace de séance (pas de copie de copie). Mêmes règles qu'à la création (resolveParentRows) ; rien n'est
+  // écrit si un élément est refusé.
   fastify.post<{ Params: { id: string } }>('/:id/agenda/bulk', { preHandler: [fastify.authenticate] }, async (request, reply) => {
     const userId = request.user.userId;
     const s = await prisma.liveSession.findUnique({ where: { id: request.params.id } });
@@ -592,14 +597,17 @@ export const liveSessionsRoutes: FastifyPluginAsync = async (fastify) => {
     if (!(await hasRoleOrAdmin(s, request))) return reply.forbidden('Seuls l\'animateur et les présentateurs modifient la préparation');
     if (s.status === 'ENDED') return reply.conflict('Séance terminée');
     const body = agendaBulkSchema.parse(request.body);
-    const resolved = await resolveParentRows(prisma, userId, s.parentSpaceId, body.items, request.isAdminMode);
+    const sourceSpaceId = body.sourceSpaceId ?? s.parentSpaceId;
+    if (sourceSpaceId === s.spaceId) return reply.badRequest('Les éléments de l\'espace de séance ne peuvent pas être ajoutés à sa préparation');
+    const resolved = await resolveParentRows(prisma, userId, sourceSpaceId, body.items, request.isAdminMode,
+      sourceSpaceId === s.parentSpaceId ? 'member' : 'read');
     if ('forbidden' in resolved) return reply.forbidden(resolved.forbidden);
     if ('badRequest' in resolved) return reply.badRequest(resolved.badRequest);
     const max = await prisma.liveSessionAgendaItem.aggregate({ where: { sessionId: s.id }, _max: { position: true } });
     const start = (max?._max?.position ?? -1) + 1;
     await prisma.liveSessionAgendaItem.createMany({
       data: resolved.rows.map((row, i) => ({
-        sessionId: s.id, presenterId: userId, sourceItemId: row.id, sourceSpaceId: s.parentSpaceId,
+        sessionId: s.id, presenterId: userId, sourceItemId: row.id, sourceSpaceId,
         title: row.title || 'Sans titre', position: start + i,
       })),
     });
@@ -702,7 +710,6 @@ export const liveSessionsRoutes: FastifyPluginAsync = async (fastify) => {
     const userId: string = prev.hostId;
     if (prev.status !== 'ENDED') return reply.conflict('Seule une séance terminée peut avoir une suite');
     if (await prisma.liveSession.findUnique({ where: { previousSessionId: prev.id } })) return reply.conflict('Cette séance a déjà une suite');
-    if (await ongoingIn(prev.parentSpaceId)) return reply.conflict(ONGOING_MESSAGE);
     const parent = await prisma.space.findUnique({ where: { id: prev.parentSpaceId } });
     if (!parent) return reply.notFound('Espace parent introuvable');
     const body = suiteSchema.parse(request.body ?? {});

@@ -485,6 +485,31 @@ describe('/live-sessions', () => {
       expect(prisma.liveSessionAgendaItem.createMany).not.toHaveBeenCalled()
     })
 
+    // Ajout groupé depuis un autre espace (2026-12-04)
+    const bulkFrom = (sourceSpaceId: string, items: unknown[]) =>
+      app.inject({ method: 'POST', url: '/live-sessions/ls-1/agenda/bulk', headers: auth(), payload: { items, sourceSpaceId } })
+
+    it('autre espace lisible : éléments pris dans cet espace, lignes notées avec lui', async () => {
+      prisma.liveSessionAgendaItem.aggregate.mockResolvedValue({ _max: { position: 0 } })
+      prisma.item.findMany.mockResolvedValue([{ id: 'X', title: 'Ailleurs' }])
+      const res = await bulkFrom('autre', [{ sourceItemId: 'X' }])
+      expect(res.statusCode).toBe(200)
+      expect(prisma.item.findMany.mock.calls[0][0].where).toMatchObject({ id: { in: ['X'] }, spaceId: 'autre' })
+      expect(prisma.liveSessionAgendaItem.createMany.mock.calls[0][0].data[0]).toMatchObject({ sourceItemId: 'X', sourceSpaceId: 'autre' })
+    })
+
+    it('autre espace sans droit de lecture : 403, rien écrit', async () => {
+      prisma.spaceMembership.findUnique.mockResolvedValue(null)
+      prisma.item.findMany.mockResolvedValue([{ id: 'X', title: 'Ailleurs' }])
+      expect((await bulkFrom('ferme', [{ sourceItemId: 'X' }])).statusCode).toBe(403)
+      expect(prisma.liveSessionAgendaItem.createMany).not.toHaveBeenCalled()
+    })
+
+    it("l'espace de séance lui-même est refusé (pas de copie de copie)", async () => {
+      expect((await bulkFrom(session.spaceId, [{ sourceItemId: 'X' }])).statusCode).toBe(400)
+      expect(prisma.liveSessionAgendaItem.createMany).not.toHaveBeenCalled()
+    })
+
     // Erreur de validation zod (400 dans l'API réelle, index.ts) : ce banc de test n'a pas ce gestionnaire
     it('liste vide refusée, rien écrit', async () => {
       expect((await bulk([])).statusCode).toBeGreaterThanOrEqual(400)
@@ -492,7 +517,7 @@ describe('/live-sessions', () => {
     })
   })
 
-  describe('une seule séance en cours par espace', () => {
+  describe('création de séance (plusieurs séances en cours possibles par espace)', () => {
     beforeEach(() => {
       prisma.communityMembership.findUnique.mockResolvedValue({ role: 'OWNER' })
       prisma.space.create.mockResolvedValue({ id: 'sess-space', name: '2026-10-10' })
@@ -500,12 +525,13 @@ describe('/live-sessions', () => {
       prisma.liveSession.findUnique.mockResolvedValue({ ...session, roles: [], entries: [] })
     })
 
-    it('création refusée (409) si une séance est préparée ou en direct', async () => {
+    // Règle « une seule séance en cours par espace » retirée (décision Thomas 2026-12-04)
+    it('création acceptée même si une séance de l\'espace est préparée ou en direct', async () => {
       prisma.liveSession.findFirst.mockResolvedValue({ id: 'ls-0', spaceId: 'sp-0', status: 'LIVE' })
+      prisma.liveSession.findMany.mockResolvedValue([])
       const res = await app.inject({ method: 'POST', url: '/live-sessions', headers: auth(), payload: { parentSpaceId: 'parent', name: '2026-10-10' } })
-      expect(res.statusCode).toBe(409)
-      expect(prisma.space.create).not.toHaveBeenCalled()
-      expect(prisma.liveSession.findFirst).toHaveBeenCalledWith(expect.objectContaining({ where: { parentSpaceId: 'parent', status: { in: ['PREPARED', 'LIVE'] } } }))
+      expect(res.statusCode).not.toBe(409)
+      expect(prisma.space.create).toHaveBeenCalled()
     })
 
     it('nom déjà pris le même jour → suffixe (2), (3)…', async () => {
@@ -571,10 +597,10 @@ describe('/live-sessions', () => {
       expect(res.statusCode).toBe(409)
     })
 
-    it('suite : refusée si une séance est en cours dans l’espace', async () => {
+    it('suite : acceptée même si une autre séance est en cours dans l’espace (règle retirée le 2026-12-04)', async () => {
       prisma.liveSession.findFirst.mockResolvedValue({ id: 'ls-9' })
       const res = await app.inject({ method: 'POST', url: '/live-sessions/ls-1/suite', headers: auth(), payload: {} })
-      expect(res.statusCode).toBe(409)
+      expect(res.statusCode).toBe(201)
     })
 
     it('suite : refusée si la séance a déjà une suite', async () => {

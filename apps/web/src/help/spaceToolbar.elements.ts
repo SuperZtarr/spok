@@ -74,8 +74,8 @@ export const SPACE_TOOLBAR_ELEMENTS = {
   },
   seances: {
     title: 'Séances',
-    short: 'Séances : présenter des éléments en direct à d\'autres membres — rejoindre la séance en cours ou en préparer une.',
-    text: 'Présentez des éléments de l\'espace en direct à d\'autres membres : rejoignez la séance en cours ou, si vous êtes propriétaire de la communauté, préparez-en une.',
+    short: 'Séances : présenter des éléments en direct à d\'autres membres — rejoindre une séance de l\'espace ou en préparer une nouvelle.',
+    text: 'Présentez des éléments de l\'espace en direct à d\'autres membres : rejoignez une séance de l\'espace ou, si vous êtes propriétaire de la communauté, préparez-en une nouvelle, même si une autre est déjà en cours.',
     target: '[data-tour="toolbar-sessions"]',
     side: 'bottom',
   },
