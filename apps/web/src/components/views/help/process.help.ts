@@ -7,7 +7,8 @@
    Vocabulaire unique (2026-11-26) : élément `modes` (sélecteur Lire | Modifier | Composer, ItemModeSwitch), rappels
    readMode / composeMode / openProcessSheet ; annonce item-modes-common (sans date, datée à la MEP).
    Schéma (type SCHEMA, 2026-12-03) : même vue et même fiche d'aide — éléments nouveauSchema, conteneur, concretiser,
-   rappels makeContainer / newSchema / concretize* ; annonce schema-item (sans date, datée à la MEP). */
+   rappels makeContainer / newSchema / concretize* ; annonce schema-item. Conteneur = parent (2026-12-04) : élément
+   conteneur réécrit, rappels reparent* / descendantsCapped, annonce schema-container-parent (sans date, à dater à la MEP). */
 import type { HelpEntry } from '../../../help/types';
 import { elementTourSteps, helpFromElements, type HelpElements } from '../../../help/elements';
 import { SPACE_TOOLBAR_STEPS } from '../../../help/commonTourSteps';
@@ -123,10 +124,16 @@ const elements: HelpElements = {
   },
   conteneur: {
     title: 'Un conteneur (schéma)',
-    short: 'Un rectangle où regrouper des éléments.',
-    text: 'Sur un schéma, « Définir comme conteneur » (menu ⋯ d\'un élément ou panneau) fait de l\'élément un rectangle nommé, à l\'endroit où il était. Glissez-y les éléments qui vont ensemble ; attrapez son titre pour le déplacer avec eux, tirez ses coins ou ses bords pour l\'agrandir ou le réduire (jamais plus petit que ses éléments). Le chevron le replie ; le menu du titre le retire, ses éléments restant en place. Les relations vers l\'élément du conteneur arrivent sur le conteneur.',
+    short: 'Un parent, qui entoure ses enfants.',
+    text: 'Sur un schéma, un élément dont des enfants sont posés s\'affiche en rectangle qui les entoure, à plusieurs niveaux (un projet, ses tâches, leurs sous-tâches). C\'est le vrai lien parent → enfant : glissez une case dans un conteneur, elle devient l\'enfant de son élément ; sortez-la sur le vide, elle n\'a plus de parent ; un changement fait depuis la fiche se retrouve ici. Il faut pouvoir modifier la case, et les deux éléments doivent être dans le même espace, sinon elle revient à sa place. Poser un élément pose aussi ses enfants dedans. « Définir comme conteneur » prépare un parent qui n\'a encore aucun enfant posé. Attrapez le titre pour le déplacer avec tout son contenu, tirez ses coins ou ses bords pour l\'agrandir ou le réduire (jamais plus petit que son contenu) ; le chevron le replie. « Retirer du schéma » l\'enlève du canevas sans rien changer aux éléments : son contenu reste en place.',
     target: '[data-tour="schema-container"]',
     side: 'bottom',
+    changes: [{
+      id: 'schema-container-parent',
+      kind: 'evolution',
+      text: 'Schéma : un conteneur est maintenant le parent des éléments qu\'il contient. Glisser une case dans un conteneur la range sous cet élément, l\'en sortir la détache, et poser un élément pose aussi ses enfants.',
+      date: '2026-12-04',
+    }],
   },
   concretiser: {
     title: 'Concrétiser',
@@ -163,10 +170,14 @@ export const help: HelpEntry = {
   hints: {
     ...derived.hints,
     makeLane: 'Définir comme couloir : cet élément devient une bande où ranger d\'autres éléments',
-    makeContainer: 'Définir comme conteneur : cet élément devient un rectangle où regrouper d\'autres éléments, à redimensionner par ses coins',
+    makeContainer: 'Définir comme conteneur : cet élément s\'affiche en rectangle, prêt à recevoir des enfants — une case glissée dedans devient son enfant',
     newSchema: 'Nouveau schéma : crée un élément de type « Schéma » — un canevas pour regrouper, enchaîner puis concrétiser les éléments d\'un projet',
     concretizeIntro: 'La case change de type sur place : elle reste sur le schéma avec ses relations et apparaît dans le planning. Les dates sont facultatives.',
     concretizeDateOrder: 'La fin doit suivre le début.',
+    reparentNoRight: 'Cette case ne peut pas changer de parent : vous ne pouvez pas modifier cet élément. Elle reste à sa place.',
+    reparentOtherSpace: 'Un parent et ses enfants sont dans le même espace : cette case vient d\'un autre espace, elle ne peut pas entrer dans ce conteneur.',
+    reparentRefused: 'Le parent n\'a pas pu changer, la case revient à sa place.',
+    descendantsCapped: 'Seuls les 100 premiers descendants ont été posés ; ajoutez les autres depuis le panneau.',
     // Panneau « À ajouter » (uniformisé avec celui d'un article, 2026-11-26)
     trayEmpty: 'Tous les éléments de l\'espace sont posés sur le canevas.',
     trayDrag: 'glissez-le sur le canevas pour le poser, ou « + » pour le poser au centre',

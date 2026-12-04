@@ -534,6 +534,12 @@ model ProcessNode {
   // Couloir (2026-10-21) : null = item libre (x/y absolus) ; sinon x/y relatifs au couloir. Couloir supprimé → libre.
   laneId    String?
   lane      ProcessLane? @relation(fields: [laneId], references: [id], onDelete: SetNull)
+  // Canevas Schéma (2026-12-03) : un élément posé dont des enfants (parentId) sont posés s'affiche en conteneur ;
+  // container = conteneur même sans enfant posé ; width/height = taille choisie (null = par défaut, agrandie pour
+  // englober les enfants). Sur un Schéma, x/y sont absolus (pas de couloir). Sans effet sur un Process.
+  container Boolean  @default(false)
+  width     Float?
+  height    Float?
   addedById String?
   addedBy   User?    @relation("ProcessNodeAddedBy", fields: [addedById], references: [id], onDelete: SetNull)
   updatedAt DateTime @updatedAt
@@ -558,8 +564,8 @@ model ProcessLane {
   // Position libre (2026-10-21) : null = couloir empilé automatiquement (selon position) ; sinon posé à (x, y)
   x         Float?
   y         Float?
-  // Taille choisie d'un conteneur (canevas Schéma, 2026-12-03) : null = taille par défaut ; ignorée pour un couloir
-  // de Process (bande calculée). Le canevas l'agrandit au besoin pour englober ses éléments.
+  // Taille d'un conteneur de Schéma, version du 2026-12-03 (couloir affiché en rectangle) — abandonnée le 2026-12-04
+  // (conteneur = parent, taille sur ProcessNode). Colonnes gardées pour que le db push ne supprime rien ; plus lues.
   width     Float?
   height    Float?
   addedById String?

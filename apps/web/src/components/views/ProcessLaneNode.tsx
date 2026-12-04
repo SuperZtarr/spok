@@ -12,16 +12,13 @@
  * data-lane-body : repère du corps de bande, lu par le double-clic de ProcessView (nouvelle note dans le couloir).
  * Élément Process (2026-11-21) : l'élément du couloir peut venir d'un autre espace (CanvasItem) — « Lire » et le clic
  * sur le nom seulement si le lecteur peut l'ouvrir ; indisponible → nom « Élément indisponible », non cliquable.
- * Conteneur (canevas Schéma, data.container, 2026-12-03) : même nœud, rectangle libre — titre en haut
- * (CONTAINER_HEADER_HEIGHT), redimensionnable par ses coins et bords en composition (NodeResizer → onResize, taille
- * enregistrée avec la position), pas de Monter / Descendre ; le nœud suit la taille xyflow (100 %).
  */
 import { memo } from 'react';
-import { Handle, NodeResizer, Position, type NodeProps, type Node } from '@xyflow/react';
+import { Handle, Position, type NodeProps, type Node } from '@xyflow/react';
 import { ArrowDown, ArrowUp, ChevronDown, ChevronRight, X } from 'lucide-react';
 import { itemAction } from '../../constants/itemActions';
 import { ItemActionMenu, type ItemActionGroup } from '../ui/ItemActionMenu';
-import { CONTAINER_HEADER_HEIGHT, LANE_HEADER_WIDTH, type CanvasItem } from './process-utils';
+import { LANE_HEADER_WIDTH, type CanvasItem } from './process-utils';
 
 export type ProcessLaneData = {
   laneId: string;
@@ -41,13 +38,6 @@ export type ProcessLaneData = {
   onMoveUp: (laneId: string) => void;
   onMoveDown: (laneId: string) => void;
   onRemove: (laneId: string) => void;
-  /** Conteneur de Schéma (rectangle libre redimensionnable) plutôt que couloir de Process */
-  container?: boolean;
-  /** Taille minimale du conteneur : englobe ses membres */
-  minWidth?: number;
-  minHeight?: number;
-  /** Fin de redimensionnement d'un conteneur : position (le bord gauche ou haut a pu bouger) et taille, absolues */
-  onResize?: (laneId: string, box: { x: number; y: number; width: number; height: number }) => void;
 };
 
 export type ProcessLaneFlowNode = Node<ProcessLaneData, 'lane'>;
@@ -61,21 +51,16 @@ const LANE_COLORS = [
 ];
 
 function ProcessLaneNodeComponent({ data }: NodeProps<ProcessLaneFlowNode>) {
-  const { laneId, item, width, height, colorIndex, canEdit, isFirst, isLast, collapsed, memberCount, onToggleCollapse, onOpen, onMoveUp, onMoveDown, onRemove,
-    container = false, minWidth, minHeight, onResize } = data;
-  const word = container ? 'conteneur' : 'couloir';
+  const { laneId, item, width, height, colorIndex, canEdit, isFirst, isLast, collapsed, memberCount, onToggleCollapse, onOpen, onMoveUp, onMoveDown, onRemove } = data;
   const color = LANE_COLORS[colorIndex % LANE_COLORS.length];
 
   const groups: ItemActionGroup[] = [
     ...(item.canOpen ? [{ actions: [itemAction('read', () => onOpen?.(item.id, 'read'), { id: 'lane-open' })] }] : []),
     ...(canEdit ? [{
       actions: [
-        // Ordre d'empilement : couloirs seulement (un conteneur se place librement)
-        ...(container ? [] : [
-          { id: 'lane-up', label: 'Monter', icon: ArrowUp, onClick: () => onMoveUp(laneId), disabled: isFirst },
-          { id: 'lane-down', label: 'Descendre', icon: ArrowDown, onClick: () => onMoveDown(laneId), disabled: isLast },
-        ]),
-        { id: 'lane-remove', label: `Retirer le ${word}`, icon: X, onClick: () => onRemove(laneId), variant: 'danger' as const },
+        { id: 'lane-up', label: 'Monter', icon: ArrowUp, onClick: () => onMoveUp(laneId), disabled: isFirst },
+        { id: 'lane-down', label: 'Descendre', icon: ArrowDown, onClick: () => onMoveDown(laneId), disabled: isLast },
+        { id: 'lane-remove', label: 'Retirer le couloir', icon: X, onClick: () => onRemove(laneId), variant: 'danger' as const },
       ],
     }] : []),
   ];
@@ -87,26 +72,11 @@ function ProcessLaneNodeComponent({ data }: NodeProps<ProcessLaneFlowNode>) {
 
   return (
     <div
-      className={`relative flex rounded-lg ${container ? 'flex-col' : ''}`}
-      // Conteneur : suit la taille du nœud xyflow (modifiée en direct par le redimensionnement)
-      style={{ width: container ? '100%' : width, height: container ? '100%' : height, background: color.fill, border: `1px solid ${color.stroke}` }}
-      // Repères littéraux (lus par les tests de l'aide) : conteneur de Schéma ou couloir de Process
-      {...(container
-        ? { 'data-tour': 'schema-container', 'data-help-zone': 'process:conteneur' }
-        : { 'data-tour': 'process-lane', 'data-help-zone': 'process:couloir' })}
+      className="relative flex rounded-lg"
+      style={{ width, height, background: color.fill, border: `1px solid ${color.stroke}` }}
+      data-tour="process-lane"
+      data-help-zone="process:couloir"
     >
-      {container && (
-        <NodeResizer
-          isVisible={canEdit && !collapsed}
-          minWidth={minWidth}
-          minHeight={minHeight}
-          color={color.stroke}
-          // Le nœud est transparent aux clics : les poignées les réactivent
-          handleStyle={{ pointerEvents: 'auto', width: 8, height: 8 }}
-          lineStyle={{ pointerEvents: 'auto' }}
-          onResizeEnd={(_e, p) => onResize?.(laneId, { x: p.x, y: p.y, width: p.width, height: p.height })}
-        />
-      )}
       {/* Entrée (gauche) et sortie (droite) du sous-processus : un lien vers l'item du couloir y arrive, un lien qui
           en part (ou d'un item d'un couloir replié) en sort ; tirer depuis / vers elles crée une relation avec l'item
           du couloir (ProcessView traduit lane-<id> en itemId) */}
@@ -115,15 +85,13 @@ function ProcessLaneNodeComponent({ data }: NodeProps<ProcessLaneFlowNode>) {
 
       <div
         // process-lane-handle : poignée de déplacement du couloir (dragHandle xyflow) ; les boutons sont en nodrag
-        className={`process-lane-handle ${canEdit ? 'cursor-grab active:cursor-grabbing' : ''} flex ${collapsed || container ? 'items-center' : 'items-start'} gap-1 px-2 ${container ? '' : 'py-2'} flex-shrink-0`}
+        className={`process-lane-handle ${canEdit ? 'cursor-grab active:cursor-grabbing' : ''} flex ${collapsed ? 'items-center' : 'items-start'} gap-1 px-2 py-2 flex-shrink-0`}
         // xyflow met pointer-events: none sur un nœud ni sélectionnable ni déplaçable : seul le titre les réactive
         // (la bande reste transparente aux clics → déplacement de la vue et double-clic du canevas intacts)
         style={{
           // Replié : la boîte entière est le titre (réduite en hauteur et en longueur)
-          // Conteneur : bande de titre en haut, sur toute la largeur
-          width: collapsed || container ? '100%' : LANE_HEADER_WIDTH,
-          ...(container ? { height: collapsed ? '100%' : CONTAINER_HEADER_HEIGHT } : {}),
-          ...(collapsed ? {} : container ? { borderBottom: `1px solid ${color.stroke}` } : { borderRight: `1px solid ${color.stroke}` }),
+          width: collapsed ? '100%' : LANE_HEADER_WIDTH,
+          borderRight: collapsed ? 'none' : `1px solid ${color.stroke}`,
           pointerEvents: 'auto',
         }}
       >
@@ -131,7 +99,7 @@ function ProcessLaneNodeComponent({ data }: NodeProps<ProcessLaneFlowNode>) {
           type="button"
           onClick={() => onToggleCollapse(laneId)}
           className="nodrag h-4 w-4 flex items-center justify-center flex-shrink-0 rounded text-muted-foreground hover:bg-background hover:text-foreground"
-          aria-label={collapsed ? `Déplier le ${word}` : `Replier le ${word}`}
+          aria-label={collapsed ? 'Déplier le couloir' : 'Replier le couloir'}
           aria-expanded={!collapsed}
           data-tour="process-lane-collapse"
         >
@@ -141,13 +109,13 @@ function ProcessLaneNodeComponent({ data }: NodeProps<ProcessLaneFlowNode>) {
           type="button"
           onClick={() => { if (item.canOpen) onOpen?.(item.id); }}
           disabled={!item.canOpen}
-          className={`nodrag flex-1 min-w-0 text-left text-xs font-semibold leading-snug break-words ${item.canOpen ? 'hover:underline' : 'cursor-default'} ${item.available ? '' : 'italic text-muted-foreground'} ${collapsed || container ? 'truncate' : 'line-clamp-3'}`}
+          className={`nodrag flex-1 min-w-0 text-left text-xs font-semibold leading-snug break-words ${item.canOpen ? 'hover:underline' : 'cursor-default'} ${item.available ? '' : 'italic text-muted-foreground'} ${collapsed ? 'truncate' : 'line-clamp-3'}`}
         >
           {item.title || 'Sans titre'}
           {collapsed && memberCount > 0 && <span className="ml-1 font-normal text-muted-foreground">({memberCount})</span>}
         </button>
         <div className="nodrag flex-shrink-0">
-          <ItemActionMenu groups={groups} triggerClassName="p-0.5 rounded hover:bg-accent" tourId="process-lane-menu" triggerLabel={`Actions du ${word}`} />
+          <ItemActionMenu groups={groups} triggerClassName="p-0.5 rounded hover:bg-accent" tourId="process-lane-menu" triggerLabel="Actions du couloir" />
         </div>
       </div>
       {!collapsed && <div className="flex-1" data-lane-body={laneId} />}

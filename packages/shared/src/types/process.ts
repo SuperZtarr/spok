@@ -1,6 +1,7 @@
 /*
- * Types du canevas d'un élément Process (type d'item PROCESS, 2026-11-21) ou Schéma (SCHEMA, 2026-12-03, couloirs
- * affichés en conteneurs : grouping, width/height) : places et couloirs d'éléments de tous
+ * Types du canevas d'un élément Process (type d'item PROCESS, 2026-11-21) ou Schéma (SCHEMA, 2026-12-03 : grouping
+ * 'containers' — un parent posé entoure ses enfants posés, positions absolues, container / width / height sur la
+ * place) : places et couloirs d'éléments de tous
  * espaces, résolus par l'API (GET /spaces/:spaceId/items/:id/process, routes/item-process.ts).
  * Règles de lecture (comme un bloc d'Article) : un élément n'est montré que si la personne qui l'a posé (addedById) peut
  * encore le lire ; sinon available=false et item=null (rien du contenu n'est envoyé, seul itemId sert de clé).
@@ -41,6 +42,10 @@ export type ProcessNodeView = {
   x: number;
   y: number;
   laneId: string | null;
+  /** Schéma : conteneur même sans enfant posé ; taille choisie du conteneur (null = par défaut) */
+  container: boolean;
+  width: number | null;
+  height: number | null;
   available: boolean;
   item: ProcessItemView | null;
 };
@@ -51,9 +56,6 @@ export type ProcessLaneView = {
   position: number;
   x: number | null;
   y: number | null;
-  /** Taille choisie d'un conteneur (Schéma) ; null = par défaut ; sans effet sur un couloir de Process */
-  width: number | null;
-  height: number | null;
   available: boolean;
   item: ProcessItemView | null;
 };

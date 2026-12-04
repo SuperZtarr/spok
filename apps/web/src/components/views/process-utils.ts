@@ -13,9 +13,6 @@
  *   autres liens qui ne reculent pas (processLayoutGraph, 2026-12-02).
  * - Couloirs (2026-10-21) : computeLaneLayout (empilement, hauteur selon les membres, largeur commune),
  *   findLaneAt (couloir sous un point). Un membre a des x/y relatifs à son couloir, un item libre des x/y absolus.
- * - Conteneurs (canevas Schéma, 2026-12-03) : computeLaneLayout(…, 'containers') — même enregistrement qu'un couloir,
- *   rectangle libre à sa taille choisie (width/height, défaut CONTAINER_DEFAULT_*), agrandi pour englober ses membres ;
- *   sans place choisie, empilé sous les précédents.
  */
 import { MarkerType, type Edge } from '@xyflow/react';
 import type { Item, ItemRelation, ProcessCanvasView, ProcessItemView, ProcessQuestionView } from '@spok/shared';
@@ -28,11 +25,7 @@ export type ProcessPosition = { itemId: string; x: number; y: number; laneId?: s
  * Couloir : bande nommée par un item (itemId), position = ordre d'empilement de haut en bas.
  * x/y : position libre (couloir déplacé à la main) ; null/absent = empilé automatiquement.
  */
-export type ProcessLane = {
-  id: string; itemId: string; position: number; x?: number | null; y?: number | null;
-  /** Taille choisie d'un conteneur (Schéma) ; ignorée pour un couloir */
-  width?: number | null; height?: number | null;
-};
+export type ProcessLane = { id: string; itemId: string; position: number; x?: number | null; y?: number | null };
 /**
  * Élément tel que le canevas l'affiche : vue de l'API, ou case « indisponible » (élément devenu illisible pour la
  * personne qui l'a posé : ni titre, ni type, ni lien). Seuls id / title / type / status servent aux calculs de mise en page.
@@ -299,11 +292,9 @@ export function computeLaneLayout(
   lanes: ProcessLane[],
   nodes: Array<{ x: number; y: number; laneId?: string | null }>,
   collapsedIds: Set<string> = new Set(),
-  grouping: 'lanes' | 'containers' = 'lanes',
 ): LaneLayout {
   const sorted = [...lanes].sort((a, b) => a.position - b.position);
   const members = nodes.filter((n) => n.laneId);
-  if (grouping === 'containers') return computeContainerLayout(sorted, members, collapsedIds);
   const width = Math.max(LANE_MIN_WIDTH, ...members.map((n) => n.x + PROCESS_NODE_WIDTH + LANE_PADDING));
   let y = 0;
   let bottom = 0;
@@ -326,44 +317,6 @@ export function computeLaneLayout(
     y = bottom + LANE_GAP;
   }
   // bottom : bas de la pile des couloirs non déplacés (sert à ranger les items libres)
-  return { lanes: out, width, bottom };
-}
-
-// ── Conteneurs (Schéma) ──
-export const CONTAINER_HEADER_HEIGHT = 36;
-export const CONTAINER_DEFAULT_WIDTH = 480;
-export const CONTAINER_DEFAULT_HEIGHT = 240;
-export const CONTAINER_COLLAPSED_WIDTH = 240;
-/** Taille minimale d'un conteneur (redimensionnement) : un titre et une case */
-export const CONTAINER_MIN_WIDTH = PROCESS_NODE_WIDTH + 2 * LANE_PADDING;
-export const CONTAINER_MIN_HEIGHT = CONTAINER_HEADER_HEIGHT + PROCESS_NODE_HEIGHT + LANE_PADDING;
-
-/** Rectangles libres : taille choisie (ou par défaut) agrandie pour englober les membres ; sans place, empilés. */
-function computeContainerLayout(
-  sorted: ProcessLane[],
-  members: Array<{ x: number; y: number; laneId?: string | null }>,
-  collapsedIds: Set<string>,
-): LaneLayout {
-  let y = 0;
-  let bottom = 0;
-  let width = 0;
-  const out: LaneLayout['lanes'] = [];
-  for (const lane of sorted) {
-    const collapsed = collapsedIds.has(lane.id);
-    const own = members.filter((n) => n.laneId === lane.id);
-    const w = collapsed ? CONTAINER_COLLAPSED_WIDTH
-      : Math.max(lane.width ?? CONTAINER_DEFAULT_WIDTH, CONTAINER_MIN_WIDTH, ...own.map((n) => n.x + PROCESS_NODE_WIDTH + LANE_PADDING));
-    const h = collapsed ? LANE_COLLAPSED_HEIGHT
-      : Math.max(lane.height ?? CONTAINER_DEFAULT_HEIGHT, CONTAINER_MIN_HEIGHT, ...own.map((n) => n.y + PROCESS_NODE_HEIGHT + LANE_PADDING));
-    width = Math.max(width, w);
-    if (lane.x != null && lane.y != null) {
-      out.push({ id: lane.id, itemId: lane.itemId, x: lane.x, y: lane.y, height: h, width: w, collapsed });
-      continue;
-    }
-    out.push({ id: lane.id, itemId: lane.itemId, x: 0, y, height: h, width: w, collapsed });
-    bottom = y + h;
-    y = bottom + LANE_GAP;
-  }
   return { lanes: out, width, bottom };
 }
 

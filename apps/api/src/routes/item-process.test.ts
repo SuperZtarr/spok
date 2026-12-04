@@ -1,8 +1,8 @@
 /*
  * TNR du canevas d'un élément Process (routes/item-process.ts, 2026-11-21) : lecture (droits de la personne qui a posé,
  * rien de divulgué d'un élément indisponible, liens limités aux éléments montrés, réponses d'une Question), écritures
- * (contrôles d'une nouvelle place, « moins visible », couloirs, refus sans aucune écriture) ; Schéma (2026-12-03) :
- * regroupement en conteneurs, taille d'un conteneur.
+ * (contrôles d'une nouvelle place, « moins visible », couloirs, refus sans aucune écriture) ; Schéma : regroupement en
+ * conteneurs, drapeau et taille d'un conteneur sur la place (2026-12-04).
  * Droits simulés par utils/articleAccess.js (comme item-article.test.ts).
  */
 import { describe, it, expect, beforeEach, vi } from 'vitest'
@@ -57,7 +57,7 @@ describe('Process — canevas', () => {
       ])
       const res = await get()
       expect(res.statusCode).toBe(200)
-      expect(res.json().nodes).toEqual([{ itemId: 'secret', x: 1, y: 2, laneId: null, available: false, item: null }])
+      expect(res.json().nodes).toEqual([{ itemId: 'secret', x: 1, y: 2, laneId: null, container: false, width: null, height: null, available: false, item: null }])
       expect(res.body).not.toContain('Titre secret')
       expect(res.body).not.toContain('priv')
     })
@@ -105,12 +105,15 @@ describe('Process — canevas', () => {
     it('Schéma (type SCHEMA) : même canevas, regroupement en conteneurs ; Process : couloirs', async () => {
       expect((await get()).json().grouping).toBe('lanes')
       prisma.item.findFirst.mockResolvedValue({ ...PROCESS, type: 'SCHEMA' })
-      prisma.processLane.findMany.mockResolvedValue([
-        { id: 'C1', itemId: 'a', position: 0, x: 10, y: 20, width: 600, height: 300, addedById: 'adder', item: item('a', SPACE) },
+      prisma.processNode.findMany.mockResolvedValue([
+        { itemId: 'a', x: 10, y: 20, laneId: null, container: true, width: 600, height: 300, addedById: 'adder', item: item('a', SPACE) },
+        { itemId: 'b', x: 30, y: 80, laneId: null, addedById: 'adder', item: item('b', SPACE, { parentId: 'a' }) },
       ])
       const view = (await get()).json()
       expect(view.grouping).toBe('containers')
-      expect(view.lanes[0]).toMatchObject({ id: 'C1', x: 10, y: 20, width: 600, height: 300 })
+      expect(view.nodes[0]).toMatchObject({ itemId: 'a', container: true, width: 600, height: 300 })
+      // parent montré : c'est lui qui fait office de conteneur côté canevas
+      expect(view.nodes[1]).toMatchObject({ container: false, width: null, height: null, item: { parentId: 'a' } })
     })
 
     it('élément qui n’est pas un Process, ou espace illisible → 404', async () => {
@@ -198,14 +201,14 @@ describe('Process — canevas', () => {
       expect(prisma.processLane.deleteMany).toHaveBeenCalledWith({ where: { id: 'L1', processId: 'proc' } })
     })
 
-    it('conteneur de Schéma : taille enregistrée avec la position, absente = inchangée', async () => {
+    it('conteneur de Schéma : drapeau et taille enregistrés avec la place, absents = inchangés', async () => {
       prisma.item.findFirst.mockResolvedValue({ ...PROCESS, type: 'SCHEMA' })
-      await app.inject({ method: 'PUT', url: url('/lanes/layout'), headers: auth(), payload: { lanes: [{ id: 'C1', x: 5, y: 6, width: 500, height: 280 }] } })
-      expect(prisma.processLane.updateMany).toHaveBeenCalledWith({ where: { id: 'C1', processId: 'proc' }, data: { x: 5, y: 6, width: 500, height: 280 } })
-      await app.inject({ method: 'PUT', url: url('/lanes/layout'), headers: auth(), payload: { lanes: [{ id: 'C1', x: 7, y: 8 }] } })
-      expect(prisma.processLane.updateMany).toHaveBeenLastCalledWith({ where: { id: 'C1', processId: 'proc' }, data: { x: 7, y: 8 } })
-      const bad = await app.inject({ method: 'PUT', url: url('/lanes/layout'), headers: auth(), payload: { lanes: [{ id: 'C1', x: 7, y: 8, width: -1 }] } })
-      expect(bad.statusCode).toBe(400)
+      prisma.processNode.findUnique.mockResolvedValue({ id: 'n1' })
+      await put('a', { x: 5, y: 6, container: true, width: 500, height: 280 })
+      expect(prisma.processNode.update).toHaveBeenLastCalledWith(expect.objectContaining({ data: { x: 5, y: 6, container: true, width: 500, height: 280 } }))
+      await put('a', { x: 7, y: 8 })
+      expect(prisma.processNode.update).toHaveBeenLastCalledWith(expect.objectContaining({ data: { x: 7, y: 8 } }))
+      expect((await put('a', { x: 7, y: 8, width: -1 })).statusCode).toBe(400)
     })
 
     it.each([

@@ -1,6 +1,7 @@
 /*
- * Process (type d'item PROCESS, 2026-11-21) et Schéma (SCHEMA, 2026-12-03 : mêmes tables, couloirs affichés en
- * conteneurs — grouping de la vue, tiré du registre des types via isCanvasType / canvasGrouping) : canevas d'éléments de tous espaces — places (process_item_nodes) et
+ * Process (type d'item PROCESS, 2026-11-21) et Schéma (SCHEMA, 2026-12-03 : mêmes tables, grouping 'containers' tiré du
+ * registre des types via isCanvasType / canvasGrouping — un parent posé entoure ses enfants posés ; container, width,
+ * height de la place ; le parent lui-même se change par la route de l'élément) : canevas d'éléments de tous espaces — places (process_item_nodes) et
  * couloirs (process_item_lanes) rattachés à l'élément Process, comme les blocs d'un Article. Remplace le process
  * unique par espace (routes/process-nodes.ts, supprimée ; données abandonnées sans reprise, accord Thomas).
  * Droits de lecture (règles de l'Article) :
@@ -13,7 +14,8 @@
  * verrouillé ; mode admin = OWNER via checkSpaceAccess.
  * GET /spaces/:spaceId/items/:id/process (itemProcessReadRoutes, authentification facultative) → ProcessCanvasView.
  * Écritures (itemProcessWriteRoutes, portée authentifiée d'itemsRoutes), toutes sous canEditProcess :
- * - PUT …/process/nodes/:itemId { x, y, laneId?, confirmLessVisible? } : pose ou déplace. Nouvelle place : 400 si
+ * - PUT …/process/nodes/:itemId { x, y, laneId?, container?, width?, height?, confirmLessVisible? } : pose ou déplace
+ *   (container / width / height : conteneur d'un Schéma, absents = inchangés). Nouvelle place : 400 si
  *   l'élément est le process lui-même, 403 s'il est illisible pour le demandeur (hors mode admin), 409 IS_LANE s'il est
  *   déjà un couloir, 409 LESS_VISIBLE s'il est moins visible que le process (sans confirmLessVisible). laneId : couloir
  *   du process (sinon 400) → x/y relatifs ; null → libre ; absent → inchangé.
@@ -22,8 +24,7 @@
  * - DELETE …/process/nodes/:itemId : retire du process (l'élément n'est pas supprimé), idempotent.
  * - POST …/process/lanes { itemId, confirmLessVisible? } : l'élément devient couloir (en dernier) et cesse d'être une
  *   place ; mêmes contrôles qu'une nouvelle place s'il n'était pas déjà posé ; 409 s'il est déjà couloir.
- * - PUT …/process/lanes/order { ids } ; PUT …/process/lanes/layout { lanes: [{ id, x, y, width?, height? }] } (x/y null =
- *   pile ; width/height = taille d'un conteneur de Schéma, absente = inchangée) ;
+ * - PUT …/process/lanes/order { ids } ; PUT …/process/lanes/layout { lanes: [{ id, x, y }] } (x/y null = pile) ;
  *   DELETE …/process/lanes/:laneId (places du couloir rendues libres via onDelete SetNull — le client convertit
  *   d'abord leurs coordonnées en absolu).
  * Mise en page : pas d'audit log (comme l'ancienne vue).
@@ -141,11 +142,11 @@ export async function loadProcessView(prisma: any, spaceId: string, processId: s
     canEditProcess: !process.lockedAt && (membership.role === 'OWNER' || membership.role === 'MEMBER') && !!readerId,
     nodes: nodeRows.map((n: any) => ({
       itemId: n.itemId, x: n.x, y: n.y, laneId: n.laneId ?? null,
+      container: !!n.container, width: n.width ?? null, height: n.height ?? null,
       available: !!resolved.get(n.itemId), item: resolved.get(n.itemId) ?? null,
     })),
     lanes: laneRows.map((l: any) => ({
       id: l.id, itemId: l.itemId, position: l.position, x: l.x ?? null, y: l.y ?? null,
-      width: l.width ?? null, height: l.height ?? null,
       available: !!resolved.get(l.itemId), item: resolved.get(l.itemId) ?? null,
     })),
     relations: relations.map((r: any) => ({ id: r.id, fromItemId: r.fromItemId, toItemId: r.toItemId, type: r.type, label: r.label ?? null })),
@@ -160,10 +161,15 @@ export const itemProcessReadRoutes: FastifyPluginAsync = async (fastify) => {
   });
 };
 
+const sizeSchema = z.number().finite().positive().max(20000).nullable().optional();
 const positionSchema = z.object({
   x: z.number().finite(),
   y: z.number().finite(),
   laneId: z.string().min(1).nullable().optional(),
+  // Schéma : conteneur même vide, taille choisie (absents = inchangés)
+  container: z.boolean().optional(),
+  width: sizeSchema,
+  height: sizeSchema,
   confirmLessVisible: z.boolean().optional(),
 });
 const bulkSchema = z.object({
@@ -174,16 +180,11 @@ const bulkSchema = z.object({
 const addLaneSchema = z.object({ itemId: z.string().min(1), confirmLessVisible: z.boolean().optional() });
 const laneOrderSchema = z.object({ ids: z.array(z.string().min(1)).max(500) });
 const laneLayoutSchema = z.object({
-  lanes: z.array(z.object({
-    id: z.string().min(1), x: z.number().finite().nullable(), y: z.number().finite().nullable(),
-    // Taille d'un conteneur (Schéma) : absente = inchangée, null = par défaut
-    width: z.number().finite().positive().max(20000).nullable().optional(),
-    height: z.number().finite().positive().max(20000).nullable().optional(),
-  })).max(500),
+  lanes: z.array(z.object({ id: z.string().min(1), x: z.number().finite().nullable(), y: z.number().finite().nullable() })).max(500),
 });
 
-const NODE_SELECT = { itemId: true, x: true, y: true, laneId: true } as const;
-const LANE_SELECT = { id: true, itemId: true, position: true, x: true, y: true, width: true, height: true } as const;
+const NODE_SELECT = { itemId: true, x: true, y: true, laneId: true, container: true, width: true, height: true } as const;
+const LANE_SELECT = { id: true, itemId: true, position: true, x: true, y: true } as const;
 
 type Params = { spaceId: string; id: string };
 type Ctx = { process: { id: string; spaceId: string }; userId: string };
@@ -244,9 +245,14 @@ export const itemProcessWriteRoutes: FastifyPluginAsync = async (fastify) => {
     const ctx = await requireProcessEditor(request, reply);
     if (!ctx) return reply;
     const { itemId } = request.params;
-    const { x, y, laneId, confirmLessVisible } = positionSchema.parse(request.body);
+    const { x, y, laneId, container, width, height, confirmLessVisible } = positionSchema.parse(request.body);
     if (laneId && !(await lanesBelong(ctx.process.id, [laneId]))) return reply.badRequest('Lane not found in process');
-    const lane = laneId === undefined ? {} : { laneId };
+    const lane = {
+      ...(laneId === undefined ? {} : { laneId }),
+      ...(container === undefined ? {} : { container }),
+      ...(width === undefined ? {} : { width }),
+      ...(height === undefined ? {} : { height }),
+    };
     const existing = await prisma.processNode.findUnique({ where: { processId_itemId: { processId: ctx.process.id, itemId } }, select: { id: true } });
     if (existing) {
       return prisma.processNode.update({ where: { id: existing.id }, data: { x, y, ...lane }, select: NODE_SELECT });
@@ -329,11 +335,10 @@ export const itemProcessWriteRoutes: FastifyPluginAsync = async (fastify) => {
     if (!ctx) return reply;
     const { lanes } = laneLayoutSchema.parse(request.body);
     await prisma.$transaction(async (tx: any) => {
-      for (const { id, x, y, width, height } of lanes) {
+      for (const { id, x, y } of lanes) {
         // x et y vont ensemble : un seul des deux à null remet le couloir dans la pile
         const free = x !== null && y !== null;
-        const size = { ...(width === undefined ? {} : { width }), ...(height === undefined ? {} : { height }) };
-        await tx.processLane.updateMany({ where: { id, processId: ctx.process.id }, data: free ? { x, y, ...size } : { x: null, y: null, ...size } });
+        await tx.processLane.updateMany({ where: { id, processId: ctx.process.id }, data: free ? { x, y } : { x: null, y: null } });
       }
     });
     return reply.status(204).send();

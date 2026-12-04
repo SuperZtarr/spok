@@ -8,9 +8,11 @@
  * (409 LESS_VISIBLE à confirmer par l'appelant, IS_LANE, 403) ; remove(itemId) retire du process (rien n'est supprimé) ;
  * placeMany(positions) enregistre plusieurs places existantes en un appel (Réorganiser).
  * Couloirs : addLane(itemId, confirm?) (promesse, mêmes erreurs) ; reorderLanes(ids) ; moveLanes([{ id, x, y }])
- * (x/y null = pile ; width/height = taille d'un conteneur de Schéma, 2026-12-03) ; removeLane(laneId, freed) rend d'abord ses membres libres aux coordonnées `freed` (absolues).
+ * (x/y null = pile) ; removeLane(laneId, freed) rend d'abord ses membres libres aux coordonnées `freed` (absolues).
  * Relations : createRelation / updateRelation / deleteRelation passent par l'espace de l'élément source (connu seulement
  * si le lecteur peut l'ouvrir, sourceSpaceId) — sans lui, rien n'est envoyé.
+ * Schéma (2026-12-04) : move / placeNew acceptent container / width / height (conteneur) ; reparent({ itemSpaceId, itemId,
+ * parentId, positions }) change le parent d'une case puis enregistre les places (promesse rejetée si refusé).
  * concretize({ itemSpaceId, itemId, data }) (Schéma) : change le type et les dates d'une case (promesse ; espace connu
  * seulement si le lecteur peut l'ouvrir).
  * Écritures optimistes pour les déplacements (cache mis à jour tout de suite, restauré en cas d'échec, resynchronisé).
@@ -22,17 +24,24 @@ import type { ProcessCanvasView } from '@spok/shared';
 import { itemsApi, processApi } from '../lib/api';
 
 export type CanvasPosition = { itemId: string; x: number; y: number; laneId?: string | null };
-/** width / height : taille d'un conteneur (Schéma) — absente = inchangée */
-type LaneMove = { id: string; x: number | null; y: number | null; width?: number | null; height?: number | null };
+/** Schéma : conteneur même vide, taille choisie (absents = inchangés) */
+export type ContainerAttrs = { container?: boolean; width?: number | null; height?: number | null };
+type LaneMove = { id: string; x: number | null; y: number | null };
 
-/** Applique des positions aux places existantes ; laneId absent = couloir conservé. */
-function applyPositions(view: ProcessCanvasView, positions: CanvasPosition[]): ProcessCanvasView {
+const attrsOf = (p: ContainerAttrs) => ({
+  ...(p.container === undefined ? {} : { container: p.container }),
+  ...(p.width === undefined ? {} : { width: p.width }),
+  ...(p.height === undefined ? {} : { height: p.height }),
+});
+
+/** Applique des positions aux places existantes ; laneId absent = couloir conservé ; attributs de conteneur absents = gardés. */
+function applyPositions(view: ProcessCanvasView, positions: Array<CanvasPosition & ContainerAttrs>): ProcessCanvasView {
   const byId = new Map(positions.map((p) => [p.itemId, p]));
   return {
     ...view,
     nodes: view.nodes.map((n) => {
       const p = byId.get(n.itemId);
-      return p ? { ...n, x: p.x, y: p.y, laneId: p.laneId === undefined ? n.laneId : p.laneId } : n;
+      return p ? { ...n, x: p.x, y: p.y, laneId: p.laneId === undefined ? n.laneId : p.laneId, ...attrsOf(p) } : n;
     }),
   };
 }
@@ -61,15 +70,15 @@ export function useProcessCanvas(spaceId: string | undefined, processId: string 
   const settle = () => queryClient.invalidateQueries({ queryKey });
 
   const moveMutation = useMutation({
-    mutationFn: (p: CanvasPosition) => processApi.place(spaceId!, processId!, p.itemId, { x: p.x, y: p.y, ...(p.laneId === undefined ? {} : { laneId: p.laneId }) }),
+    mutationFn: (p: CanvasPosition & ContainerAttrs) => processApi.place(spaceId!, processId!, p.itemId, { x: p.x, y: p.y, ...(p.laneId === undefined ? {} : { laneId: p.laneId }), ...attrsOf(p) }),
     onMutate: (p) => optimistic((prev) => applyPositions(prev, [p])),
     onError: rollback,
     onSettled: settle,
   });
 
   const placeNewMutation = useMutation({
-    mutationFn: (p: CanvasPosition & { confirmLessVisible?: boolean }) =>
-      processApi.place(spaceId!, processId!, p.itemId, { x: p.x, y: p.y, laneId: p.laneId ?? null, confirmLessVisible: p.confirmLessVisible }),
+    mutationFn: (p: CanvasPosition & ContainerAttrs & { confirmLessVisible?: boolean }) =>
+      processApi.place(spaceId!, processId!, p.itemId, { x: p.x, y: p.y, laneId: p.laneId ?? null, ...attrsOf(p), confirmLessVisible: p.confirmLessVisible }),
     onSettled: settle,
   });
 
@@ -109,7 +118,7 @@ export function useProcessCanvas(spaceId: string | undefined, processId: string 
       const moved = new Map(batch.map((b) => [b.id, b]));
       return optimistic((prev) => ({
         ...prev,
-        lanes: prev.lanes.map((l) => { const m = moved.get(l.id); return m ? { ...l, x: m.x, y: m.y, ...(m.width === undefined ? {} : { width: m.width }), ...(m.height === undefined ? {} : { height: m.height }) } : l; }),
+        lanes: prev.lanes.map((l) => { const m = moved.get(l.id); return m ? { ...l, x: m.x, y: m.y } : l; }),
       }));
     },
     onError: rollback,
@@ -147,6 +156,20 @@ export function useProcessCanvas(spaceId: string | undefined, processId: string 
       itemsApi.update(r.itemSpaceId, r.itemId, r.data as any),
     onSettled: settleRelations,
   });
+  // Schéma : changer le parent d'une case (dépôt dans / hors d'un conteneur), par la route de l'élément (droits, même
+  // espace, boucle, historique), puis enregistrer les places — rien n'est placé si le parent est refusé
+  const reparentMutation = useMutation({
+    mutationFn: async (r: { itemSpaceId: string; itemId: string; parentId: string | null; positions: CanvasPosition[] }) => {
+      await itemsApi.update(r.itemSpaceId, r.itemId, { parentId: r.parentId } as any);
+      if (r.positions.length) await processApi.placeMany(spaceId!, processId!, r.positions);
+    },
+    onMutate: (r) => optimistic((prev) => {
+      const next = applyPositions(prev, r.positions);
+      return { ...next, nodes: next.nodes.map((n) => (n.itemId === r.itemId && n.item ? { ...n, item: { ...n.item, parentId: r.parentId } } : n)) };
+    }),
+    onError: rollback,
+    onSettled: settleRelations,
+  });
   const deleteRelationMutation = useMutation({
     mutationFn: (r: { sourceSpaceId: string; itemId: string; relationId: string }) =>
       itemsApi.deleteRelation(r.sourceSpaceId, r.itemId, r.relationId),
@@ -166,9 +189,9 @@ export function useProcessCanvas(spaceId: string | undefined, processId: string 
     view: data,
     isLoading,
     isError,
-    move: useCallback((itemId: string, x: number, y: number, laneId?: string | null) => moveMutate({ itemId, x, y, laneId }), [moveMutate]),
-    placeNew: useCallback((itemId: string, x: number, y: number, laneId: string | null, confirmLessVisible?: boolean) =>
-      placeNewAsync({ itemId, x, y, laneId, confirmLessVisible }), [placeNewAsync]),
+    move: useCallback((itemId: string, x: number, y: number, laneId?: string | null, attrs: ContainerAttrs = {}) => moveMutate({ itemId, x, y, laneId, ...attrs }), [moveMutate]),
+    placeNew: useCallback((itemId: string, x: number, y: number, laneId: string | null, confirmLessVisible?: boolean, attrs: ContainerAttrs = {}) =>
+      placeNewAsync({ itemId, x, y, laneId, confirmLessVisible, ...attrs }), [placeNewAsync]),
     remove: useCallback((itemId: string) => removeMutate(itemId), [removeMutate]),
     placeMany: useCallback((batch: CanvasPosition[]) => placeManyMutate(batch), [placeManyMutate]),
     addLane: useCallback((itemId: string, confirmLessVisible?: boolean) => addLaneAsync({ itemId, confirmLessVisible }), [addLaneAsync]),
@@ -179,5 +202,6 @@ export function useProcessCanvas(spaceId: string | undefined, processId: string 
     updateRelation: updateRelationMutation.mutate,
     deleteRelation: deleteRelationMutation.mutate,
     concretize: concretizeMutation.mutateAsync,
+    reparent: reparentMutation.mutateAsync,
   };
 }

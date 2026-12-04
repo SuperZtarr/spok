@@ -34,11 +34,14 @@
  *   un couloir replié (préférence locale, localStorage process-collapsed-lanes:<process>) masque ses éléments et
  *   rattache leurs liens au couloir (endpointOverrides de buildProcessEdges) ; ses liens internes sont masqués.
  * Pas d'autre disposition automatique : hors ce bouton, la place choisie par l'utilisateur fait foi.
- * - Schéma (type SCHEMA, 2026-12-03 ; view.grouping = 'containers', registre des types) : même canevas, mais les
- *   couloirs deviennent des conteneurs (rectangles libres redimensionnables, taille enregistrée par moveLanes) — créé à
- *   la place de la case dont il vient ; pas de « Réorganiser en processus » ; menu ⋯ d'une case modifiable :
- *   « Concrétiser… » (ConcretizeDialog : type d'activité + dates, la case change de type sur place). Libellés selon
- *   le regroupement (couloir / conteneur, process / schéma) : hints de process.help.ts.
+ * - Schéma (type SCHEMA ; view.grouping = 'containers', registre des types) : même canevas, sans couloirs ni
+ *   « Réorganiser en processus ». Un parent posé est un conteneur qui entoure ses enfants posés (2026-12-04, synchronisé
+ *   dans les deux sens ; calcul : schema-utils.ts, nœud : SchemaContainerNode) : glisser une case dans un conteneur en
+ *   fait un enfant de son élément, la sortir sur le vide lui retire ce parent (reparent = route de l'élément : droits,
+ *   même espace, boucle ; sinon retour en place + message) ; poser un élément pose aussi ses descendants dedans
+ *   (placeDescendants) ; un conteneur déplacé emmène son contenu (places absolues enregistrées en un appel) ;
+ *   redimensionnable ; « Définir comme conteneur » = conteneur même vide. Menu ⋯ : « Concrétiser… » (ConcretizeDialog,
+ *   la case change de type sur place). Libellés (couloir / conteneur, process / schéma) : hints de process.help.ts.
  * « Réorganiser en processus » : violet, famille « réorganisation » de constants/actionColors (décision Thomas 2026-12-04).
  */
 import { matchesStatus, matchesType } from '../../lib/itemHighlight';
@@ -48,13 +51,13 @@ import {
   type Connection, type Edge, type NodeChange,
 } from '@xyflow/react';
 import '@xyflow/react/dist/style.css';
-import { CalendarCheck, Group, Rows3, Undo2, Wand2 } from 'lucide-react';
+import { CalendarCheck, Group, Rows3, Undo2, Wand2, X } from 'lucide-react';
 import { ACTION_BUTTON_CLASS } from '../../constants/actionColors';
 import { HelpHint } from '../../help/HelpHint';
 import { help as processHelp } from './help/process.help';
 import type { Item, SpaceReferentiels } from '@spok/shared';
 import { DEFAULT_REFERENTIELS, concretizeTargetTypes } from '@spok/shared';
-import { ApiError } from '../../lib/api';
+import { ApiError, itemsApi } from '../../lib/api';
 import { useProcessCanvas } from '../../hooks/useProcessCanvas';
 import { useTrackpadPinchZoom } from '../../hooks/useTrackpadPinchZoom';
 import type { ItemActionGroup } from '../ui/ItemActionMenu';
@@ -72,19 +75,24 @@ import { getStatusColor, tailwindBgToHex } from './mindmap-utils';
 import {
   buildProcessEdges, buildQuestionEdges, canvasItemOf, layoutAsProcess, computeLaneLayout, findLaneAt, assignEdgeChannels,
   placedFromView, unplacedItems,
-  PROCESS_NODE_WIDTH, PROCESS_NODE_HEIGHT, LANE_PADDING, CONTAINER_HEADER_HEIGHT, CONTAINER_MIN_WIDTH, CONTAINER_MIN_HEIGHT,
-  CONTAINER_DEFAULT_WIDTH, CONTAINER_DEFAULT_HEIGHT, type CanvasItem, type PlacedItem, type ProcessPosition, type NodeBox,
+  PROCESS_NODE_WIDTH, PROCESS_NODE_HEIGHT, type CanvasItem, type PlacedItem, type ProcessPosition, type NodeBox,
 } from './process-utils';
 import { ProcessNode, type ProcessFlowNode } from './ProcessNode';
 import { ProcessLaneNode, type ProcessLaneFlowNode } from './ProcessLaneNode';
 import { RelationEdge } from './RelationEdge';
 import { ProcessUnplacedPanel, PROCESS_DRAG_TYPE } from './ProcessUnplacedPanel';
 import { ConcretizeDialog } from './ConcretizeDialog';
+import { SchemaContainerNode, type SchemaContainerFlowNode } from './SchemaContainerNode';
+import {
+  computeSchemaLayout, boxesInDrawOrder, descendantsOf, findContainerAt, layoutSubtree, type SchemaBox,
+} from './schema-utils';
 
-const NODE_TYPES = { process: ProcessNode, lane: ProcessLaneNode };
+const NODE_TYPES = { process: ProcessNode, lane: ProcessLaneNode, container: SchemaContainerNode };
+/** Schéma : au plus tant de descendants posés d'un coup avec un élément */
+const MAX_DESCENDANTS = 100;
 // Arête partagée avec la MindMap : icône de commentaire + infobulle (ne pas la modifier ici, zone fragile MindMap)
 const EDGE_TYPES = { relation: RelationEdge };
-type CanvasNode = ProcessFlowNode | ProcessLaneFlowNode;
+type CanvasNode = ProcessFlowNode | ProcessLaneFlowNode | SchemaContainerFlowNode;
 const laneNodeId = (laneId: string) => `lane-${laneId}`;
 const PROCESS_MIN_ZOOM = 0.2;
 const PROCESS_MAX_ZOOM = 2;
@@ -137,7 +145,7 @@ function ProcessCanvas({
 }: ProcessViewProps) {
   const {
     view, isLoading, isError, move, placeNew, remove, placeMany, addLane, reorderLanes, removeLane, moveLanes,
-    createRelation, updateRelation, deleteRelation, concretize,
+    createRelation, updateRelation, deleteRelation, concretize, reparent,
   } = useProcessCanvas(spaceId, processId);
   // Schéma : regroupement en conteneurs (sinon couloirs de Process) — tiré du registre des types par l'API
   const containers = view?.grouping === 'containers';
@@ -154,10 +162,11 @@ function ProcessCanvas({
 
   const relations = useMemo(() => view?.relations ?? [], [view]);
   // Couloirs dans l'ordre d'empilement, avec l'élément qui les nomme
+  // Schéma : pas de couloir (un parent posé fait office de conteneur)
   const lanes = useMemo(
-    () => [...(view?.lanes ?? [])].sort((a, b) => a.position - b.position)
-      .map((l) => ({ id: l.id, itemId: l.itemId, position: l.position, x: l.x, y: l.y, width: l.width, height: l.height, item: canvasItemOf(l.itemId, l.item) })),
-    [view],
+    () => (containers ? [] : [...(view?.lanes ?? [])]).sort((a, b) => a.position - b.position)
+      .map((l) => ({ id: l.id, itemId: l.itemId, position: l.position, x: l.x, y: l.y, item: canvasItemOf(l.itemId, l.item) })),
+    [view, containers],
   );
   const placed = useMemo(() => placedFromView(view), [view]);
   const unplaced = useMemo(() => unplacedItems(spaceItems, view, processId), [spaceItems, view, processId]);
@@ -181,44 +190,64 @@ function ProcessCanvas({
     return next;
   }), [collapsedKey]);
 
-  const laneLayout = useMemo(
-    () => computeLaneLayout(lanes, placed, collapsedLaneIds, containers ? 'containers' : 'lanes'),
-    [lanes, placed, collapsedLaneIds, containers],
+  const laneLayout = useMemo(() => computeLaneLayout(lanes, placed, collapsedLaneIds), [lanes, placed, collapsedLaneIds]);
+  // Schéma : boîtes des parents en conteneurs (repli : même préférence locale, par id d'élément)
+  const schemaBoxes = useMemo(
+    () => (containers && view
+      ? computeSchemaLayout(view.nodes.map((n) => ({
+          id: n.itemId, parentId: n.item?.parentId ?? null, x: n.x, y: n.y, container: n.container, width: n.width, height: n.height,
+        })), collapsedLaneIds)
+      : new Map<string, SchemaBox>()),
+    [containers, view, collapsedLaneIds],
   );
   // Origine de chaque couloir sur le canevas (empilé ou déplacé) : les membres y sont relatifs
   const laneOriginById = useMemo(() => new Map(laneLayout.lanes.map((l) => [l.id, { x: l.x, y: l.y }])), [laneLayout]);
   const laneOrigin = useCallback((laneId: string | null | undefined) => (laneId && laneOriginById.get(laneId)) || { x: 0, y: 0 }, [laneOriginById]);
   const placedIds = useMemo(() => new Set(placed.map((p) => p.item.id)), [placed]);
   // Membres des couloirs repliés : masqués, leurs liens rattachés au couloir
-  const isHidden = useCallback((p: PlacedItem) => !!p.laneId && collapsedLaneIds.has(p.laneId), [collapsedLaneIds]);
+  const isHidden = useCallback((p: PlacedItem) => (containers
+    ? !!schemaBoxes.get(p.item.id)?.hidden
+    : !!p.laneId && collapsedLaneIds.has(p.laneId)), [containers, schemaBoxes, collapsedLaneIds]);
   // Extrémités de lien représentées par un couloir : son élément (sous-processus) et les membres d'un couloir replié
   const endpointOverrides = useMemo(() => {
     const map = new Map<string, string>(lanes.map((l) => [l.itemId, laneNodeId(l.id)]));
-    for (const p of placed) if (isHidden(p)) map.set(p.item.id, laneNodeId(p.laneId!));
+    for (const p of placed) {
+      if (!isHidden(p)) continue;
+      if (!containers) { map.set(p.item.id, laneNodeId(p.laneId!)); continue; }
+      // Schéma : le conteneur replié le plus haut qui l'englobe
+      let cur = schemaBoxes.get(p.item.id);
+      while (cur?.hidden && cur.parentId) cur = schemaBoxes.get(cur.parentId);
+      if (cur) map.set(p.item.id, cur.id);
+    }
     return map;
-  }, [lanes, placed, isHidden]);
+  }, [lanes, placed, isHidden, containers, schemaBoxes]);
   // Boîtes absolues des nœuds affichés (éléments et couloirs) : servent à donner une voie propre à chaque flèche
   const nodeBoxes = useMemo(() => {
     const boxes = new Map<string, NodeBox>();
     for (const l of laneLayout.lanes) boxes.set(laneNodeId(l.id), { x: l.x, y: l.y, width: l.width, height: l.height });
     const origin = new Map(laneLayout.lanes.map((l) => [l.id, l]));
+    if (containers) {
+      for (const b of schemaBoxes.values()) if (!b.hidden) boxes.set(b.id, { x: b.absX, y: b.absY, width: b.width, height: b.height });
+      return boxes;
+    }
     for (const p of placed) {
       if (isHidden(p)) continue;
       const o = p.laneId ? origin.get(p.laneId) : undefined;
       boxes.set(p.item.id, { x: p.x + (o?.x ?? 0), y: p.y + (o?.y ?? 0), width: PROCESS_NODE_WIDTH, height: PROCESS_NODE_HEIGHT });
     }
     return boxes;
-  }, [laneLayout, placed, isHidden]);
+  }, [laneLayout, placed, isHidden, containers, schemaBoxes]);
   const edges = useMemo(() => {
     const titleOf = (id: string) => itemById.get(id)?.title || 'Sans titre';
     const relationEdges = assignEdgeChannels(
       buildProcessEdges(relations, placedIds, endpointOverrides, titleOf),
       nodeBoxes,
-      (id) => !id.startsWith('lane-'), // un couloir englobe ses éléments : ce n'est pas un obstacle
+      // un couloir ou un conteneur englobe ses éléments : ce n'est pas un obstacle
+      (id) => !id.startsWith('lane-') && !schemaBoxes.get(id)?.isContainer,
     );
     const endpoint = (id: string) => endpointOverrides.get(id) ?? (placedIds.has(id) ? id : null);
     return [...relationEdges, ...buildQuestionEdges(placed, endpoint)];
-  }, [relations, placedIds, endpointOverrides, itemById, nodeBoxes, placed]);
+  }, [relations, placedIds, endpointOverrides, itemById, nodeBoxes, placed, schemaBoxes]);
 
   /** Position absolue (canevas) → position enregistrée : relative au couloir sous le centre du nœud, ou libre. */
   const toStored = useCallback((abs: { x: number; y: number }): { x: number; y: number; laneId: string | null } => {
@@ -236,27 +265,29 @@ function ProcessCanvas({
   // Pose d'un nouvel élément : « moins visible » → confirmation, autre refus → message
   // Case en cours de concrétisation (Schéma) : ConcretizeDialog
   const [concretizing, setConcretizing] = useState<CanvasItem | null>(null);
-  const [lessVisible, setLessVisible] = useState<{ itemId: string; x: number; y: number; laneId: string | null } | null>(null);
-  const tryPlaceNew = useCallback(async (itemId: string, x: number, y: number, laneId: string | null, confirm = false) => {
+  // retry : refait la pose confirmée (avec ses suites sur un schéma : parent, descendants)
+  const [lessVisible, setLessVisible] = useState<{ retry: () => Promise<boolean> } | null>(null);
+  const tryPlaceNew = useCallback(async (
+    itemId: string, x: number, y: number, laneId: string | null, confirm = false,
+    attrs: { container?: boolean } = {}, retry?: () => Promise<boolean>,
+  ) => {
     setNotice(null);
     try {
-      await placeNew(itemId, x, y, laneId, confirm);
+      await placeNew(itemId, x, y, laneId, confirm, attrs);
       return true;
     } catch (e) {
-      if (errorCode(e) === 'LESS_VISIBLE') { setLessVisible({ itemId, x, y, laneId }); return false; }
+      if (errorCode(e) === 'LESS_VISIBLE') {
+        setLessVisible({ retry: retry ?? (() => tryPlaceNew(itemId, x, y, laneId, true, attrs)) });
+        return false;
+      }
       setNotice(errorCode(e) === 'IS_LANE' ? PH.isLane : (e as Error).message);
       return false;
     }
   }, [placeNew]);
-  // Conteneur (Schéma) : créé là où était la case (sinon au centre de la vue), à la taille par défaut
-  const makeLane = useCallback((itemId: string, at?: { x: number; y: number }) => {
+  const makeLane = useCallback((itemId: string) => {
     setNotice(null);
-    addLane(itemId).then((lane: any) => {
-      if (containers && lane?.id && at) {
-        moveLanes([{ id: lane.id, x: at.x - LANE_PADDING, y: at.y - CONTAINER_HEADER_HEIGHT - LANE_PADDING, width: CONTAINER_DEFAULT_WIDTH, height: CONTAINER_DEFAULT_HEIGHT }]);
-      }
-    }).catch((e) => setNotice((e as Error).message));
-  }, [addLane, containers, moveLanes]);
+    addLane(itemId).catch((e) => setNotice((e as Error).message));
+  }, [addLane]);
 
   // Couloirs : Monter / Descendre / Retirer (membres rendus libres là où ils sont à l'écran)
   const moveLane = useCallback((laneId: string, delta: -1 | 1) => {
@@ -283,25 +314,10 @@ function ProcessCanvas({
     if (item?.canOpen) openRef.current(item, mode);
   }, [itemById]);
 
-  // Conteneur redimensionné : nouvelle place (bord gauche / haut) et taille, enregistrées ensemble
-  const resizeContainer = useCallback((laneId: string, box: { x: number; y: number; width: number; height: number }) => {
-    moveLanes([{ id: laneId, ...box }]);
-  }, [moveLanes]);
-  // Taille minimale d'un conteneur : englobe ses éléments
-  const containerMin = useCallback((laneId: string) => {
-    const own = placed.filter((p) => p.laneId === laneId);
-    return {
-      minWidth: Math.max(CONTAINER_MIN_WIDTH, ...own.map((p) => p.x + PROCESS_NODE_WIDTH + LANE_PADDING)),
-      minHeight: Math.max(CONTAINER_MIN_HEIGHT, ...own.map((p) => p.y + PROCESS_NODE_HEIGHT + LANE_PADDING)),
-    };
-  }, [placed]);
-
   const laneNodes = useMemo<ProcessLaneFlowNode[]>(() => laneLayout.lanes.map((l, index) => ({
     id: laneNodeId(l.id),
     type: 'lane',
     position: { x: l.x, y: l.y },
-    // Conteneur : taille portée par le nœud xyflow (le redimensionnement la modifie en direct)
-    ...(containers ? { width: l.width, height: l.height } : {}),
     // Déplaçable par son titre seulement (dragHandle) ; ses membres suivent (enfants xyflow)
     draggable: canEdit,
     dragHandle: '.process-lane-handle',
@@ -310,7 +326,7 @@ function ProcessCanvas({
     connectable: canEdit,
     // pointerEvents none : un nœud déplaçable capterait tous les clics ; la bande reste transparente (pan, double-clic),
     // seul son titre (pointer-events: auto) les reçoit
-    style: containers ? { pointerEvents: 'none' as const } : { width: l.width, height: l.height, pointerEvents: 'none' as const },
+    style: { width: l.width, height: l.height, pointerEvents: 'none' as const },
     data: {
       laneId: l.id, item: lanes.find((x) => x.id === l.id)!.item, width: l.width, height: l.height, colorIndex: index,
       canEdit, isFirst: index === 0, isLast: index === laneLayout.lanes.length - 1,
@@ -321,9 +337,8 @@ function ProcessCanvas({
       onMoveUp: (id: string) => moveLane(id, -1),
       onMoveDown: (id: string) => moveLane(id, 1),
       onRemove: removeLaneKeepingMembers,
-      ...(containers ? { container: true, ...containerMin(l.id), onResize: resizeContainer } : {}),
     },
-  })), [laneLayout, lanes, canEdit, placed, toggleLaneCollapse, openById, moveLane, removeLaneKeepingMembers, containers, containerMin, resizeContainer]);
+  })), [laneLayout, lanes, canEdit, placed, toggleLaneCollapse, openById, moveLane, removeLaneKeepingMembers]);
 
   const itemNodes = useMemo<ProcessFlowNode[]>(() => placed.filter((p) => !isHidden(p)).map(({ item, x, y, laneId }) => {
     const dimmed = (highlightType ? !matchesType(highlightType, item.type) : false)
@@ -332,14 +347,8 @@ function ProcessCanvas({
     const menuGroups: ItemActionGroup[] = [
       ...(item.canOpen ? [{ actions: [itemAction('read', () => openById(item.id, 'read'), { id: 'process-open' })] }] : []),
       ...(canEdit ? [{ actions: [
-        // Schéma : concrétiser une case modifiable qui n'est pas déjà une activité (Tâche, Projet…)
-        ...(containers && item.available && item.canEdit && item.spaceId && !concretizeTargetTypes().includes(item.type as never)
-          ? [{ id: 'schema-concretize', label: 'Concrétiser…', icon: CalendarCheck, onClick: () => setConcretizing(item) }] : []),
-        ...(item.available ? [{
-          id: 'process-lane', label: containers ? 'Définir comme conteneur' : 'Définir comme couloir', icon: containers ? Group : Rows3,
-          onClick: () => { const o = laneOrigin(laneId); makeLane(item.id, { x: x + o.x, y: y + o.y }); },
-        }] : []),
-        { id: 'process-remove', label: containers ? 'Retirer du schéma' : 'Retirer du process', icon: Undo2, onClick: () => remove(item.id) },
+        ...(item.available ? [{ id: 'process-lane', label: 'Définir comme couloir', icon: Rows3, onClick: () => makeLane(item.id) }] : []),
+        { id: 'process-remove', label: 'Retirer du process', icon: Undo2, onClick: () => remove(item.id) },
       ] }] : []),
     ];
     return {
@@ -352,10 +361,98 @@ function ProcessCanvas({
         statusHex: tailwindBgToHex(getStatusColor(item.status ?? undefined, statuses)),
       },
     };
-  }), [placed, isHidden, canEdit, highlightType, highlightStatus, searchMatchIds, statuses, remove, makeLane, openById, containers, laneOrigin]);
+  }), [placed, isHidden, canEdit, highlightType, highlightStatus, searchMatchIds, statuses, remove, makeLane, openById]);
 
-  // Les couloirs (groupes) doivent précéder leurs membres dans la liste xyflow
-  const derivedNodes = useMemo<CanvasNode[]>(() => [...laneNodes, ...itemNodes], [laneNodes, itemNodes]);
+
+  // ── Schéma : parents en conteneurs (2026-12-04) ──
+  /** Place enregistrée (absolue) d'un élément posé */
+  const storedPos = useCallback((id: string) => {
+    const n = view?.nodes.find((x) => x.itemId === id);
+    return n ? { x: n.x, y: n.y } : null;
+  }, [view]);
+  /** Places à enregistrer d'un sous-arbre décalé de (dx, dy) : place affichée (corrige une place de repli), ou
+   *  enregistrée pour un élément masqué par un repli */
+  const shiftedDescendants = useCallback((id: string, dx: number, dy: number) => descendantsOf(schemaBoxes, id).map((d) => {
+    const base = d.hidden ? storedPos(d.id) ?? { x: d.absX, y: d.absY } : { x: d.absX, y: d.absY };
+    return { itemId: d.id, x: base.x + dx, y: base.y + dy };
+  }), [schemaBoxes, storedPos]);
+  const removeFromSchema = useCallback((id: string) => {
+    // Le contenu reste à l'endroit où il est affiché, libre
+    const keep = shiftedDescendants(id, 0, 0);
+    if (keep.length) placeMany(keep);
+    remove(id);
+  }, [shiftedDescendants, placeMany, remove]);
+  const setContainerFlag = useCallback((id: string, container: boolean) => {
+    const p = storedPos(id);
+    if (p) move(id, p.x, p.y, undefined, { container });
+  }, [storedPos, move]);
+  // Conteneur redimensionné : boîte relative au conteneur parent (position xyflow) → place absolue + taille
+  const resizeSchemaContainer = useCallback((id: string, box: { x: number; y: number; width: number; height: number }) => {
+    const b = schemaBoxes.get(id);
+    const parent = b?.parentId ? schemaBoxes.get(b.parentId) : undefined;
+    move(id, (parent?.absX ?? 0) + box.x, (parent?.absY ?? 0) + box.y, undefined, { width: box.width, height: box.height });
+  }, [schemaBoxes, move]);
+
+  const schemaNodes = useMemo<CanvasNode[]>(() => {
+    if (!containers) return [];
+    const placedById = new Map(placed.map((p) => [p.item.id, p.item]));
+    const out: CanvasNode[] = [];
+    for (const b of boxesInDrawOrder(schemaBoxes)) {
+      const item = placedById.get(b.id);
+      if (!item || b.hidden) continue;
+      const dimmed = (highlightType ? !matchesType(highlightType, item.type) : false)
+        || (highlightStatus ? !matchesStatus(highlightStatus, item.status ?? undefined) : false)
+        || (searchMatchIds ? !searchMatchIds.has(item.id) : false);
+      const kids = descendantsOf(schemaBoxes, b.id);
+      const canConcretize = item.available && item.canEdit && !!item.spaceId && !concretizeTargetTypes().includes(item.type as never);
+      const menuGroups: ItemActionGroup[] = [
+        ...(item.canOpen ? [{ actions: [itemAction('read', () => openById(item.id, 'read'), { id: 'process-open' })] }] : []),
+        ...(canEdit ? [{ actions: [
+          ...(canConcretize ? [{ id: 'schema-concretize', label: 'Concrétiser…', icon: CalendarCheck, onClick: () => setConcretizing(item) }] : []),
+          ...(!b.isContainer && item.available
+            ? [{ id: 'schema-container', label: 'Définir comme conteneur', icon: Group, onClick: () => setContainerFlag(item.id, true) }] : []),
+          // Conteneur vide marqué à la main : redevient une case
+          ...(b.isContainer && kids.length === 0
+            ? [{ id: 'schema-uncontainer', label: 'Ne plus être un conteneur', icon: X, onClick: () => setContainerFlag(item.id, false) }] : []),
+          { id: 'process-remove', label: 'Retirer du schéma', icon: Undo2, onClick: () => removeFromSchema(item.id) },
+        ] }] : []),
+      ];
+      const common = { id: b.id, position: { x: b.relX, y: b.relY }, ...(b.parentId ? { parentId: b.parentId } : {}) };
+      if (b.isContainer) {
+        out.push({
+          ...common,
+          type: 'container',
+          width: b.width,
+          height: b.height,
+          draggable: canEdit,
+          dragHandle: '.schema-container-handle',
+          selectable: false,
+          connectable: canEdit,
+          // Corps transparent aux clics (pan, double-clic) ; titre et poignées les réactivent
+          style: { pointerEvents: 'none' as const },
+          data: {
+            item, depth: b.depth, canEdit: canEdit && item.available, collapsed: b.collapsed, memberCount: kids.length, dimmed,
+            menuGroups, minWidth: b.minWidth, minHeight: b.minHeight,
+            onToggleCollapse: toggleLaneCollapse, onOpen: (id: string) => openById(id), onResize: resizeSchemaContainer,
+          },
+        } as SchemaContainerFlowNode);
+      } else {
+        out.push({
+          ...common,
+          type: 'process',
+          data: { item, dimmed, canEdit: canEdit && item.available, menuGroups, statusHex: tailwindBgToHex(getStatusColor(item.status ?? undefined, statuses)) },
+        } as ProcessFlowNode);
+      }
+    }
+    return out;
+  }, [containers, placed, schemaBoxes, highlightType, highlightStatus, searchMatchIds, canEdit, statuses, openById, setContainerFlag,
+    removeFromSchema, toggleLaneCollapse, resizeSchemaContainer]);
+
+  // Les couloirs (groupes) doivent précéder leurs membres dans la liste xyflow (Schéma : conteneur avant son contenu)
+  const derivedNodes = useMemo<CanvasNode[]>(
+    () => (containers ? schemaNodes : [...laneNodes, ...itemNodes]),
+    [containers, schemaNodes, laneNodes, itemNodes],
+  );
   const [nodes, setNodes, onNodesChangeBase] = useNodesState<CanvasNode>(derivedNodes);
   useEffect(() => { setNodes(derivedNodes); }, [derivedNodes, setNodes]);
   const onNodesChange = useCallback((changes: NodeChange<CanvasNode>[]) => {
@@ -365,7 +462,32 @@ function ProcessCanvas({
 
   // Fin de glisser : le couloir sous le centre du nœud le reçoit (x/y relatifs), sinon il devient libre
   // Couloir glissé par son titre : nouvelle position libre (ses membres, relatifs, suivent)
+  // Schéma : le conteneur le plus profond sous la case glissée devient son parent (la sortir sur le vide le retire) ;
+  // un conteneur emmène son contenu. Refus (droits, autre espace, boucle) → retour en place et message.
+  const schemaDragStop = useCallback((node: CanvasNode) => {
+    const box = schemaBoxes.get(node.id);
+    if (!box) return;
+    const parentBox = box.parentId ? schemaBoxes.get(box.parentId) : undefined;
+    const absX = (parentBox?.absX ?? 0) + node.position.x;
+    const absY = (parentBox?.absY ?? 0) + node.position.y;
+    const positions = [{ itemId: node.id, x: absX, y: absY }, ...shiftedDescendants(node.id, absX - box.absX, absY - box.absY)];
+    const exclude = new Set(positions.map((p) => p.itemId));
+    const target = findContainerAt(schemaBoxes, {
+      x: absX + Math.min(box.width, PROCESS_NODE_WIDTH) / 2, y: absY + Math.min(box.height, PROCESS_NODE_HEIGHT) / 2,
+    }, exclude);
+    if (target === box.parentId) { placeMany(positions); return; }
+    const refuse = (message: string) => { setNotice(message); setNodes(derivedNodes); };
+    const item = itemById.get(node.id);
+    const targetItem = target ? itemById.get(target) : null;
+    if (!item?.canEdit || !item.spaceId) { refuse(PH.reparentNoRight); return; }
+    if (targetItem && targetItem.spaceId !== item.spaceId) { refuse(PH.reparentOtherSpace); return; }
+    setNotice(null);
+    reparent({ itemSpaceId: item.spaceId, itemId: node.id, parentId: target, positions })
+      .catch((e) => refuse(`${PH.reparentRefused} ${(e as Error).message}`));
+  }, [schemaBoxes, shiftedDescendants, placeMany, itemById, reparent, setNodes, derivedNodes]);
+
   const onNodeDragStop = useCallback((_e: unknown, node: CanvasNode) => {
+    if (containers) { schemaDragStop(node); return; }
     if (node.type === 'lane') {
       moveLanes([{ id: node.id.replace(/^lane-/, ''), x: node.position.x, y: node.position.y }]);
       return;
@@ -373,7 +495,44 @@ function ProcessCanvas({
     const o = laneOrigin(node.parentId?.replace(/^lane-/, ''));
     const stored = toStored({ x: node.position.x + o.x, y: node.position.y + o.y });
     move(node.id, stored.x, stored.y, stored.laneId);
-  }, [move, toStored, laneOrigin, moveLanes]);
+  }, [move, toStored, laneOrigin, moveLanes, containers, schemaDragStop]);
+
+  // Schéma : pose les descendants non posés d'un élément, empilés dans lui (layoutSubtree), au plus MAX_DESCENDANTS
+  const placeDescendants = useCallback(async (rootId: string, rootSpaceId: string, at: { x: number; y: number }) => {
+    const items = rootSpaceId === spaceId ? spaceItems : (await itemsApi.list(rootSpaceId, { pageSize: 1000 })).data;
+    if (!items.some((i) => i.parentId === rootId)) return;
+    const kidsOf = (id: string) => items.filter((i) => i.parentId === id && !takenIds.has(i.id)).map((i) => i.id);
+    const plan = layoutSubtree(rootId, at.x, at.y, kidsOf);
+    for (const p of plan.slice(0, MAX_DESCENDANTS)) {
+      // Même espace que l'élément posé (déjà accepté) : pas de nouvelle confirmation « moins visible »
+      await placeNew(p.id, p.x, p.y, null, true).catch(() => undefined);
+    }
+    if (plan.length > MAX_DESCENDANTS) setNotice(PH.descendantsCapped);
+  }, [spaceId, spaceItems, takenIds, placeNew]);
+
+  /**
+   * Pose d'un nouvel élément au point absolu `at` (coin haut-gauche d'une case). Process : dans le couloir sous son
+   * centre. Schéma : dans le conteneur sous son centre (il en devient l'enfant, s'il est du même espace), puis ses
+   * descendants posés dedans. itemSpaceId : espace de l'élément s'il est connu (sinon celui du process).
+   */
+  const placeAt = useCallback(async (itemId: string, at: { x: number; y: number }, opts: { container?: boolean; itemSpaceId?: string } = {}, confirm = false): Promise<boolean> => {
+    if (!containers) {
+      const stored = toStored(at);
+      return tryPlaceNew(itemId, stored.x, stored.y, stored.laneId, confirm);
+    }
+    const attrs = opts.container ? { container: true } : {};
+    const ok = await tryPlaceNew(itemId, at.x, at.y, null, confirm, attrs, () => placeAt(itemId, at, opts, true));
+    if (!ok) return false;
+    const itemSpaceId = opts.itemSpaceId ?? spaceId;
+    const target = findContainerAt(schemaBoxes, { x: at.x + PROCESS_NODE_WIDTH / 2, y: at.y + PROCESS_NODE_HEIGHT / 2 });
+    const targetItem = target ? itemById.get(target) : null;
+    if (target && targetItem) {
+      if (targetItem.spaceId !== itemSpaceId) setNotice(PH.reparentOtherSpace);
+      else await reparent({ itemSpaceId, itemId, parentId: target, positions: [] }).catch((e) => setNotice(`${PH.reparentRefused} ${(e as Error).message}`));
+    }
+    await placeDescendants(itemId, itemSpaceId, at);
+    return true;
+  }, [containers, toStored, tryPlaceNew, spaceId, schemaBoxes, itemById, reparent, placeDescendants]);
 
   // Dépôt d'un élément glissé depuis le panneau
   const onDragOver = useCallback((e: React.DragEvent) => {
@@ -386,20 +545,19 @@ function ProcessCanvas({
     if (!canEdit || !itemId) return;
     e.preventDefault();
     const pos = screenToFlowPosition({ x: e.clientX, y: e.clientY });
-    const stored = toStored({ x: pos.x - PROCESS_NODE_WIDTH / 2, y: pos.y - PROCESS_NODE_HEIGHT / 2 });
-    void tryPlaceNew(itemId, stored.x, stored.y, stored.laneId);
-  }, [canEdit, tryPlaceNew, screenToFlowPosition, toStored]);
+    void placeAt(itemId, { x: pos.x - PROCESS_NODE_WIDTH / 2, y: pos.y - PROCESS_NODE_HEIGHT / 2 });
+  }, [canEdit, placeAt, screenToFlowPosition]);
 
   // Double-clic sur le vide ou dans un couloir : nouvel élément posé au point cliqué (dans le couloir le cas échéant)
   const onCanvasDoubleClick = useCallback(async (e: React.MouseEvent) => {
     if (!canEdit || !onCreateNote) return;
     const target = e.target as HTMLElement;
-    if (!target.classList.contains('react-flow__pane') && !target.closest('[data-lane-body]')) return;
+    // Vide, couloir ou conteneur (sur un schéma, l'élément créé devient l'enfant du conteneur)
+    if (!target.classList.contains('react-flow__pane') && !target.closest('[data-lane-body]') && !target.closest('[data-schema-container-body]')) return;
     const pos = screenToFlowPosition({ x: e.clientX, y: e.clientY });
-    const stored = toStored(pos);
     const created = await onCreateNote();
-    void tryPlaceNew(created.id, stored.x, stored.y, stored.laneId);
-  }, [canEdit, onCreateNote, tryPlaceNew, screenToFlowPosition, toStored]);
+    void placeAt(created.id, pos);
+  }, [canEdit, onCreateNote, placeAt, screenToFlowPosition]);
 
   // « Ajouter d'un autre espace » : élément choisi posé au centre de la vue (libre ou dans le couloir sous ce point)
   const [pickerOpen, setPickerOpen] = useState(false);
@@ -409,11 +567,9 @@ function ProcessCanvas({
     const pos = rect ? screenToFlowPosition({ x: rect.left + rect.width / 2, y: rect.top + rect.height / 2 }) : { x: 0, y: 0 };
     return { x: pos.x - PROCESS_NODE_WIDTH / 2, y: pos.y - PROCESS_NODE_HEIGHT / 2 };
   }, [screenToFlowPosition]);
-  const centerOfView = useCallback(() => toStored(absoluteCenter()), [absoluteCenter, toStored]);
-  const pickElsewhere = useCallback(async (itemId: string) => {
-    const at = centerOfView();
-    if (await tryPlaceNew(itemId, at.x, at.y, at.laneId)) setPickerOpen(false);
-  }, [centerOfView, tryPlaceNew]);
+  const pickElsewhere = useCallback(async (itemId: string, itemSpaceId?: string) => {
+    if (await placeAt(itemId, absoluteCenter(), { itemSpaceId })) setPickerOpen(false);
+  }, [absoluteCenter, placeAt]);
 
   // « Réorganiser en processus » : seule disposition automatique, appliquée directement (décision Thomas 2026-10-21 :
   // pas de confirmation) ; remplace la disposition partagée
@@ -524,9 +680,10 @@ function ProcessCanvas({
           <ProcessUnplacedPanel
             items={unplaced}
             canEdit={canEdit}
-            onAdd={(id) => { const at = centerOfView(); void tryPlaceNew(id, at.x, at.y, at.laneId); }}
-            onAddText={onCreateNote ? async () => { const at = centerOfView(); const created = await onCreateNote(); void tryPlaceNew(created.id, at.x, at.y, at.laneId); } : undefined}
-            onMakeLane={(id) => makeLane(id, absoluteCenter())}
+            onAdd={(id) => { void placeAt(id, absoluteCenter()); }}
+            onAddText={onCreateNote ? async () => { const created = await onCreateNote(); void placeAt(created.id, absoluteCenter()); } : undefined}
+            // Schéma : conteneur posé au centre (vide ou avec ses descendants) ; Process : couloir
+            onMakeLane={(id) => { if (containers) void placeAt(id, absoluteCenter(), { container: true }); else makeLane(id); }}
             containers={containers}
             onSearchElsewhere={() => setPickerOpen(true)}
           />
@@ -584,7 +741,7 @@ function ProcessCanvas({
           excludeIds={takenIds}
           actionLabel="Poser"
           autoFocus
-          onPick={(hit) => pickElsewhere(hit.id)}
+          onPick={(hit) => pickElsewhere(hit.id, (hit as { spaceId?: string }).spaceId)}
         />
       </Modal>
       <ConfirmModal
@@ -594,7 +751,7 @@ function ProcessCanvas({
           if (!lessVisible) return;
           const p = lessVisible;
           setLessVisible(null);
-          void tryPlaceNew(p.itemId, p.x, p.y, p.laneId, true).then((ok) => { if (ok) setPickerOpen(false); });
+          void p.retry().then((ok) => { if (ok) setPickerOpen(false); });
         }}
         title="Élément moins visible"
         message={PH.lessVisible}

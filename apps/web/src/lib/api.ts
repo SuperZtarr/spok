@@ -1056,7 +1056,7 @@ export const communitiesApi = {
     }),
 };
 
-// Canevas (types Process et Schéma) : places et couloirs / conteneurs (routes/item-process.ts) ; layoutLanes : width/height = taille d'un conteneur
+// Canevas (types Process et Schéma) : places et couloirs (routes/item-process.ts) ; place : container / width / height = conteneur d'un Schéma
 type ProcessNodePosition = { itemId: string; x: number; y: number; laneId?: string | null };
 type ProcessLaneRow = { id: string; itemId: string; position: number; x?: number | null; y?: number | null };
 
@@ -1175,7 +1175,7 @@ export const processApi = {
 
   // laneId : couloir (x/y relatifs), null = libre (x/y absolus), absent = couloir inchangé.
   // Nouvelle place : ApiError 409 LESS_VISIBLE → confirmer puis renvoyer confirmLessVisible ; 409 IS_LANE ; 403 illisible
-  place: (spaceId: string, processId: string, itemId: string, p: { x: number; y: number; laneId?: string | null; confirmLessVisible?: boolean }) =>
+  place: (spaceId: string, processId: string, itemId: string, p: { x: number; y: number; laneId?: string | null; container?: boolean; width?: number | null; height?: number | null; confirmLessVisible?: boolean }) =>
     fetchApi<ProcessNodePosition>(`/spaces/${spaceId}/items/${processId}/process/nodes/${itemId}`, { method: 'PUT', body: JSON.stringify(p) }),
 
   remove: (spaceId: string, processId: string, itemId: string) =>
@@ -1193,7 +1193,7 @@ export const processApi = {
     fetchApi<void>(`/spaces/${spaceId}/items/${processId}/process/lanes/order`, { method: 'PUT', body: JSON.stringify({ ids }) }),
 
   // Position libre des couloirs (x/y null = remis dans la pile)
-  layoutLanes: (spaceId: string, processId: string, lanes: Array<{ id: string; x: number | null; y: number | null; width?: number | null; height?: number | null }>) =>
+  layoutLanes: (spaceId: string, processId: string, lanes: Array<{ id: string; x: number | null; y: number | null }>) =>
     fetchApi<void>(`/spaces/${spaceId}/items/${processId}/process/lanes/layout`, { method: 'PUT', body: JSON.stringify({ lanes }) }),
 
   deleteLane: (spaceId: string, processId: string, laneId: string) =>
@@ -2459,8 +2459,9 @@ export const liveSessionsApi = {
   addToAgenda: (id: string, sourceItemId: string, sourceSpaceId?: string, includeChildren = false) =>
     fetchApi<LiveAgendaItem[]>(`/live-sessions/${id}/agenda`, { method: 'POST', body: JSON.stringify({ sourceItemId, sourceSpaceId, includeChildren }) }),
   /** Ajout groupé d'éléments de l'espace parent en fin de préparation (panneau Préparation → « Ajouter des éléments »). */
-  addToAgendaBulk: (id: string, items: Array<{ sourceItemId: string; includeChildren?: boolean }>) =>
-    fetchApi<LiveAgendaItem[]>(`/live-sessions/${id}/agenda/bulk`, { method: 'POST', body: JSON.stringify({ items }) }),
+  /** Ajout groupé ; sourceSpaceId = espace des éléments (absent = espace parent de la séance, 2026-12-04). */
+  addToAgendaBulk: (id: string, items: Array<{ sourceItemId: string; includeChildren?: boolean }>, sourceSpaceId?: string) =>
+    fetchApi<LiveAgendaItem[]>(`/live-sessions/${id}/agenda/bulk`, { method: 'POST', body: JSON.stringify({ items, sourceSpaceId }) }),
   sourceChildren: (id: string, sourceItemId: string) =>
     fetchApi<{ count: number }>(`/live-sessions/${id}/source-children?sourceItemId=${encodeURIComponent(sourceItemId)}`),
   removeFromAgenda: (id: string, agendaId: string) =>
