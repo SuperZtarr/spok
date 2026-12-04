@@ -14,6 +14,7 @@
  * - pastille glissée sur une carte → ce tag ajouté à l'élément (à toute la sélection si la carte est cochée) ;
  * - carte glissée sur une colonne de tag → tag ajouté (elle reste dans sa colonne d'origine) ; sur « Sans tag » → tag
  *   de la colonne d'origine retiré ; carte cochée → même effet sur toute la sélection ;
+ * - Interrupteur « Tags vides » (HideEmptyColumnsToggle / ViewToggle, activé = colonnes vides affichées, 2026-12-04).
  * - × d'une carte → tag de sa colonne retiré ; barre de sélection → Ajouter un tag / Retirer un tag / Désélectionner.
  * Accès visibles : cases à cocher, ×, barre de sélection — le glisser n'est jamais le seul moyen.
  * Props clés :
@@ -54,7 +55,8 @@ import { SpaceExportButton } from '../SpaceExportButton';
 import { EmptyHelp } from '../../help/EmptyHelp';
 import { HelpHint } from '../../help/HelpHint';
 import { help as tagsHelp } from './help/tags.help';
-import { KANBAN_COLUMN_CLASS, HideEmptyColumnsToggle, cardFrameClass, statusColorOf, useHideEmptyColumns, visibleColumns } from './kanbanBoard';
+import { KANBAN_COLUMN_CLASS, HideEmptyColumnsToggle, useHideEmptyColumns, visibleColumns } from './kanbanBoard';
+import { cardFrameClass, statusColorOf } from '../../lib/cardFrame';
 import { groupTagsByScope } from '../../lib/tagScope';
 
 /** Identifiant de la colonne « Sans tag » */
@@ -415,7 +417,7 @@ export function TagsView({
     <div className="flex flex-col h-full overflow-hidden">
       <div id="view-header" data-devzone="contenu-barre-vue" className="flex items-center gap-2 px-2 py-1 border-b border-border bg-background flex-shrink-0">
         <span data-tour="tags-masquer">
-          <HideEmptyColumnsToggle checked={hideEmpty} onChange={setHideEmpty} hint={tagsHelp.hints?.hideEmpty} label="Masquer les tags vides" />
+          <HideEmptyColumnsToggle checked={hideEmpty} onChange={setHideEmpty} hint={tagsHelp.hints?.hideEmpty} label="Tags vides" />
         </span>
         <div className="flex-1" />
         <ViewHelpButton viewMode="tags" onStartTour={onStartTour} pulse={pulseHelp} />

@@ -5,7 +5,8 @@ import { useState, useMemo, useCallback } from 'react';
 import { SpaceExportButton } from '../SpaceExportButton';
 import { ViewHelpButton } from '../ViewHelpButton';
 import { help as priorityHelp } from './help/priority.help';
-import { KANBAN_COLUMN_CLASS, HideEmptyColumnsToggle, cardFrameClass, statusColorOf, useHideEmptyColumns, visibleColumns } from './kanbanBoard';
+import { KANBAN_COLUMN_CLASS, HideEmptyColumnsToggle, useHideEmptyColumns, visibleColumns } from './kanbanBoard';
+import { cardFrameClass, statusColorOf } from '../../lib/cardFrame';
 import {
   DndContext,
   DragOverlay,

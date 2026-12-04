@@ -33,7 +33,8 @@ import { stripMarkup } from '../../lib/bbcode';
 import { EmptyHelp } from '../../help/EmptyHelp';
 import { coverOf } from '../../lib/itemFace';
 import { help as typesHelp } from './help/types.help';
-import { KANBAN_COLUMN_CLASS, HideEmptyColumnsToggle, cardFrameClass, useHideEmptyColumns, visibleColumns } from './kanbanBoard';
+import { KANBAN_COLUMN_CLASS, HideEmptyColumnsToggle, useHideEmptyColumns, visibleColumns } from './kanbanBoard';
+import { cardFrameClass } from '../../lib/cardFrame';
 
 interface PortalGroup {
   spaceId: string;

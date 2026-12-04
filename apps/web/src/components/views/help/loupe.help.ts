@@ -20,7 +20,7 @@ const elements: HelpElements = {
   vignette: {
     title: 'Un élément',
     short: 'Survolez pour l\'agrandir, cliquez pour figer, recliquez pour ouvrir la fiche.',
-    text: 'Le survol l\'agrandit, avec ses éléments liés à mi-taille. Un clic fige le zoom ; un nouveau clic sur l\'élément figé ouvre sa fiche ; un clic sur un élément lié avance d\'un pas. « Libérer le zoom » ou Échap rendent le survol sans perdre le chemin ; un clic sur le fond revient au départ. Zoom figé, le survol d\'un autre élément l\'agrandit seulement le temps de le lire. Plus une vignette est grande, plus elle en dit, comme dans les autres vues : au repos, une ligne (miniature, titre, l\'essentiel, pastilles des contenus) ; à mi-taille, une carte (tout ce qui est renseigné : statut, dates, échéance, assigné ; début de la description, tags) ; agrandie, en plus le type, la durée, le nombre d\'enfants et de relations, avec un bouton « Ouvrir » pour le premier fichier ou lien et le menu ⋮. Au repos, la taille d\'une vignette dit l\'importance de l\'élément dans son espace (contenus, enfants, relations, priorité, éléments assemblés pour un article) : le plus riche de l\'espace est trois fois plus grand que le moins riche, les autres entre les deux ; assez grande, sa vignette montre déjà son contenu (statut, dates, extrait, pastilles) ; agrandi, il reprend la taille commune.',
+    text: 'Le survol l\'agrandit, avec ses éléments liés à mi-taille. Un clic fige le zoom ; un nouveau clic sur l\'élément figé ouvre sa fiche ; un clic sur un élément lié avance d\'un pas. « Libérer le zoom » ou Échap rendent le survol sans perdre le chemin ; un clic sur le fond revient au départ. Zoom figé, le survol d\'un autre élément l\'agrandit seulement le temps de le lire. Plus une vignette est grande, plus elle en dit, comme dans les autres vues : au repos, une ligne (miniature, titre, l\'essentiel, pastilles des contenus) ; à mi-taille, une carte (tout ce qui est renseigné : statut, dates, échéance, assigné ; début de la description, tags) ; agrandie, en plus le type, la durée, le nombre d\'enfants et de relations, avec un bouton « Ouvrir » pour le premier fichier ou lien et le menu ⋮. Au repos, la taille d\'une vignette dit l\'importance de l\'élément dans son espace (contenus, enfants, relations, priorité, éléments assemblés pour un article) : le plus riche de l\'espace est trois fois plus grand que le moins riche, les autres entre les deux ; assez grande, sa vignette montre déjà son contenu (statut, dates, extrait, pastilles) ; agrandi, il reprend la taille commune. Ses couleurs suivent la règle des vignettes des autres vues : le contour dit la priorité (rouge, orange, bleu ; gris sans priorité), le fond teinté dit le statut ; un contour en pointillés signale un élément d\'un autre espace.',
     target: '[data-tour="loupe-node"]',
     side: 'right',
     changes: [
@@ -38,7 +38,7 @@ const elements: HelpElements = {
     side: 'bottom',
   },
   fit: {
-    title: 'Ajuster',
+    title: 'Tout voir',
     short: 'Recadre la carte pour que tous les éléments affichés tiennent à l\'écran. Aucune donnée n\'est modifiée.',
     text: 'Recadre la carte pour que tous les éléments affichés tiennent à l\'écran, et rétablit le recadrage automatique quand la fenêtre change de taille.',
     target: '[data-tour="loupe-fit"]',

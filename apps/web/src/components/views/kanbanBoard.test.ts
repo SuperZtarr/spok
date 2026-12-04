@@ -1,9 +1,11 @@
-/* Tests des règles communes des vues en colonnes (kanbanBoard.tsx) : colonnes vides masquées, cadre des cartes
+/* Tests des règles communes des vues en colonnes (kanbanBoard.tsx) : colonnes vides masquées, et du cadre des vignettes
+ * (lib/cardFrame.ts, partagé avec la Loupe)
  * (contour = priorité, fond = statut), cohérence des teintes avec la palette des référentiels. */
 import { describe, expect, it } from 'vitest';
 import { BADGE_COLOR_OPTIONS, BORDER_COLOR_OPTIONS, DEFAULT_REFERENTIELS } from '@spok/shared';
 import { PRIORITIES } from '../../constants/ui';
-import { STATUS_TINTS, cardFrameClass, statusColorOf, statusTint, visibleColumns } from './kanbanBoard';
+import { visibleColumns } from './kanbanBoard';
+import { STATUS_TINTS, cardFrameClass, statusColorOf, statusTint } from '../../lib/cardFrame';
 
 describe('visibleColumns', () => {
   const cols = ['a', 'b', 'c'];
