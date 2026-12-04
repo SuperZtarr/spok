@@ -8,7 +8,7 @@
  * Compte-rendu : session.reportItemId (posé par les événements ended/report) ; generateReport() le crée ou le régénère ;
  * end() et ces événements invalident ['items', spaceId] pour que la Note apparaisse.
  * start()/end() refetch aussitôt ; les mutations de préparation (dont l'ajout groupé addToAgendaBulk) posent la
- * liste renvoyée dans le cache.
+ * liste renvoyée dans le cache. addToAgendaBulk(items, sourceSpaceId?) : éléments d'un autre espace que le parent (2026-12-04).
  * Préparation : complet pour l'animateur/les présentateurs, lignes déjà présentées pour les participants (filtré par l'API).
  * Question (2026-11-08) : l'événement « question » relit la question concernée (invalidateQuestion) et les items.
  * Visiteur anonyme : aucune requête (séances réservées aux membres, route authentifiée) — state reste undefined.
@@ -124,8 +124,8 @@ export function useLiveSession(spaceId: string | undefined, options: { stream?: 
     addToAgenda: async (sourceItemId: string, sourceSpaceId?: string) => {
       setAgenda(await liveSessionsApi.addToAgenda(sessionId!, sourceItemId, sourceSpaceId));
     },
-    addToAgendaBulk: async (items: Array<{ sourceItemId: string; includeChildren?: boolean }>) => {
-      setAgenda(await liveSessionsApi.addToAgendaBulk(sessionId!, items));
+    addToAgendaBulk: async (items: Array<{ sourceItemId: string; includeChildren?: boolean }>, sourceSpaceId?: string) => {
+      setAgenda(await liveSessionsApi.addToAgendaBulk(sessionId!, items, sourceSpaceId));
     },
     removeFromAgenda: async (agendaId: string) => { setAgenda(await liveSessionsApi.removeFromAgenda(sessionId!, agendaId)); },
     reorderAgenda: async (ids: string[]) => { setAgenda(await liveSessionsApi.reorderAgenda(sessionId!, ids)); },

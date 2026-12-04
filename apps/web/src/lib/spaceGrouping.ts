@@ -1,13 +1,39 @@
 /**
  * Utility to group spaces by community for display in selects and lists.
+ * orderSpacesAsTree (2026-12-04) : espaces d'un groupe dans l'ordre de l'arborescence (parent puis ses sous-espaces,
+ * profondeur pour le décalage) — menu « Espace » de l'ajout groupé à une préparation de séance (AddAgendaItemsDialog).
  */
 
 interface SpaceWithCommunity {
   id: string;
   name: string;
+  parentId?: string | null;
   communityId?: string | null;
   community?: { id: string; name: string } | null;
   [key: string]: any;
+}
+
+/**
+ * Espaces dans l'ordre de l'arborescence : chaque espace suivi de ses sous-espaces (ordre d'arrivée conservé entre
+ * frères). Un espace dont le parent n'est pas dans la liste (non visible) est traité comme une racine.
+ */
+export function orderSpacesAsTree<T extends SpaceWithCommunity>(spaces: T[]): Array<{ space: T; depth: number }> {
+  const ids = new Set(spaces.map((s) => s.id));
+  const children = new Map<string | null, T[]>();
+  for (const s of spaces) {
+    const key = s.parentId && ids.has(s.parentId) ? s.parentId : null;
+    if (!children.has(key)) children.set(key, []);
+    children.get(key)!.push(s);
+  }
+  const out: Array<{ space: T; depth: number }> = [];
+  const visit = (parent: string | null, depth: number) => {
+    for (const s of children.get(parent) ?? []) {
+      out.push({ space: s, depth });
+      visit(s.id, depth + 1);
+    }
+  };
+  visit(null, 0);
+  return out;
 }
 
 export interface SpaceGroup<T extends SpaceWithCommunity = SpaceWithCommunity> {

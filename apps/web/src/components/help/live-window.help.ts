@@ -3,7 +3,9 @@
    hints : infobulles du panneau Préparation (AgendaPanel), texte de la fenêtre d'ajout groupé (AddAgendaItemsDialog)
    et aide du champ « Date de la séance » (SessionDateField : Préparer la séance, Créer la suite).
    2026-12-04 : préparation affichée à côté de la fenêtre (élément preparation, zone live-window:preparation) ; libellés
-   tirés de components/live/liveLabels.ts. Pas d'annonce : mise en page et libellés. */
+   tirés de components/live/liveLabels.ts. Pas d'annonce : mise en page et libellés.
+   Ajout groupé depuis un autre espace (menus Communauté / Espace, 2026-12-04) : hint addAgendaIntro, annonce
+   live-agenda-other-space sur l'élément preparation. */
 import type { HelpEntry } from '../../help/types';
 import { elementTourSteps, helpFromElements, type HelpElements } from '../../help/elements';
 import { LIVE_LABELS } from '../live/liveLabels';
@@ -26,9 +28,15 @@ const elements: HelpElements = {
   preparation: {
     title: 'La préparation, à côté',
     short: 'La liste à présenter, toujours sous les yeux.',
-    text: 'La préparation s\'affiche à côté de la fenêtre et la suit quand vous la déplacez (en plein écran : colonne à droite). L\'animateur et les présentateurs y affichent les éléments, et peuvent cocher d\'un coup des éléments de l\'espace parent. « Ajouter des éléments » cherche dans l\'espace, la communauté ou tous vos espaces, et reste ouvert à tous les participants. Masquez-la avec × ou le bouton de la préparation.',
+    text: 'La préparation s\'affiche à côté de la fenêtre et la suit quand vous la déplacez (en plein écran : colonne à droite). L\'animateur et les présentateurs y affichent les éléments, et peuvent cocher d\'un coup des éléments de l\'espace de la séance ou de tout autre espace qu\'ils peuvent lire (choix de la communauté puis de l\'espace). « Ajouter des éléments » cherche dans l\'espace, la communauté ou tous vos espaces, et reste ouvert à tous les participants. Masquez-la avec × ou le bouton de la préparation.',
     target: '[data-tour="live-agenda-toggle"]',
     side: 'bottom',
+    changes: [{
+      id: 'live-agenda-other-space',
+      kind: 'evolution',
+      text: 'Préparation d\'une séance : « Ajouter des éléments » permet de cocher d\'un coup des éléments d\'un autre espace, choisi par sa communauté puis son nom.',
+      date: '2026-12-04',
+    }],
   },
   contenu: {
     title: 'L\'élément présenté',
@@ -59,7 +67,7 @@ export const help: HelpEntry = {
     sessionDate:'Date prévue de la séance : elle donne son nom (« Séance AAAA-MM-JJ », suivi de (2) si ce nom existe déjà). Vous pourrez renommer l\'espace de séance ensuite.',
     addAgendaItems: 'Ajouter des éléments : cherchez dans cet espace, la communauté ou tous vos espaces. Ils s\'ajoutent à la fin de la préparation, avec vous comme présentateur. Rien n\'est copié avant l\'affichage ; vous retirez vos lignes avec ×.',
     addAgendaSearch: 'Cherchez un élément, en choisissant où chercher. « Ajouter » le place aussitôt à la fin de la préparation (sans ses sous-éléments) et vous en êtes le présentateur. Rien n\'est copié avant son affichage en séance.',
-    addAgendaIntro: 'Ou cochez parmi les éléments de premier niveau de l\'espace parent. Ceux qui ne sont pas encore dans la préparation sont cochés ; ceux qui y sont déjà sont décochés (les recocher les ajoute une seconde fois).',
+    addAgendaIntro: 'Ou cochez parmi les éléments de premier niveau d\'un espace : choisissez la communauté puis l\'espace (par défaut, l\'espace de la séance ; tout espace que vous pouvez lire). Ceux qui ne sont pas encore dans la préparation sont cochés ; ceux qui y sont déjà sont décochés (les recocher les ajoute une seconde fois).',
   },
   tour: [
     {
