@@ -62,10 +62,43 @@ Vues, catégories, modes, contextes de communauté, types, statuts, menus, icôn
 - **Plan** (§ 1.3) : dire quel registre porte chaque nouvelle valeur. Un plan qui ajoute une liste locale n'est
   pas présentable.
 
+## 1 ter. Couleurs standardisées (décision Thomas 2026-12-04)
+
+Une couleur dit une **famille de sens**, la même dans toutes les vues, pages et modales. Toute couleur posée sur un
+bouton, une zone, une vignette ou un libellé suit ce tableau et vient de sa source — jamais une classe Tailwind de
+couleur recopiée dans un composant (`bg-blue-600`, `bg-violet-600`, `text-red-700`…). Application du § 1 bis aux couleurs.
+
+| Sens | Couleur | Source unique |
+|---|---|---|
+| Ajouter des éléments (Nouveau, Modèle, Ajouter un enfant, Ajouter…) | bleu | `ACTION_COLOR.add`, `ACTION_BUTTON_CLASS.add`, `ACTION_ICON_COLOR.add` (`constants/actionColors.ts`) ; `family: 'add'` dans `itemActions.ts` / `ItemActionMenu` |
+| Réorganiser la disposition, recadrer (Réorganiser, Réordonner, Tout voir) | violet | `ACTION_*.reorganize` ; cadrage = composant `ui/FitViewButton` |
+| Ordre d'affichage (Position, A→Z), options oui / non | gris (état actif foncé) | jetons `index.css` ; options = composant `ui/ViewToggle` |
+| Réservé à l'administration | rouge | `ADMIN_ONLY_COLOR` |
+| Enregistrer / modifié non enregistré | orange | boutons du pied d'`ItemEditModal`, `CHANGED_ZONE` / `CHANGED_RING` (même fichier) |
+| Séance en direct | orange foncé | `LIVE_ACTION_CLASS` (`components/live/liveStyles.ts`) |
+| Filtre ou Aperçu actif | ambre | bloc Filtre de `SpaceToolbar` (skill `spok-menu`) |
+| Zone renseignée de la fiche | bleu léger | `filledZone` (`ItemEditModal`) |
+| Supprimer, action dangereuse | rouge | variante `danger` / `destructive` (`ItemActionMenu`, `ConfirmModal`) |
+| Type d'un élément | teinte du type | `getTypeColor` / `getTypeHex` / `TYPE_HUE_PALETTE` (`constants/ui.ts`, depuis `ITEM_TYPE_REGISTRY`) |
+| Statut | teinte du statut | `getStatusHex` + configuration des statuts de la communauté |
+| Priorité | rouge / orange / bleu / gris | `PRIORITIES` (`constants/ui.ts`) ; contour + fond des vignettes = `cardFrameClass` (`lib/cardFrame.ts`) |
+| Texte, fonds, bordures neutres | jetons | variables HSL de `index.css` (`text-muted-foreground`, `bg-accent`, `border-border`…) — contraste ≥ 4,5:1 |
+
+- **Avant de colorer** : chercher la famille dans ce tableau. Elle existe → utiliser sa source. Aucune ne convient →
+  proposer une nouvelle famille à Thomas dans le plan (sens, couleur, source), puis l'ajouter à sa source et ici.
+- **Ne jamais réutiliser une couleur de famille pour un autre sens** (ex. du violet pour un bouton qui n'organise
+  rien, de l'orange pour autre chose qu'enregistrer / séance) : la couleur perdrait son sens partout.
+- **Copie repérée** (classe recopiée au lieu de la source, ex. l'orange d'Enregistrer encore écrit en dur dans
+  `ItemEditModal` et `UnsavedChangesGuard`) : la signaler et proposer de la brancher sur la source dans le lot.
+- Test qui protège : `constants/actionColors.test.ts` (aucun composant ne recopie le violet) — l'étendre à toute
+  famille déplacée dans `actionColors.ts`.
+- Couleur = présentation : **pas d'annonce** (§ 3, Nouveauté).
+
 ## 2. Pendant
 
 - En-tête `/* ... */` sur tout fichier créé ou modifié (raison d'être, params clés, règles d'usage).
 - Référentiels : aucune liste de valeurs ajoutée hors de son registre (§ 1 bis).
+- Couleurs : chaque couleur vient de la source de sa famille (§ 1 ter), aucune classe de couleur recopiée.
 - Règle de gestion implicite introduite → `apps/web/src/lib/businessRules.ts`.
 - Vérifications **ciblées seulement** : test du fichier concerné, typecheck du seul paquet touché
   (`cd apps/web && npx tsc --noEmit -p .`). Tests de l'aide : `pnpm exec vitest run --project web apps/web/src/help`
@@ -83,6 +116,7 @@ Rappeler `spok-doc` et dérouler, pour chaque composant touché :
 | Aide utilisateur | Élément d'aide de chaque fonction touchée, dans la fiche du composant (créée si elle n'existait pas — même pour un composant ancien), « ? » branché, repères à l'écran, **rappels fonctionnels sur chaque action à effet et chaque bloc de décision**, `fields` / `empty` si concernés |
 | Nouveauté | Annonce sans date dans `changes` (règles : `spok-doc`) **seulement pour une fonction nouvelle ou un comportement qui change ce que l'utilisateur peut faire**. Jamais pour une couleur, un style, un contraste, un libellé renommé, un bouton déplacé ou une uniformisation de présentation (Thomas 2026-12-04 : « des notifs à chaque virgule déplacée, t'es pénible »). Dans le doute : pas d'annonce |
 | Référentiels | Aucune liste de valeurs recopiée : chaque valeur ajoutée ou modifiée l'est dans son registre, ses usages en dérivent ; textes énumératifs générés ; test de cohérence du registre vert (§ 1 bis) |
+| Couleurs | Chaque bouton, zone ou libellé coloré suit sa famille du § 1 ter, depuis sa source ; nouvelle famille validée par Thomas et ajoutée au tableau |
 | Contrôle | `apps/web/src/help` vert ; test ciblé vert ; typecheck du paquet |
 
 Puis :

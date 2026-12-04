@@ -241,7 +241,8 @@ className="inline-flex items-center gap-1 h-7 px-2 rounded text-xs font-medium t
   séances (`live/liveStyles.ts`). Bouton de barre : `ACTION_BUTTON_CLASS[famille]` ; couleur seule sur une autre
   forme : `ACTION_COLOR[famille]` ; icône de menu : `family` sur l'action (registre `constants/itemActions.ts` ou
   action locale), panneau « À ajouter » : `family="add"`. Ordre d'affichage (Position / A→Z) = gris, pas violet.
-  Jamais de `bg-blue-600` / `bg-violet-600` recopié (test `actionColors.test.ts`).
+  Jamais de `bg-blue-600` / `bg-violet-600` recopié (test `actionColors.test.ts`). Tableau complet des couleurs
+  standardisées (toutes familles, toutes interfaces) : skill `spok-dev`, § 1 ter — il fait foi.
 - **Options d'affichage oui / non (décision Thomas 2026-12-04)** : TOUJOURS `components/ui/ViewToggle.tsx`
   (interrupteur gris + icône + libellé `vh-label`), libellé positif, activé = affiché ; repère du tour écrit en
   littéral (`data-tour="…"`). Jamais de bouton `aria-pressed`, de bouton encadré coloré ni de case à cocher pour une
