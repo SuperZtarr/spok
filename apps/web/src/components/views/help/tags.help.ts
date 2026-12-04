@@ -68,9 +68,9 @@ const elements: HelpElements = {
     side: 'right',
   },
   masquer: {
-    title: 'Masquer les tags vides',
-    short: 'Ne montrer que les colonnes qui ont des éléments.',
-    text: 'Retire de l\'affichage les colonnes des tags qu\'aucun élément affiché ne porte, pour les espaces qui ont beaucoup de tags. Rien n\'est supprimé ; le choix n\'est pas mémorisé.',
+    title: 'Tags vides',
+    short: 'Interrupteur : désactivé, seules les colonnes qui ont des éléments restent.',
+    text: 'Désactivez l\'interrupteur « Tags vides » pour retirer de l\'affichage les colonnes des tags qu\'aucun élément affiché ne porte, pour les espaces qui ont beaucoup de tags. Rien n\'est supprimé ; le choix est retenu pour cette vue dans ce navigateur.',
     target: '[data-tour="tags-masquer"]',
     noZone: true,
     side: 'bottom',

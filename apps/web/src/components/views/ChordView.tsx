@@ -1,11 +1,15 @@
 /* Vue Chord (D3) : relations entre espaces en arcs de cercle.
-   Couleur et libellé d'un type : getTypeHex / getTypeLabel (registre des types), jamais de table locale. */
+   Couleur et libellé d'un type : getTypeHex / getTypeLabel (registre des types), jamais de table locale.
+   « Hiérarchie » (liens parent / enfant comptés) : interrupteur ViewToggle, présentation commune des options oui / non
+   des vues (2026-12-04). */
 import { useRef, useMemo, useEffect, useState, useCallback } from 'react';
 import { chord, ribbon } from 'd3-chord';
 import { arc as d3Arc } from 'd3-shape';
 import type { Item, ItemRelation } from '@spok/shared';
 import { EmptyHelp } from '../../help/EmptyHelp';
 import { getTypeHex, getTypeLabel } from '../../constants/ui';
+import { ListTree } from 'lucide-react';
+import { ViewToggle } from '../ui/ViewToggle';
 
 interface ChordViewProps {
   items: Item[];
@@ -308,15 +312,8 @@ export function ChordView({ items }: ChordViewProps) {
 
         <div className="w-px h-4 bg-border" />
 
-        <label className="flex items-center gap-1.5 text-xs text-muted-foreground cursor-pointer">
-          <input
-            type="checkbox"
-            checked={includeHierarchy}
-            onChange={(e) => setIncludeHierarchy(e.target.checked)}
-            className="rounded"
-          />
-          Inclure hiérarchie
-        </label>
+        <ViewToggle checked={includeHierarchy} onChange={setIncludeHierarchy} label="Hiérarchie" icon={ListTree} />
+
 
         {/* Legend */}
         <div className="ml-auto flex items-center gap-3 flex-wrap">

@@ -4,7 +4,8 @@
  * Éléments fermés (isClosedStatus, statuts par défaut : page transverse à plusieurs communautés) : jamais en retard,
  * masqués sauf « Afficher terminés ».
  * Intégrée (embedded, 2026-11-19) : requête forcée sur mes éléments, non terminés, triée par échéance — les filtres
- * du tableau de bord (tri priorité, pas de myTasks) ramenaient 2000 éléments sans échéance → zone vide. */
+ * du tableau de bord (tri priorité, pas de myTasks) ramenaient 2000 éléments sans échéance → zone vide.
+ * « Terminés » : interrupteur ViewToggle, présentation commune des options oui / non des vues (2026-12-04). */
 import { useState, useMemo } from 'react';
 import { useQuery, useQueryClient } from '@tanstack/react-query';
 import { useNavigate } from 'react-router-dom';
@@ -13,7 +14,9 @@ import {
   CalendarCheck,
   FolderKanban,
   CheckSquare,
+  CheckCircle2,
 } from 'lucide-react';
+import { ViewToggle } from '../ui/ViewToggle';
 import { userTasksApi, itemsApi } from '../../lib/api';
 import type { GlobalTask } from '../../lib/api';
 import type { Item } from '@spok/shared';
@@ -172,15 +175,9 @@ export function DeadlinesView({ embedded, filters: externalFilters }: { embedded
               {todayCount} aujourd'hui
             </span>
           )}
-          <label className="ml-auto flex items-center gap-1.5 text-xs text-muted-foreground cursor-pointer">
-            <input
-              type="checkbox"
-              checked={showDone}
-              onChange={(e) => setShowDone(e.target.checked)}
-              className="rounded"
-            />
-            Terminés
-          </label>
+          <div className="ml-auto">
+            <ViewToggle checked={showDone} onChange={setShowDone} label="Terminés" icon={CheckCircle2} />
+          </div>
         </div>
         {!embedded && <GlobalTaskFilterBar filters={filters} />}
       </div>

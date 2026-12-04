@@ -1,10 +1,12 @@
 /* Toolbar de la vue PERT : filtre par type de relation (4 types officiels, source unique
  * constants/relationTypes.ts), zoom, tri rang/alpha, export SVG (sur ViewToolbar).
  * Chaque commande sous HelpHint (textes : pert.help.ts → hints), pas de `title` natif.
+ * « Par rang » : interrupteur ViewToggle, présentation commune des options oui / non des vues (2026-12-04).
  * Manque de place : data-compact="1000" (index.css) — compteur masqué puis libellés → icônes seules, puis défilement. */
 import { Minus, Plus, Info, ArrowUpDown } from 'lucide-react';
 import { RELATION_TYPE_LIST } from '../../constants/relationTypes';
 import { CollapseToggleButton } from '../ui/CollapseToggleButton';
+import { ViewToggle } from '../ui/ViewToggle';
 import { ExportDropdownButton } from '../ui/ExportDropdownButton';
 import { ViewHelpButton } from '../ViewHelpButton';
 import type { Item } from '@spok/shared';
@@ -135,19 +137,14 @@ export function PertToolbar({
   return (
     <div id="view-header" data-compact="1000" data-devzone="contenu-barre-vue" className="flex items-center gap-1 px-2 py-1 border-b border-border bg-background flex-shrink-0">
       {onTogglePertRankSort && (
-        <HelpHint text={PH.rankSort}>
-          <button
-            type="button"
-            onClick={onTogglePertRankSort}
-            data-tour="pert-rank"
-            aria-label="Par rang"
-            aria-pressed={pertRankSort}
-            className={`inline-flex items-center gap-1 h-7 px-2 rounded text-xs font-medium transition-colors ${pertRankSort ? 'bg-accent text-foreground font-semibold' : 'text-muted-foreground hover:bg-accent hover:text-foreground'}`}
-          >
-            <ArrowUpDown className="w-3.5 h-3.5 flex-shrink-0" />
-            <span className="hidden sm:inline vh-label">Par rang</span>
-          </button>
-        </HelpHint>
+        <ViewToggle
+          checked={pertRankSort}
+          onChange={() => onTogglePertRankSort()}
+          label="Par rang"
+          icon={ArrowUpDown}
+          hint={PH.rankSort}
+          data-tour="pert-rank"
+        />
       )}
       <div className="h-4 w-px bg-border mx-1" />
       {onToggleRelFilter && (
