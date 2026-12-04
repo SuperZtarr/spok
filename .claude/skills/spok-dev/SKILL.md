@@ -31,7 +31,7 @@ dans l'interface. Cette skill est la seule porte d'entrée du code : elle appell
 2. **Skill de domaine** si concernée : `spok-menu` (menus, barres d'outils, vues), `spok-layout` (header, sidebar,
    bandeau), `docs/ARCHITECTURE.md` (vues, stores, hooks, SpacePage).
 3. **Plan** : exposer ce qui va être fait et pourquoi, **y compris l'aide utilisateur prévue** (éléments d'aide, rappels
-   fonctionnels, annonce si le comportement visible change), puis attendre la validation de Thomas. Pas de code avant.
+   fonctionnels, annonce seulement pour une fonction nouvelle — voir § 3), puis attendre la validation de Thomas. Pas de code avant.
 
 ## 1 bis. Centralisation des référentiels (décision Thomas 2026-11-13)
 
@@ -81,7 +81,7 @@ Rappeler `spok-doc` et dérouler, pour chaque composant touché :
 | Spec | Item SPOK mis à jour (statut `to_validate`, Markdown) ou signalé absent |
 | Doc technique | En-têtes à jour ; `businessRules.ts` si règle de gestion |
 | Aide utilisateur | Élément d'aide de chaque fonction touchée, dans la fiche du composant (créée si elle n'existait pas — même pour un composant ancien), « ? » branché, repères à l'écran, **rappels fonctionnels sur chaque action à effet et chaque bloc de décision**, `fields` / `empty` si concernés |
-| Nouveauté | Comportement visible changé → annonce sans date dans `changes` de l'élément (règles : `spok-doc`) ; choix d'annoncer ou non signalé à Thomas dans le compte rendu du lot |
+| Nouveauté | Annonce sans date dans `changes` (règles : `spok-doc`) **seulement pour une fonction nouvelle ou un comportement qui change ce que l'utilisateur peut faire**. Jamais pour une couleur, un style, un contraste, un libellé renommé, un bouton déplacé ou une uniformisation de présentation (Thomas 2026-12-04 : « des notifs à chaque virgule déplacée, t'es pénible »). Dans le doute : pas d'annonce |
 | Référentiels | Aucune liste de valeurs recopiée : chaque valeur ajoutée ou modifiée l'est dans son registre, ses usages en dérivent ; textes énumératifs générés ; test de cohérence du registre vert (§ 1 bis) |
 | Contrôle | `apps/web/src/help` vert ; test ciblé vert ; typecheck du paquet |
 
