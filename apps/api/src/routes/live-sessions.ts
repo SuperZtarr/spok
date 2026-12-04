@@ -12,7 +12,7 @@
  *   autant de séances en cours (préparées ou en direct) que voulu par espace parent (règle « une seule séance en
  *   cours » retirée, décision Thomas 2026-12-04) ; nom unique « Séance date (n) ».
  *   Préparation initiale facultative (agenda: [{ sourceItemId, includeChildren }]) : éléments de l'espace parent
- *   uniquement (400 sinon, rien n'est créé), sous-éléments directs juste après leur parent.
+ *   uniquement (400 sinon, rien n'est créé) ; includeChildren = toute la descendance juste après l'élément.
  * - Suite (/:id/suite, animateur, séance ENDED, une seule suite directe) : nouvelle séance PREPARED liée
  *   (previousSessionId) qui reprend les présentateurs, la préparation NON présentée et recopie les éléments présentés.
  *   Les questions Reportées de la séance sont ajoutées à la préparation (lien vers la question d'origine, 2026-11-08) ;
@@ -25,7 +25,9 @@
  * - /ongoing : séances EN DIRECT auxquelles l'utilisateur est convié — membre de l'espace parent ou de l'espace de
  *   séance — pour le bouton de l'en-tête ; une séance seulement préparée n'y figure jamais (décision 2026-10-15).
  * - Préparation (/:id/agenda) : liens vers des items sources (pas de copie), ajout par HOST/PRESENTER avec accès
- *   à la source ; includeChildren ajoute aussi les sous-éléments directs juste après (/:id/source-children les compte) ;
+ *   à la source ; includeChildren ajoute aussi TOUTE la descendance (tous niveaux, ordre de l'arbre — 2026-12-04,
+ *   auparavant les enfants directs seulement : descendantsInOrder) juste après (/:id/source-children la compte) ;
+ *   la liste à cocher du client envoie, elle, chaque élément coché sans includeChildren (au plus 2000 lignes) ;
  *   ordre : l'animateur permute tout, un présentateur seulement ses lignes (les autres restent en place).
  *   /:id/agenda/bulk : ajout groupé d'éléments d'un espace en fin de préparation (mêmes règles que la
  *   préparation initiale, resolveParentRows), séance non terminée, HOST/PRESENTER. Espace parent par défaut ;
@@ -63,7 +65,7 @@ const createSchema = z.object({
   parentSpaceId: z.string(),
   name: z.string().trim().min(1).max(120).optional(),
   // Préparation initiale : éléments de l'espace parent, dans l'ordre voulu (fenêtre « Préparer la séance »)
-  agenda: z.array(z.object({ sourceItemId: z.string(), includeChildren: z.boolean().optional() })).max(500).optional(),
+  agenda: z.array(z.object({ sourceItemId: z.string(), includeChildren: z.boolean().optional() })).max(2000).optional(),
   // Invités : membres de la communauté sans accès à l'espace parent (utils/liveInvites)
   invitees: z.array(z.string()).max(200).optional(),
 });
@@ -74,7 +76,8 @@ const displaySchema = z.union([
 ]);
 const agendaAddSchema = z.object({ sourceItemId: z.string(), sourceSpaceId: z.string().optional(), includeChildren: z.boolean().optional() });
 const agendaBulkSchema = z.object({
-  items: z.array(z.object({ sourceItemId: z.string(), includeChildren: z.boolean().optional() })).min(1).max(500),
+  // 2000 (était 500) : la liste à cocher envoie désormais tous les niveaux d'un espace, une ligne par élément (2026-12-04)
+  items: z.array(z.object({ sourceItemId: z.string(), includeChildren: z.boolean().optional() })).min(1).max(2000),
   // Espace des éléments cochés (2026-12-04) ; absent = espace parent
   sourceSpaceId: z.string().optional(),
 });
@@ -115,8 +118,36 @@ async function resolveSource(prisma: any, userId: string, sourceItemId: string, 
 type AgendaWish = { sourceItemId?: string; includeChildren?: boolean };
 type ParentRows = { rows: Array<{ id: string; title: string | null }> } | { forbidden: string } | { badRequest: string };
 
+type SourceRow = { id: string; title: string | null };
+
+/** Toute la descendance (tous niveaux) de chaque élément de rootIds dans spaceId, dans l'ordre de l'arbre (parent
+ *  puis ses enfants, par position). Lecture niveau par niveau ; un élément déjà vu n'est pas repris (garde-fou cycle). */
+async function descendantsInOrder(prisma: any, rootIds: string[], spaceId: string): Promise<Map<string, SourceRow[]>> {
+  const childrenOf = new Map<string, SourceRow[]>();
+  const seen = new Set(rootIds);
+  let frontier = rootIds;
+  while (frontier.length) {
+    const level = ((await prisma.item.findMany({
+      where: { parentId: { in: frontier }, spaceId }, orderBy: { position: 'asc' },
+      select: { id: true, title: true, parentId: true },
+    })) ?? []) as Array<SourceRow & { parentId: string }>;
+    frontier = [];
+    for (const c of level) {
+      if (seen.has(c.id)) continue;
+      seen.add(c.id);
+      childrenOf.set(c.parentId, [...(childrenOf.get(c.parentId) ?? []), { id: c.id, title: c.title }]);
+      frontier.push(c.id);
+    }
+  }
+  const walk = (id: string, acc: SourceRow[]) => {
+    for (const c of childrenOf.get(id) ?? []) { acc.push(c); walk(c.id, acc); }
+    return acc;
+  };
+  return new Map(rootIds.map((id) => [id, walk(id, [])]));
+}
+
 /** Lignes de préparation tirées d'UN espace (création de séance, ajout groupé) : tout est vérifié avant
- *  écriture. Seuls des éléments de cet espace ; sous-éléments directs juste après leur parent, dans leur ordre.
+ *  écriture. Seuls des éléments de cet espace ; includeChildren = toute la descendance juste après l'élément.
  *  Espace parent (access 'member') : un OWNER de communauté peut créer une séance dans un espace privé dont il n'est
  *  pas membre : il ne doit pas pouvoir en recopier les éléments (titres) — même exigence que l'ajout depuis le menu.
  *  Autre espace (access 'read', ajout groupé depuis un autre espace, 2026-12-04) : droit de lecture, même règle que
@@ -130,17 +161,12 @@ async function resolveParentRows(prisma: any, userId: string, parentSpaceId: str
   const found = (await prisma.item.findMany({ where: { id: { in: ids }, spaceId: parentSpaceId }, select: { id: true, title: true } })) ?? [];
   const byId = new Map<string, { id: string; title: string | null }>(found.map((i: any) => [i.id, i]));
   if (ids.some((id) => !byId.has(id))) return { badRequest: 'Seuls des éléments de cet espace peuvent être ajoutés à la préparation' };
-  const withChildren = wanted.filter((w) => w.includeChildren).map((w) => w.sourceItemId);
-  const children = withChildren.length
-    ? ((await prisma.item.findMany({
-        where: { parentId: { in: withChildren }, spaceId: parentSpaceId }, orderBy: { position: 'asc' },
-        select: { id: true, title: true, parentId: true },
-      })) ?? [])
-    : [];
-  const rows: Array<{ id: string; title: string | null }> = [];
+  const withChildren = wanted.filter((w) => w.includeChildren).map((w) => w.sourceItemId as string);
+  const below = withChildren.length ? await descendantsInOrder(prisma, withChildren, parentSpaceId) : new Map<string, SourceRow[]>();
+  const rows: SourceRow[] = [];
   for (const w of wanted) {
     rows.push(byId.get(w.sourceItemId as string)!);
-    if (w.includeChildren) rows.push(...children.filter((c: any) => c.parentId === w.sourceItemId));
+    if (w.includeChildren) rows.push(...(below.get(w.sourceItemId as string) ?? []));
   }
   return { rows };
 }
@@ -568,12 +594,8 @@ export const liveSessionsRoutes: FastifyPluginAsync = async (fastify) => {
     if (!src) return reply.notFound('Élément introuvable');
     const max = await prisma.liveSessionAgendaItem.aggregate({ where: { sessionId: s.id }, _max: { position: true } });
     const rows: Array<{ id: string; title: string | null }> = [src];
-    if (body.includeChildren) {
-      const children = await prisma.item.findMany({
-        where: { parentId: src.id, spaceId: src.spaceId }, orderBy: { position: 'asc' }, select: { id: true, title: true },
-      });
-      rows.push(...children);
-    }
+    // « Avec ses N sous-éléments » : toute la descendance, dans l'ordre de l'arbre (2026-12-04)
+    if (body.includeChildren) rows.push(...((await descendantsInOrder(prisma, [src.id], src.spaceId)).get(src.id) ?? []));
     let position = (max?._max?.position ?? -1) + 1;
     for (const row of rows) {
       await prisma.liveSessionAgendaItem.create({
@@ -614,7 +636,7 @@ export const liveSessionsRoutes: FastifyPluginAsync = async (fastify) => {
     return broadcastAgenda(s, request);
   });
 
-  // Nombre de sous-éléments directs d'un item source (pour proposer de les ajouter à la préparation)
+  // Nombre de sous-éléments, tous niveaux (2026-12-04), d'un item source (pour proposer de les ajouter à la préparation)
   fastify.get<{ Params: { id: string }; Querystring: { sourceItemId?: string } }>('/:id/source-children', { preHandler: [fastify.authenticate] }, async (request, reply) => {
     const userId = request.user.userId;
     const s = await prisma.liveSession.findUnique({ where: { id: request.params.id } });
@@ -623,7 +645,7 @@ export const liveSessionsRoutes: FastifyPluginAsync = async (fastify) => {
     if (!request.query.sourceItemId) return reply.badRequest('sourceItemId requis');
     const src = await resolveSource(prisma, userId, request.query.sourceItemId, undefined, request.isAdminMode);
     if (!src) return reply.notFound('Élément introuvable');
-    const count = await prisma.item.count({ where: { parentId: src.id, spaceId: src.spaceId } });
+    const count = ((await descendantsInOrder(prisma, [src.id], src.spaceId)).get(src.id) ?? []).length;
     return { count };
   });
 

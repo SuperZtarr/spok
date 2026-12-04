@@ -3,8 +3,8 @@
  * « Ajouter à la préparation » (séance active préparée ou en direct) et « Présenter en séance » (en direct),
  * pour la séance active (useActiveLiveSessionStore). Ajouter : tout membre de la séance (2026-11-04) ; Présenter :
  * animateur et présentateurs seulement.
- * « Ajouter à la préparation » passe par requestAddToAgenda : si l'élément a des sous-éléments directs, la question
- * « avec les sous-éléments ? » est posée (pendingAdd → AddChildrenDialog), sinon ajout direct.
+ * « Ajouter à la préparation » passe par requestAddToAgenda : si l'élément a des sous-éléments, la question
+ * « avec les sous-éléments ? » (tous niveaux, 2026-12-04) est posée (pendingAdd → AddChildrenDialog), sinon ajout direct.
  * L'espace source est résolu côté API (l'accès de l'utilisateur y est vérifié). Le résultat est posé dans le
  * cache ['live-session', spaceId] (préparation) ; l'affichage arrive par le flux. Pas de système de toast dans
  * l'app : les erreurs sont signalées par window.alert. Les libellés nomment la séance visée (séance active).

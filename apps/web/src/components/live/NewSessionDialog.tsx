@@ -1,7 +1,7 @@
 /*
  * NewSessionDialog — fenêtre « Préparer la séance », ouverte par « Nouvelle séance » (ParentSessionsButton).
- * Liste les éléments de premier niveau de l'espace parent (initialAgenda), tous cochés, chacun avec
- * « avec ses N sous-éléments » activé s'il en a ; « Tout cocher » / « Tout décocher » ; « Créer la séance »
+ * Liste toute l'arborescence de l'espace parent (initialAgenda, 2026-12-04 — auparavant premier niveau + enfants
+ * directs), tout coché, à cocher à n'importe quel niveau ; « Tout cocher » / « Tout décocher » ; « Créer la séance »
  * envoie la sélection à onCreate (champ agenda de POST /live-sessions). Tout décoché = séance à préparation vide.
  * Texte d'explication : hints.newSessionIntro de components/help/live-session.help.ts.
  * La liste à cocher est AgendaChoiceList (partagée avec l'ajout groupé AddAgendaItemsDialog).
@@ -45,7 +45,7 @@ export function NewSessionDialog({ spaceId, onCreate, onClose, busy, error }: {
   const [invitees, setInvitees] = useState<string[]>([]);
   const [date, setDate] = useState(todayLocal());
   const choices = useMemo(() => buildAgendaChoices(data?.data ?? []), [data]);
-  const [selection, setSelection] = useState<Record<string, AgendaSelection>>({});
+  const [selection, setSelection] = useState<AgendaSelection>({});
   useEffect(() => { setSelection(defaultSelection(choices)); }, [choices]);
 
   return (

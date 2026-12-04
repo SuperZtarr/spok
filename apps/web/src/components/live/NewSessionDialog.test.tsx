@@ -1,5 +1,5 @@
-/* Tests de NewSessionDialog (« Préparer la séance ») : éléments de premier niveau cochés par défaut,
- * « avec ses N sous-éléments » activé, envoi de la sélection, « Tout décocher » → préparation vide, invités cochés envoyés,
+/* Tests de NewSessionDialog (« Préparer la séance ») : arborescence complète repliée, tout cochée par défaut,
+ * décocher un parent décoche sa descendance, envoi de tous les niveaux, « Tout décocher » → préparation vide, invités cochés envoyés,
  * nom tiré de la date prévue (« Date de la séance »). */
 import { describe, it, expect, vi } from 'vitest'
 import { render, fireEvent } from '@testing-library/react'
@@ -10,6 +10,7 @@ const api = vi.hoisted(() => ({
     { id: 'a', title: 'Accueil', parentId: null, position: 1 },
     { id: 'a1', title: 'Accueil 1', parentId: 'a', position: 1 },
     { id: 'a2', title: 'Accueil 2', parentId: 'a', position: 2 },
+    { id: 'a11', title: 'Accueil 1.1', parentId: 'a1', position: 1 },
     { id: 'b', title: 'Bilan', parentId: null, position: 2 },
   ] })),
 }))
@@ -28,13 +29,26 @@ const renderDialog = (onCreate = vi.fn()) => ({
 })
 
 describe('NewSessionDialog', () => {
-  it('propose le premier niveau, tout coché avec les sous-éléments, et envoie la sélection', async () => {
-    const { findByText, getByText, queryByText, onCreate } = renderDialog()
+  it('arborescence repliée, tout coché, envoie tous les niveaux dans l\'ordre de l\'arbre', async () => {
+    const { findByText, getByText, queryByText, getByLabelText, onCreate } = renderDialog()
     await findByText('Accueil')
     expect(queryByText('Accueil 1')).toBeNull()
-    getByText('avec ses 2 sous-éléments')
+    getByText('3/3 sous-éléments')
+    fireEvent.click(getByLabelText('Déplier'))
+    getByText('Accueil 1')
     fireEvent.click(getByText('Créer la séance'))
-    expect(onCreate).toHaveBeenCalledWith([{ sourceItemId: 'a', includeChildren: true }, { sourceItemId: 'b' }], [], expect.stringMatching(/^Séance \d{4}-\d{2}-\d{2}$/))
+    expect(onCreate).toHaveBeenCalledWith(
+      ['a', 'a1', 'a11', 'a2', 'b'].map((id) => ({ sourceItemId: id })), [], expect.stringMatching(/^Séance \d{4}-\d{2}-\d{2}$/))
+  })
+
+  it('décocher un parent décoche sa descendance', async () => {
+    const { findByText, getByText, getByLabelText, onCreate } = renderDialog()
+    await findByText('Accueil')
+    fireEvent.click(getByLabelText('Déplier'))
+    fireEvent.click(getByText('Accueil 1').previousElementSibling as HTMLElement)
+    getByText('1/3 sous-éléments')
+    fireEvent.click(getByText('Créer la séance'))
+    expect(onCreate.mock.calls[0][0]).toEqual(['a', 'a2', 'b'].map((id) => ({ sourceItemId: id })))
   })
 
   it('la date prévue choisie donne le nom de la séance', async () => {
@@ -59,6 +73,6 @@ describe('NewSessionDialog', () => {
     await findByText('Accueil')
     fireEvent.click(await findByLabelText('Alice'))
     fireEvent.click(getByText('Créer la séance'))
-    expect(onCreate).toHaveBeenCalledWith([{ sourceItemId: 'a', includeChildren: true }, { sourceItemId: 'b' }], ['u1'], expect.any(String))
+    expect(onCreate).toHaveBeenCalledWith(['a', 'a1', 'a11', 'a2', 'b'].map((id) => ({ sourceItemId: id })), ['u1'], expect.any(String))
   })
 })

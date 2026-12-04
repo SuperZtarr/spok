@@ -6,9 +6,23 @@
 
 ## PRÊT POUR MEP
 
-_(aucun lot en attente)_
+### Résumer avec l'IA : passage de Gemini à Mistral (spec `cmw24ps1400023gj2uxbhyujx`)
+- Supprimé : `apps/api/src/utils/gemini.ts`. Nouveaux : `apps/api/src/utils/mistral.ts` (+ `mistral.test.ts`).
+- Modifiés : `apps/api/src/routes/space-ai.ts` (+ `.test.ts`), `apps/api/src/utils/aiQuota.ts` (en-tête),
+  `apps/api/src/index.ts` (en-tête), `packages/shared/src/constants/aiActions.ts` (AI_PROVIDER, en-tête),
+  `apps/web/src/components/help/ai-summary.help.ts`, `apps/web/src/help/spaceToolbar.elements.ts` (élément `ia`,
+  import, en-tête), `apps/web/src/lib/businessRules.ts` (règle renommée `ai-data-sent-to-provider`),
+  `apps/web/src/lib/api.ts` (en-tête), `.env.example` et `apps/api/.env.example` (MISTRAL_API_KEY / MISTRAL_MODEL).
+- Annonce sans date : `space-ai-summary-mistral` (élément `ia`) — à dater à la MEP.
+- Tests : API space-ai + mistral + aiSpacePrompt 16/16 ; aide web 1030/1030 ; typecheck API et web OK.
+- Non vérifié : appel réel à Mistral (clé à créer par Thomas). Avant MEP : `MISTRAL_API_KEY` dans Railway (spok-api →
+  Variables) ; la variable GEMINI_API_KEY de Railway peut être retirée.
 
 ## EN COURS
+
+- 2026-12-04 — MEP : séances, liste à cocher de la préparation sur tous les niveaux (annonce datée). Typecheck OK (copie exacte de HEAD), TNR ciblés 1552/1552, CI = TNR complet. Lot Mistral GARDÉ dans PRÊT POUR MEP : MISTRAL_API_KEY absente de Railway (GEMINI_API_KEY présente) — le livrer couperait « Résumer avec l'IA » (503).
+- 2026-12-04 — Séances : liste à cocher de la préparation sur tous les niveaux (+ « avec ses N sous-éléments » tous niveaux) : inscrit PRÊT POUR MEP, NON COMMITÉ.
+- 2026-12-04 — Résumer avec l'IA : Gemini remplacé par Mistral (clés Google AQ. refusées) : inscrit PRÊT POUR MEP, NON COMMITÉ. Compteur des analyses restantes (cmx7ks27o) : plan proposé, en attente de validation.
 
 - 2026-12-04 — MEP : 5 lots (séances : éléments d'un autre espace, plusieurs séances en cours par espace, préparation par glisser-déposer + espace en direct en orange ; Schéma : un parent posé = un conteneur, colonnes process_item_nodes container/width/height par le db push, sans perte — 0 schéma en prod, rien d'impacté ; exports PDF : images et couleurs). 4 annonces datées. Typecheck OK, TNR 3396/3396. Dev local : db push + generate + redémarrage par la session Start avant d'essayer le Schéma.
 - 2026-12-04 — Exports PDF : images, couleurs, en-têtes violets (cmx8zovxz) : inscrit PRÊT POUR MEP, NON COMMITÉ, NON VÉRIFIÉ AVEC LES VRAIES IMAGES.

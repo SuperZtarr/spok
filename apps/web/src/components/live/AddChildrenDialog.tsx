@@ -1,6 +1,7 @@
 /*
- * AddChildrenDialog — question posée quand on ajoute à la préparation un élément qui a des sous-éléments directs :
- * « Élément seul » ou « Avec ses N sous-éléments » (ajoutés juste après, dans leur ordre d'origine).
+ * AddChildrenDialog — question posée quand on ajoute à la préparation un élément qui a des sous-éléments :
+ * « Élément seul » ou « Avec ses N sous-éléments » — N et l'ajout couvrent TOUS les niveaux (2026-12-04, API
+ * descendantsInOrder), ajoutés juste après lui dans l'ordre de l'arbre.
  * Piloté par useActiveLiveSessionStore.pendingAdd (posé par requestAddToAgenda) ; rendu par LiveSessionHost
  * pour fonctionner depuis n'importe quelle page. Annuler (fermeture) n'ajoute rien.
  * Libellés : « préparation » (anciennement « programme », renommé 2026-10-11).
@@ -37,7 +38,7 @@ export function AddChildrenDialog() {
   return (
     <Modal isOpen onClose={close} title="Ajouter à la préparation" size="small">
       <p className="text-sm mb-4">
-        Cet élément a {pending.count} sous-élément{pending.count > 1 ? 's' : ''}. Les ajouter aussi à la préparation, juste après lui ?
+        Cet élément a {pending.count} sous-élément{pending.count > 1 ? 's' : ''}, tous niveaux confondus. Les ajouter aussi à la préparation, juste après lui ?
       </p>
       {error && <p className="text-xs text-red-600 mb-2">{error}</p>}
       <div className="flex flex-wrap justify-end gap-2">

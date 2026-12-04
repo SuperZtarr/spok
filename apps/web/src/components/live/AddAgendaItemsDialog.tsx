@@ -2,8 +2,9 @@
  * AddAgendaItemsDialog — « Ajouter des éléments » du panneau Préparation (AgendaPanel). Deux moyens :
  * - recherche avec portée (ItemSearchPicker : cet espace, la communauté, tous mes espaces, selon les droits de chacun) :
  *   « Ajouter » → live.addToAgenda, immédiat, sans ses sous-éléments ; ouverte à tout membre de la séance (demande Thomas 2026-11-04) ;
- * - animateur/présentateurs seulement : ajout groupé des éléments de PREMIER NIVEAU d'un espace (même liste que
- *   « Préparer la séance », AgendaChoiceList). Déjà dans la préparation = marqués et décochés, les nouveaux cochés.
+ * - animateur/présentateurs seulement : ajout groupé des éléments d'un espace, toute l'arborescence à cocher à
+ *   n'importe quel niveau (même liste que « Préparer la séance », AgendaChoiceList — 2026-12-04, auparavant premier
+ *   niveau + enfants directs). Déjà dans la préparation = marqués et décochés, les nouveaux cochés.
  *   Espace choisi par deux menus (demande Thomas 2026-12-04) : « Communauté » (communautés où l'utilisateur voit des
  *   espaces, plus « Espaces personnels » ; par défaut celle de l'espace parent) puis « Espace » (ses espaces en
  *   arborescence, orderSpacesAsTree ; par défaut l'espace parent, sinon le premier). L'espace de séance n'est jamais
@@ -75,7 +76,7 @@ export function AddAgendaItemsDialog({ state, live, onClose }: Props) {
   });
   const alreadyIds = useMemo(() => new Set(state.agenda.map((a) => a.sourceItemId)), [state.agenda]);
   const choices = useMemo(() => buildAgendaChoices(data?.data ?? []), [data]);
-  const [selection, setSelection] = useState<Record<string, AgendaSelection>>({});
+  const [selection, setSelection] = useState<AgendaSelection>({});
   // Sélection par défaut posée à l'arrivée de la liste (ou d'un autre espace), pas à chaque changement de la préparation (temps réel)
   // eslint-disable-next-line react-hooks/exhaustive-deps
   useEffect(() => { setSelection(defaultSelection(choices, alreadyIds)); }, [choices]);

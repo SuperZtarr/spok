@@ -395,12 +395,20 @@ describe('/live-sessions', () => {
       prisma.spaceMembership.findUnique.mockResolvedValue({ role: 'MEMBER' })
     })
 
-    it('source-children : nombre de sous-éléments directs', async () => {
-      prisma.item.count.mockResolvedValue(3)
+    // Arbre source sur 3 niveaux : i1 → k1 (→ k11 → k111), k2 — lu niveau par niveau (where.parentId.in)
+    const tree: Record<string, Array<{ id: string; title: string }>> = {
+      i1: [{ id: 'k1', title: 'Un' }, { id: 'k2', title: '' }],
+      k1: [{ id: 'k11', title: 'Un.un' }],
+      k11: [{ id: 'k111', title: 'Un.un.un' }],
+    }
+    const mockTree = () => prisma.item.findMany.mockImplementation(async (args: any) =>
+      (args?.where?.parentId?.in ?? []).flatMap((p: string) => (tree[p] ?? []).map((c) => ({ ...c, parentId: p }))))
+
+    it('source-children : nombre de sous-éléments, tous niveaux', async () => {
+      mockTree()
       const res = await app.inject({ method: 'GET', url: '/live-sessions/ls-1/source-children?sourceItemId=i1', headers: auth() })
       expect(res.statusCode).toBe(200)
-      expect(res.json()).toEqual({ count: 3 })
-      expect(prisma.item.count).toHaveBeenCalledWith({ where: { parentId: 'i1', spaceId: 'src' } })
+      expect(res.json()).toEqual({ count: 4 })
     })
 
     it('source-children : refusé à qui n\'a pas rejoint la séance', async () => {
@@ -430,14 +438,18 @@ describe('/live-sessions', () => {
       expect(res.statusCode).toBe(403)
     })
 
-    it('agenda includeChildren : élément puis sous-éléments, positions consécutives', async () => {
+    it('agenda includeChildren : élément puis toute sa descendance dans l\'ordre de l\'arbre, positions consécutives', async () => {
       prisma.liveSessionAgendaItem.aggregate.mockResolvedValue({ _max: { position: 0 } })
-      prisma.item.findMany.mockResolvedValue([{ id: 'k1', title: 'Un' }, { id: 'k2', title: '' }])
+      mockTree()
+      prisma.liveSessionAgendaItem.findMany.mockResolvedValue([])
+      prisma.liveSessionRole.findMany.mockResolvedValue([])
       const res = await app.inject({ method: 'POST', url: '/live-sessions/ls-1/agenda', headers: auth(), payload: { sourceItemId: 'i1', includeChildren: true } })
       expect(res.statusCode).toBe(200)
       const rows = prisma.liveSessionAgendaItem.create.mock.calls.map((c: any[]) => c[0].data)
-      expect(rows.map((r: any) => [r.sourceItemId, r.position, r.title])).toEqual([['i1', 1, 'Budget'], ['k1', 2, 'Un'], ['k2', 3, 'Sans titre']])
-      expect(prisma.item.findMany).toHaveBeenCalledWith(expect.objectContaining({ where: { parentId: 'i1', spaceId: 'src' }, orderBy: { position: 'asc' } }))
+      expect(rows.map((r: any) => [r.sourceItemId, r.position, r.title])).toEqual([
+        ['i1', 1, 'Budget'], ['k1', 2, 'Un'], ['k11', 3, 'Un.un'], ['k111', 4, 'Un.un.un'], ['k2', 5, 'Sans titre'],
+      ])
+      expect(prisma.item.findMany).toHaveBeenCalledWith(expect.objectContaining({ where: { parentId: { in: ['i1'] }, spaceId: 'src' }, orderBy: { position: 'asc' } }))
     })
 
     it('agenda sans includeChildren : élément seul', async () => {

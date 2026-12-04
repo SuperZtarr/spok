@@ -155,7 +155,7 @@ export const help: HelpEntry = {
     preparedPresenter: 'séance pas démarrée : organisez vos éléments, l\'animateur la démarrera.',
     preparedParticipant: 'séance pas encore démarrée.',
     // Phrase d'explication de la création
-    newSessionIntro: 'Éléments de premier niveau de l\'espace, dans leur ordre, à ajouter à la préparation. Décochez ce que vous ne voulez pas présenter ; « avec ses sous-éléments » les ajoute juste après leur parent (sinon ils restent à révéler en séance). Vous pourrez compléter la préparation ensuite.',
+    newSessionIntro: 'Tous les éléments de l\'espace, dans l\'ordre de l\'arbre, à ajouter à la préparation. La flèche déplie les sous-éléments, à tous les niveaux ; cocher ou décocher un élément fait de même pour tous ses sous-éléments, puis ajustez ligne par ligne. Un sous-élément décoché reste à révéler en séance. Vous pourrez compléter la préparation ensuite.',
   },
   tour: elementTourSteps('live-session', elements),
 };

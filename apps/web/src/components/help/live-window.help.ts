@@ -5,7 +5,8 @@
    2026-12-04 : préparation affichée à côté de la fenêtre (élément preparation, zone live-window:preparation) ; libellés
    tirés de components/live/liveLabels.ts. Pas d'annonce : mise en page et libellés.
    Ajout groupé depuis un autre espace (menus Communauté / Espace, 2026-12-04) : hint addAgendaIntro, annonce
-   live-agenda-other-space sur l'élément preparation. */
+   live-agenda-other-space sur l'élément preparation. Liste à cocher sur tous les niveaux (2026-12-04) : annonce
+   live-agenda-all-levels, même élément. */
 import type { HelpEntry } from '../../help/types';
 import { elementTourSteps, helpFromElements, type HelpElements } from '../../help/elements';
 import { LIVE_LABELS } from '../live/liveLabels';
@@ -35,6 +36,11 @@ const elements: HelpElements = {
       id: 'live-agenda-other-space',
       kind: 'evolution',
       text: 'Préparation d\'une séance : « Ajouter des éléments » permet de cocher d\'un coup des éléments d\'un autre espace, choisi par sa communauté puis son nom.',
+      date: '2026-12-04',
+    }, {
+      id: 'live-agenda-all-levels',
+      kind: 'evolution',
+      text: 'Préparation d\'une séance : la liste à cocher montre tous les niveaux de sous-éléments (flèche pour déplier) ; cocher un élément coche tous ses sous-éléments.',
       date: '2026-12-04',
     }],
   },
@@ -67,7 +73,7 @@ export const help: HelpEntry = {
     sessionDate:'Date prévue de la séance : elle donne son nom (« Séance AAAA-MM-JJ », suivi de (2) si ce nom existe déjà). Vous pourrez renommer l\'espace de séance ensuite.',
     addAgendaItems: 'Ajouter des éléments : cherchez dans cet espace, la communauté ou tous vos espaces. Ils s\'ajoutent à la fin de la préparation, avec vous comme présentateur. Rien n\'est copié avant l\'affichage ; vous retirez vos lignes avec ×.',
     addAgendaSearch: 'Cherchez un élément, en choisissant où chercher. « Ajouter » le place aussitôt à la fin de la préparation (sans ses sous-éléments) et vous en êtes le présentateur. Rien n\'est copié avant son affichage en séance.',
-    addAgendaIntro: 'Ou cochez parmi les éléments de premier niveau d\'un espace : choisissez la communauté puis l\'espace (par défaut, l\'espace de la séance ; tout espace que vous pouvez lire). Ceux qui ne sont pas encore dans la préparation sont cochés ; ceux qui y sont déjà sont décochés (les recocher les ajoute une seconde fois).',
+    addAgendaIntro: 'Ou cochez parmi les éléments d\'un espace, à tous les niveaux (la flèche déplie les sous-éléments ; cocher un élément coche tous ses sous-éléments) : choisissez la communauté puis l\'espace (par défaut, l\'espace de la séance ; tout espace que vous pouvez lire). Ceux qui ne sont pas encore dans la préparation sont cochés ; ceux qui y sont déjà sont décochés (les recocher les ajoute une seconde fois).',
   },
   tour: [
     {
