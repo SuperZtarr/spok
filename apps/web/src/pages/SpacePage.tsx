@@ -41,6 +41,7 @@
  * Vue Tags (TagsView, 2026-11-11) : vue en Filtre (isFlatView), reçoit tagOptions, actions.handleSetTags et handleBulkTags,
  * et handleCreateTag (champ « Nouveau tag », tag de l'espace, 2026-11-13).
  * Vue Bugs retirée (2026-11-11) : une vue inconnue (?view=, vue mémorisée, vue de l'espace) ouvre la Liste (knownViewOr).
+ * Graphe et Relations : « Tout voir » (FitViewButton) dans leur barre, compteur fitRequest transmis à la vue (2026-12-04).
  */
 import { useState, useEffect, useMemo, useCallback, useRef } from 'react';
 import { useParams, Link, useLocation, useNavigate, useSearchParams } from 'react-router-dom';
@@ -139,6 +140,9 @@ import { ParentSessionsButton } from '../components/live/ParentSessionsButton';
 import { AiSummaryButton } from '../components/AiSummaryButton';
 import { useActiveLiveSessionStore } from '../stores/activeLiveSession';
 import { ViewHelpButton } from '../components/ViewHelpButton';
+import { FitViewButton } from '../components/ui/FitViewButton';
+import { help as graphHelp } from '../components/views/help/graph.help';
+import { help as relationsHelp } from '../components/views/help/relations.help';
 import { SpaceExportButton } from '../components/SpaceExportButton';
 import { useAuthStore } from '../stores/auth';
 import { recordSpaceVisit } from '../hooks/useRecentSpaces';
@@ -191,6 +195,8 @@ export function SpacePage() {
   const [duplicateItemId, setDuplicateItemId] = useState<string | null>(null);
   const [searchQuery, setSearchQuery] = useState('');
 const { startViewTour, pulseHelp } = useViewOnboarding(viewMode);
+  // « Tout voir » des vues Graphe et Relations : bouton dans leur barre (ci-dessous), cadrage fait par la vue (fitRequest)
+  const [fitRequest, setFitRequest] = useState(0);
   const { includeChildrenSpaceIds } = useSpaceStore();
   const adminMode = useAdminMode(); // mode admin = droits OWNER (space.role renvoyé 'OWNER' par l'API)
 
@@ -1146,6 +1152,7 @@ const { startViewTour, pulseHelp } = useViewOnboarding(viewMode);
             <div className="flex flex-col h-full overflow-hidden">
               <div id="view-header" data-devzone="contenu-barre-vue" className="flex items-center gap-1 px-2 py-1 border-b border-border bg-background flex-shrink-0">
                 <div className="flex-1" />
+                <FitViewButton onClick={() => setFitRequest((n) => n + 1)} hint={graphHelp.hints?.fit} data-tour="graph-fit" />
                 <ViewHelpButton viewMode="graph" onStartTour={() => startViewTour(viewMode)} pulse={pulseHelp} />
                 {space?.name && viewContainerRef && (
                   <SpaceExportButton items={itemsData?.data ?? []} spaceName={space.name} viewMode="graph" viewContainerRef={viewContainerRef} />
@@ -1165,6 +1172,7 @@ const { startViewTour, pulseHelp } = useViewOnboarding(viewMode);
                 highlightColor={highlightColor}
                 searchMatchIds={searchMatchIds}
                 additionalSpaceIds={checkedDescendantIds.length > 0 ? checkedDescendantIds : undefined}
+                fitRequest={fitRequest}
               />
               </div>
             </div>
@@ -1194,6 +1202,7 @@ const { startViewTour, pulseHelp } = useViewOnboarding(viewMode);
             <div className="flex flex-col h-full overflow-hidden">
               <div id="view-header" data-devzone="contenu-barre-vue" className="flex items-center gap-1 px-2 py-1 border-b border-border bg-background flex-shrink-0">
                 <div className="flex-1" />
+                <FitViewButton onClick={() => setFitRequest((n) => n + 1)} hint={relationsHelp.hints?.fit} data-tour="relations-fit" />
                 <ViewHelpButton viewMode="relations" onStartTour={() => startViewTour(viewMode)} pulse={pulseHelp} />
                 {space?.name && viewContainerRef && (
                   <SpaceExportButton items={itemsData?.data ?? []} spaceName={space.name} viewMode="relations" viewContainerRef={viewContainerRef} />
@@ -1201,6 +1210,7 @@ const { startViewTour, pulseHelp } = useViewOnboarding(viewMode);
               </div>
               <div className="flex-1 overflow-hidden">
                 <RelationsMapView
+                  fitRequest={fitRequest}
                   items={(itemsData?.data || []) as Item[]}
                   portalGroups={portalGroups}
                   currentSpaceId={spaceId}

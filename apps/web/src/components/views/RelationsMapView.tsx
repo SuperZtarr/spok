@@ -1,13 +1,13 @@
 /* Vue Relations : carte des relations entre items (sans hiérarchie).
  * Types de relation : source unique constants/relationTypes.ts — les 4 types officiels sont visibles par
  * défaut (Bloque, Permet, Entraîne, Lié à) ; un type hors liste n'est jamais affiché.
- * Couleur d'un élément : getTypeHex (registre des types), jamais de table locale. */
+ * Couleur d'un élément : getTypeHex (registre des types), jamais de table locale.
+   « Tout voir » : FitViewButton dans la barre de la vue (SpacePage) → prop fitRequest (2026-12-04 ; avant : bouton
+   flottant « Recentrer » en haut à droite). */
 import { matchesCriteria } from '../../lib/itemHighlight';
 import { getTypeHex } from '../../constants/ui';
 import { useState, useEffect, useRef, useMemo, useCallback } from 'react';
 import ForceGraph2D from 'react-force-graph-2d';
-import { Maximize2 } from 'lucide-react';
-import { Button } from '../ui/Button';
 import type { Item } from '@spok/shared';
 import { RelationTooltip } from '../RelationTooltip';
 import { RELATION_TYPE_LIST, RELATION_TYPE_ORDER, getRelationMeta } from '../../constants/relationTypes';
@@ -41,10 +41,14 @@ interface RelationsMapViewProps {
   searchMatchIds?: Set<string>;
   portalGroups?: { spaceId: string; spaceName: string; items: any[] }[];
   currentSpaceId?: string;
+  /** Compteur de demandes « Tout voir » : le bouton est dans la barre de la vue (SpacePage, FitViewButton) ;
+   *  chaque incrément recadre la carte. */
+  fitRequest?: number;
 }
 
 export function RelationsMapView({
   items,
+  fitRequest,
   onNodeClick,
   highlightType,
   highlightStatus,
@@ -160,6 +164,7 @@ export function RelationsMapView({
   const handleFit = useCallback(() => {
     graphRef.current?.zoomToFit(400, 60);
   }, []);
+  useEffect(() => { if (fitRequest) handleFit(); }, [fitRequest, handleFit]);
 
   const toggleRelType = (type: string) => {
     setVisibleRelTypes((prev) =>
@@ -219,12 +224,6 @@ export function RelationsMapView({
         </div>
       </div>
 
-      {/* Fit button */}
-      <div className="absolute top-3 right-3 z-10">
-        <Button variant="bordered" size="sm" onClick={handleFit} title="Recentrer">
-          <Maximize2 className="w-4 h-4" />
-        </Button>
-      </div>
 
       {graphData.nodes.length === 0 ? (
         <EmptyHelp mode="relations" title="Aucune relation" />

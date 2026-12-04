@@ -1,6 +1,10 @@
 /**
  * TimelineView — Vue Gantt interactive.
  * Affiche les items avec dates sous forme de barres horizontales sur une frise temporelle.
+ * « Tout voir » (FitViewButton, à droite avant « ? », 2026-12-04 ; ex-« Tout le projet ») : échelle et période ajustées
+ *   à tous les éléments datés.
+ * Options « Éléments sans date » et « Chemin critique » : interrupteurs ViewToggle (présentation commune des options
+ * oui / non des vues, 2026-12-04 ; « Éléments sans date » activé = affichés, compactMode = masqués).
  * Barre de vue : data-compact="1400" (index.css) — sous ce seuil de largeur de BARRE, la plage de dates et le compteur
  * (vh-info) disparaissent d'abord, puis les libellés (vh-label) → icônes seules ; ensuite défilement. Disposition stable (25cf263a).
  * Gère : zoom (échelles de timeline-constants, de Jour à Décennies), navigation centerDate, DnD repositionnement dates,
@@ -33,11 +37,15 @@
  * Modales de relation : composants partagés components/relations/RelationCreateDialog / RelationEditDialog
  * (phrases « A bloque B » + explication du type) — ne pas recréer de modale inline ici.
  * Colonne des éléments : GANTT_LABEL_WIDTH (400 px), badge de l'assigné sur chaque ligne (2026-11-05).
+ * « Réordonner chronologiquement » : violet, famille « réorganisation » de constants/actionColors (décision Thomas 2026-12-04).
  */
 import { matchesCriteria, matchesStatus, matchesType } from '../../lib/itemHighlight';
 import React, { useMemo, useState, useRef, useCallback, useEffect } from 'react';
 
-import { ChevronLeft, ChevronRight, ChevronDown, ChevronsDownUp, ChevronsUpDown, ArrowUpDown, GitBranch, Maximize2 } from 'lucide-react';
+import { ChevronLeft, ChevronRight, ChevronDown, CalendarOff, ArrowUpDown, GitBranch } from 'lucide-react';
+import { FitViewButton } from '../ui/FitViewButton';
+import { ACTION_COLOR } from '../../constants/actionColors';
+import { ViewToggle } from '../ui/ViewToggle';
 import { ViewHelpButton } from '../ViewHelpButton';
 import { CollapseToggleButton } from '../ui/CollapseToggleButton';
 import { ExportDropdownButton } from '../ui/ExportDropdownButton';
@@ -1171,46 +1179,35 @@ treeSort: treeSortProp,
         </span>
         {canEdit && spaceId && (
           <HelpHint text={TH.chronoReorder}>
-            <Button variant="bordered" size="sm" onClick={handleChronoReorder} disabled={reordering} aria-label="Réordonner chronologiquement" data-tour="timeline-reorder" className="gap-1">
+            <Button variant="bordered" size="sm" onClick={handleChronoReorder} disabled={reordering} aria-label="Réordonner chronologiquement" data-tour="timeline-reorder" className={`gap-1 ${ACTION_COLOR.reorganize}`}>
               <ArrowUpDown className="w-4 h-4" />
               <span className="vh-label">Réordonner</span>
             </Button>
           </HelpHint>
         )}
-        <HelpHint text={compactMode ? TH.compactOn : TH.compactOff}>
-          <Button
-            variant={compactMode ? 'default' : 'outline'}
-            size="sm"
-            onClick={() => setCompactMode(prev => !prev)}
-            data-tour="timeline-compact"
-            aria-label="Éléments sans date"
-            aria-pressed={compactMode}
-            className="gap-1"
-          >
-            {compactMode ? <ChevronsUpDown className="w-4 h-4" /> : <ChevronsDownUp className="w-4 h-4" />}
-            <span className="vh-label">Sans date</span>
-          </Button>
-        </HelpHint>
+        {/* compactMode = éléments sans date MASQUÉS ; l'interrupteur dit l'inverse (activé = affichés) */}
+        <ViewToggle
+          checked={!compactMode}
+          onChange={(show) => setCompactMode(!show)}
+          label="Éléments sans date"
+          icon={CalendarOff}
+          hint={compactMode ? TH.compactOn : TH.compactOff}
+          data-tour="timeline-compact"
+        />
         {parentIds.length > 0 && (
           <CollapseToggleButton
             isCollapsed={collapsedIds.size > 0}
             onToggle={() => collapsedIds.size > 0 ? setCollapsedIds(new Set()) : setCollapsedIds(new Set(parentIds))}
           />
         )}
-        <HelpHint text={showCriticalPath ? TH.criticalOn : TH.criticalOff}>
-          <Button
-            variant={showCriticalPath ? 'default' : 'outline'}
-            size="sm"
-            onClick={() => setShowCriticalPath(prev => !prev)}
-            data-tour="timeline-critical"
-            aria-label="Chemin critique"
-            aria-pressed={showCriticalPath}
-            className={`gap-1 ${showCriticalPath ? 'bg-red-600 hover:bg-red-700 border-red-600' : ''}`}
-          >
-            <GitBranch className="w-4 h-4" />
-            <span className="vh-label">Chemin critique</span>
-          </Button>
-        </HelpHint>
+        <ViewToggle
+          checked={showCriticalPath}
+          onChange={setShowCriticalPath}
+          label="Chemin critique"
+          icon={GitBranch}
+          hint={showCriticalPath ? TH.criticalOn : TH.criticalOff}
+          data-tour="timeline-critical"
+        />
         <div data-tour="timeline-zoom" className="flex items-center gap-1 border rounded-md">
           {/* Échelle : boutons d'options (libellés de ZOOM_CONFIGS) ; liste déroulante sous md, faute de place */}
           <HelpHint text={TH.zoomLevel} className="hidden md:inline-flex">
@@ -1239,15 +1236,9 @@ treeSort: treeSortProp,
               {ZOOM_ORDER.map((level) => <option key={level} value={level}>{ZOOM_CONFIGS[level].label}</option>)}
             </select>
           </HelpHint>
-          <div className="h-4 w-px bg-border" />
-          <HelpHint text={TH.fitProject}>
-            <Button variant="ghost" size="sm" onClick={fitProject} disabled={!projectFit} aria-label="Tout le projet" data-tour="timeline-fit" className="h-8 px-2 gap-1">
-              <Maximize2 className="w-4 h-4" />
-              <span className="vh-label">Tout le projet</span>
-            </Button>
-          </HelpHint>
         </div>
         <div className="flex-1" />
+        <FitViewButton onClick={fitProject} disabled={!projectFit} hint={TH.fitProject} data-tour="timeline-fit" />
         <ViewHelpButton viewMode="timeline" onStartTour={onStartTour} pulse={pulseHelp} />
         <ExportDropdownButton
           groups={[

@@ -40,8 +40,8 @@ const elements: HelpElements = {
   },
   fit: {
     title: 'Tout voir',
-    short: 'Tout voir : ajuste le zoom pour faire tenir toute la carte',
-    text: 'Ajuste le zoom pour faire tenir toute la carte à l\'écran.',
+    short: 'Tout voir : recadre pour faire tenir toute la carte à l\'écran. Aucune donnée n\'est modifiée.',
+    text: 'Ajuste le zoom pour faire tenir toute la carte à l\'écran ; rien ne bouge. Pour replacer les éléments eux-mêmes, c\'est « Réorganiser », à gauche de la barre.',
     target: '[data-tour="mindmap-fit"]',
     noZone: true,
     side: 'bottom',

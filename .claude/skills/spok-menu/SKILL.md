@@ -236,6 +236,20 @@ Règle CSS unique dans `index.css` (requête de conteneur sur `#view-header`, au
 className="inline-flex items-center gap-1 h-7 px-2 rounded text-xs font-medium text-muted-foreground hover:bg-accent hover:text-foreground transition-colors"
 ```
 
+- **Familles de couleur (décision Thomas 2026-12-04)** — source unique `apps/web/src/constants/actionColors.ts` :
+  **bleu = ajout d'éléments**, **violet = réorganisation et cadrage** (Réorganiser, Réordonner, Tout voir), orange =
+  séances (`live/liveStyles.ts`). Bouton de barre : `ACTION_BUTTON_CLASS[famille]` ; couleur seule sur une autre
+  forme : `ACTION_COLOR[famille]` ; icône de menu : `family` sur l'action (registre `constants/itemActions.ts` ou
+  action locale), panneau « À ajouter » : `family="add"`. Ordre d'affichage (Position / A→Z) = gris, pas violet.
+  Jamais de `bg-blue-600` / `bg-violet-600` recopié (test `actionColors.test.ts`).
+- **Options d'affichage oui / non (décision Thomas 2026-12-04)** : TOUJOURS `components/ui/ViewToggle.tsx`
+  (interrupteur gris + icône + libellé `vh-label`), libellé positif, activé = affiché ; repère du tour écrit en
+  littéral (`data-tour="…"`). Jamais de bouton `aria-pressed`, de bouton encadré coloré ni de case à cocher pour une
+  option d'une vue. Les listes de choix multiples d'un panneau restent en cases à cocher.
+- **Cadrage « Tout voir » (décision Thomas 2026-12-04)** : TOUJOURS `components/ui/FitViewButton.tsx`, à droite du
+  `#view-header`, juste avant Légende / « ? » / Export ; jamais « Ajuster », « Recentrer », « Tout le projet » ni de
+  bouton flottant. Barre rendue par SpacePage (Graphe, Relations) : compteur `fitRequest` passé à la vue. Violet,
+  famille « réorganisation » (décision Thomas 2026-12-04), comme « Réorganiser » — mais il ne déplace rien.
 - Boutons **Nouveau** et **Modèle** : composants partagés `components/ui/NewItemButton.tsx` et `InsertTemplateButton.tsx`, même bleu (`PRIMARY_ACTION_CLASS`, décisions Thomas 2026-09-28 et 2026-10-28), rendus uniquement par `SpaceToolbar` — ne jamais les remettre dans une vue ni recopier leurs classes
 - Boutons icône seule (Historique, Paramètres) : `h-7 w-7 flex items-center justify-center rounded hover:bg-accent text-muted-foreground hover:text-foreground transition-colors`
 - Icônes : `w-3.5 h-3.5` pour les boutons texte, `w-4 h-4` pour les boutons icône seule

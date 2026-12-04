@@ -18,6 +18,14 @@ const elements: HelpElements = {
     target: '[data-tour="graph-scope"]',
     side: 'right',
   },
+  fit: {
+    title: 'Tout voir',
+    short: 'Tout voir : refait tenir tout le graphe à l\'écran. Aucune donnée n\'est modifiée.',
+    text: 'Refait tenir tout le graphe à l\'écran ; rien n\'est modifié.',
+    target: '[data-tour="graph-fit"]',
+    noZone: true,
+    side: 'bottom',
+  },
 };
 
 export const help: HelpEntry = {

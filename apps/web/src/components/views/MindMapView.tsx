@@ -32,10 +32,13 @@
  * sous 0,6, centrage sur le nœud espace à 0,6 pour garder les étiquettes lisibles. Recadré quand des nœuds arrivent juste
  * après l'ouverture (OPENING_FIT_MS), tant que l'utilisateur n'a ni déplacé ni zoomé (onMoveEnd avec événement seulement :
  * sans événement, c'est notre propre cadrage).
+ * « Tout voir » : FitViewButton, à droite avant Légende (2026-12-04) — violet comme « Réorganiser » (à gauche), mais ne déplace rien.
+ * Relations et Sous-espaces : interrupteurs ViewToggle (options oui / non communes à toutes les vues, 2026-12-04).
  * En-tête : chaque commande sous HelpHint (textes : mindmap.help.ts → hints), pas de `title` natif.
  * Zoom au pincement du pad hors macOS : useTrackpadPinchZoom (React Flow ne compense que sur Mac).
  * Modales de relation : composants partagés components/relations/RelationCreateDialog / RelationEditDialog
  * (phrases « A bloque B » + explication du type) ; onConnect / onEdgeClick ne font qu'ouvrir ces modales.
+ * Bouton « Réorganiser » de la barre : violet, famille « réorganisation » de constants/actionColors (décision Thomas 2026-12-04).
  */
 import { matchesCriteria, matchesStatus, matchesType } from '../../lib/itemHighlight';
 import { useMemo, useCallback, useEffect, useState, useRef, useImperativeHandle, forwardRef, useContext } from 'react';
@@ -65,6 +68,9 @@ import type { ItemWithRelations, SpaceReferentiels, SpaceWithRole } from '@spok/
 import { SidebarDropContext } from '../Layout';
 import { DEFAULT_REFERENTIELS } from '@spok/shared';
 import { ChevronRight, FolderOpen, FolderTree, ExternalLink, Link2, Maximize2, RotateCcw, Share2 } from 'lucide-react';
+import { ACTION_BUTTON_CLASS } from '../../constants/actionColors';
+import { ViewToggle } from '../ui/ViewToggle';
+import { FitViewButton } from '../ui/FitViewButton';
 import { ViewHelpButton } from '../ViewHelpButton';
 import { toPng } from 'html-to-image';
 import { getViewportForBounds } from '@xyflow/react';
@@ -1509,52 +1515,31 @@ function MindMapViewInner({
             onClick={resetLayout}
             data-tour="mindmap-reset"
             aria-label="Réorganiser"
-            className="inline-flex items-center gap-1 h-7 px-2 rounded text-xs font-medium text-muted-foreground hover:bg-accent hover:text-foreground transition-colors"
+            className={ACTION_BUTTON_CLASS.reorganize}
           >
             <RotateCcw className="w-3.5 h-3.5" />
             <span className="hidden sm:inline vh-label">Réorganiser</span>
           </button>
         </HelpHint>
-        <HelpHint text={MH.fit}>
-          <button
-            type="button"
-            onClick={fitAll}
-            data-tour="mindmap-fit"
-            aria-label="Tout voir"
-            className="inline-flex items-center gap-1 h-7 px-2 rounded text-xs font-medium text-muted-foreground hover:bg-accent hover:text-foreground transition-colors"
-          >
-            <Maximize2 className="w-3.5 h-3.5" />
-            <span className="hidden sm:inline vh-label">Tout voir</span>
-          </button>
-        </HelpHint>
-        <HelpHint text={showRelations ? MH.relationsOn : MH.relationsOff}>
-          <button
-            type="button"
-            onClick={() => setShowRelations(v => !v)}
-            data-tour="mindmap-relations"
-            aria-label="Relations"
-            aria-pressed={showRelations}
-            className={`inline-flex items-center gap-1 h-7 px-2 rounded text-xs font-medium transition-colors ${showRelations ? 'bg-accent text-foreground font-semibold' : 'text-muted-foreground hover:bg-accent hover:text-foreground'}`}
-          >
-            <Share2 className="w-3.5 h-3.5" />
-            <span className="hidden sm:inline vh-label">Relations</span>
-          </button>
-        </HelpHint>
-        <HelpHint text={allChildSpaces.length === 0 ? MH.subspacesNone : showSubspaces ? MH.subspacesOn : MH.subspacesOff}>
-          <button
-            type="button"
-            onClick={toggleSubspaces}
-            disabled={allChildSpaces.length === 0}
-            data-tour="mindmap-subspaces"
-            aria-label="Sous-espaces"
-            aria-pressed={showSubspaces}
-            className={`inline-flex items-center gap-1 h-7 px-2 rounded text-xs font-medium transition-colors disabled:opacity-50 disabled:cursor-not-allowed ${showSubspaces && allChildSpaces.length > 0 ? 'bg-accent text-foreground font-semibold' : 'text-muted-foreground hover:bg-accent hover:text-foreground'}`}
-          >
-            <FolderTree className="w-3.5 h-3.5" />
-            <span className="hidden sm:inline vh-label">Sous-espaces</span>
-          </button>
-        </HelpHint>
+        <ViewToggle
+          checked={showRelations}
+          onChange={setShowRelations}
+          label="Relations"
+          icon={Share2}
+          hint={showRelations ? MH.relationsOn : MH.relationsOff}
+          data-tour="mindmap-relations"
+        />
+        <ViewToggle
+          checked={showSubspaces && allChildSpaces.length > 0}
+          onChange={() => toggleSubspaces()}
+          disabled={allChildSpaces.length === 0}
+          label="Sous-espaces"
+          icon={FolderTree}
+          hint={allChildSpaces.length === 0 ? MH.subspacesNone : showSubspaces ? MH.subspacesOn : MH.subspacesOff}
+          data-tour="mindmap-subspaces"
+        />
         <div className="flex-1" />
+        <FitViewButton onClick={fitAll} hint={MH.fit} data-tour="mindmap-fit" />
         <div className="relative">
           <HelpHint text={legendOpen ? MH.legendOn : MH.legendOff}>
             <button

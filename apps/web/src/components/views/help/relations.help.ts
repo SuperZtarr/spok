@@ -18,11 +18,11 @@ const elements: HelpElements = {
     target: '[data-tour="relations-filters"]',
     side: 'right',
   },
-  recentrer: {
-    title: 'Recentrer',
-    short: 'Refait tenir toute la carte à l\'écran.',
-    text: 'Refait tenir toute la carte à l\'écran.',
-    target: '[title="Recentrer"]',
+  fit: {
+    title: 'Tout voir',
+    short: 'Tout voir : refait tenir toute la carte à l\'écran. Aucune donnée n\'est modifiée.',
+    text: 'Refait tenir toute la carte à l\'écran ; rien n\'est modifié.',
+    target: '[data-tour="relations-fit"]',
     noZone: true,
     side: 'bottom',
   },

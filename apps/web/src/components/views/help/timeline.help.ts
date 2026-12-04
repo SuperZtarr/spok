@@ -39,8 +39,8 @@ const elements: HelpElements = {
     side: 'bottom',
   },
   fitProject: {
-    title: 'Tout le projet',
-    short: 'Ajuste l’échelle et la période pour voir tout le projet',
+    title: 'Tout voir',
+    short: 'Tout voir : ajuste l’échelle et la période à tous les éléments datés',
     text: 'Choisit l’échelle la plus détaillée où tous les éléments datés affichés tiennent, de la date la plus ancienne à la plus tardive, avec une petite marge, et centre la frise sur cette période. Les éléments sans date sont ignorés ; une barre sans date de fin compte jusqu’à aujourd’hui. Grisé quand aucun élément n’est daté. Rien n’est modifié dans les éléments.',
     target: '[data-tour="timeline-fit"]',
     noZone: true,
@@ -57,8 +57,8 @@ const elements: HelpElements = {
   },
   compact: {
     title: 'Éléments sans date',
-    short: 'Masque ou réaffiche les éléments sans date.',
-    text: 'Masque ou réaffiche les éléments qui n\'ont pas encore de dates.',
+    short: 'Interrupteur : activé, les éléments sans date sont affichés ; désactivé, masqués.',
+    text: 'Interrupteur : activé, les éléments qui n\'ont pas encore de dates restent dans la liste ; désactivez-le pour ne garder que les éléments datés.',
     target: '[data-tour="timeline-compact"]',
     noZone: true,
     side: 'bottom',
@@ -74,15 +74,14 @@ const elements: HelpElements = {
   critical: {
     title: 'Chemin critique',
     short: 'Affiche la suite de tâches qui fixe la date de fin.',
-    text: 'Met en rouge la suite de tâches qui fixe la date de fin : un retard sur l\'une retarde tout.',
-    target: '[data-tour="timeline-critical"]',
+    text: 'Interrupteur : activé, met en rouge la suite de tâches qui fixe la date de fin — un retard sur l\'une retarde tout.',    target: '[data-tour="timeline-critical"]',
     noZone: true,
     side: 'bottom',
   },
   zoom: {
     title: 'Échelle',
     short: 'Du jour à la décennie.',
-    text: `Choisissez l'échelle de la frise d'un clic : ${zoomLevelsText()} (l'échelle affichée est foncée ; liste déroulante sur petit écran). En Décennies, chaque colonne est une année. « Tout le projet », juste à côté, choisit l'échelle qui montre tous les éléments datés.`,
+    text: `Choisissez l'échelle de la frise d'un clic : ${zoomLevelsText()} (l'échelle affichée est foncée ; liste déroulante sur petit écran). En Décennies, chaque colonne est une année. « Tout voir », à droite de la barre, choisit l'échelle qui montre tous les éléments datés.`,
     changes: [
       { id: 'gantt-scale-buttons', kind: 'evolution', text: 'Dans la barre du Gantt, l\'échelle se choisit maintenant par des boutons (Jour à Multi-années) au lieu du zoom avant / arrière, et les boutons à icône portent leur nom (Précédent, Suivant, Réordonner, Sans date, Chemin critique, Tout le projet).', date: '2026-11-20' },
       { id: 'gantt-decade-scale', kind: 'new', text: 'Nouvelle échelle « Décennies » dans le Gantt : une dizaine d\'années d\'un coup d\'œil, une colonne par année.', date: '2026-12-03' },
@@ -110,7 +109,7 @@ export const help: HelpEntry = {
     criticalOn: 'Masquer le chemin critique',
     criticalOff: 'Afficher le chemin critique : la suite de tâches qui fixe la date de fin',
     zoomLevel: 'Échelle de la frise : du jour à la décennie',
-    fitProject: 'Tout le projet : ajuste l’échelle et la période à tous les éléments datés',
+    fitProject: 'Tout voir : ajuste l’échelle et la période à tous les éléments datés',
   },
   tour: [
     {

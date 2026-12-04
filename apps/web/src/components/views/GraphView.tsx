@@ -1,7 +1,10 @@
 /* Vue Graphe (D3 force) : nœuds items/espaces/communautés, liens hiérarchie/relations/tags, filtres.
-   Couleur d'un élément : getTypeHex (registre des types), jamais de table locale. */
+   Couleur d'un élément : getTypeHex (registre des types), jamais de table locale.
+   « Tout voir » (ex-« Recentrer ») : dans un espace, FitViewButton de la barre (SpacePage) → prop fitRequest ; sur
+   la page /graph (sans barre), bouton dans le panneau (2026-12-04). */
 import { matchesCriteria } from '../../lib/itemHighlight';
 import { getTypeHex } from '../../constants/ui';
+import { ACTION_COLOR } from '../../constants/actionColors';
 import { useState, useEffect, useRef, useMemo, useCallback } from 'react';
 import ForceGraph2D from 'react-force-graph-2d';
 import { useQuery } from '@tanstack/react-query';
@@ -50,9 +53,12 @@ interface GraphViewProps {
   highlightColor?: { border: string; bg: string };
   searchMatchIds?: Set<string>;
   additionalSpaceIds?: string[];
+  /** Compteur de demandes « Tout voir » venant de la barre de la vue (SpacePage, FitViewButton). Absent (page
+   *  /graph) : le bouton « Tout voir » reste dans le panneau. */
+  fitRequest?: number;
 }
 
-export function GraphView({ level, entityId, spaceId, spaceName, communityId, communityName, onNodeClick, highlightType, highlightStatus, searchMatchIds, additionalSpaceIds }: GraphViewProps) {
+export function GraphView({ level, entityId, spaceId, spaceName, communityId, communityName, onNodeClick, highlightType, highlightStatus, searchMatchIds, additionalSpaceIds, fitRequest }: GraphViewProps) {
   const graphRef = useRef<any>(null);
   const containerRef = useRef<HTMLDivElement>(null);
   const [dimensions, setDimensions] = useState({ width: 800, height: 600 });
@@ -228,6 +234,7 @@ export function GraphView({ level, entityId, spaceId, spaceName, communityId, co
   const handleFitView = () => {
     graphRef.current?.zoomToFit(400, 50);
   };
+  useEffect(() => { if (fitRequest) graphRef.current?.zoomToFit(400, 50); }, [fitRequest]);
 
   const hasHighlight = !!(highlightType || highlightStatus || searchMatchIds);
 
@@ -447,12 +454,14 @@ export function GraphView({ level, entityId, spaceId, spaceName, communityId, co
             ))}
           </>
         )}
-        <div className="pt-1 border-t">
-          <Button variant="ghost" size="sm" onClick={handleFitView} className="w-full justify-start" data-tour="graph-fit">
-            <Maximize2 className="w-3.5 h-3.5 mr-1.5" />
-            Recentrer
-          </Button>
-        </div>
+        {fitRequest === undefined && (
+          <div className="pt-1 border-t">
+            <Button variant="ghost" size="sm" onClick={handleFitView} className={`w-full justify-start ${ACTION_COLOR.reorganize}`} aria-label="Tout voir">
+              <Maximize2 className="w-3.5 h-3.5 mr-1.5" />
+              Tout voir
+            </Button>
+          </div>
+        )}
         <div className="text-[10px] text-muted-foreground">
           {data.nodes.length} noeuds, {data.links.length} liens
         </div>
