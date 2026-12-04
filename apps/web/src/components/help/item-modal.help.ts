@@ -6,6 +6,8 @@
    Lot 5 contenus multiples : copySheet et annonce copy-sheet-all-contents (élément actions) — tous les contenus copiés.
    hints.readMode / readModeUnsaved / editMode / composeMode / composeModeUnsaved : sélecteur Lire / Modifier / Composer (ItemModeSwitch, data-tour item-mode-switch) ;
    hints.print : Imprimer du mode Lire.
+   hints.save / saveAndClose : rappellent que les zones en orange (champs modifiés, lib/itemFormChanges.ts) seront enregistrées
+   (2026-12-04, sans annonce) ;
    hints.unsavedLeave / unsavedSaveAndLeave : boutons de la confirmation de fermeture (useUnsavedGuard) ; annonce unsaved-save-and-leave sans date.
    Lot 4 (panneau compact) : texte de l'élément dates, hints.datesSummary, annonce item-panel-compact (élément dates, sans date) ; fields lus en rappel au survol des libellés.
    Lot 3 (deux colonnes) : textes champs et historique, hints.actionCopyId / copyIdDone, annonce item-two-columns (élément champs, sans date).
@@ -267,8 +269,8 @@ export const help: HelpEntry = {
     ...derived.hints,
     openSpace: 'Ouvrir l\'espace de cet élément : ferme la fiche et affiche l\'espace où il est rangé.',
     sectionHelp: 'Chaque section de la fiche a son petit « ? » : cliquez-le pour savoir à quoi elle sert et comment s\'en servir.',
-    saveAndClose: 'Enregistrer et quitter : enregistre les modifications puis ferme la fiche (touche Entrée dans un champ : même effet).',
-    save: 'Enregistrer : enregistre les modifications et garde la fiche ouverte pour continuer (raccourci Ctrl+S).',
+    saveAndClose: 'Enregistrer et quitter : enregistre les modifications puis ferme la fiche (touche Entrée dans un champ : même effet). Les zones en orange sont celles qui seront enregistrées.',
+    save: 'Enregistrer : enregistre les modifications et garde la fiche ouverte pour continuer (raccourci Ctrl+S). Les zones en orange sont celles qui seront enregistrées.',
     datesSummary: 'Cliquez pour déplier les dates et les modifier. Rien n\'est modifié tant que vous n\'enregistrez pas.',
     moreFields: 'Plus de champs : affiche aussi le type, le statut, la priorité, les dates, l\'assignation, les relations et l\'historique. Rien n\'est modifié.',
     lessFields: 'Moins de champs : revient à la fiche réduite (titre, tags, contenus, description, contributions). Rien n\'est modifié.',

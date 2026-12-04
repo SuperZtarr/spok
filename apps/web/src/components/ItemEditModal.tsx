@@ -87,7 +87,8 @@
  * (data-devzone item-pilotage) : Type, Statut, Priorité, Dates, Assigné, Parent, Références, Dépendances, Enfants,
  * Historique.
  * Zones renseignées (2026-11-19) : chaque zone qui contient une valeur est teintée (filledZone, seule source du style),
- * une zone vide reste neutre. Chemin : l'espace est lu ici (useSpace, aucune page ne passe spaceName) et son nom est un
+ * une zone vide reste neutre. Zone modifiée et non enregistrée (2026-12-04) : orange, la couleur des boutons Enregistrer
+ * (changedFields, calculé par lib/itemFormChanges.ts, d'où dérive aussi hasChanges) ; titre et références : contour orange. Chemin : l'espace est lu ici (useSpace, aucune page ne passe spaceName) et son nom est un
  * lien « ouvrir l'espace » (hints.openSpace) qui ferme la fiche — utile après une recherche ou une page globale.
  * Identifiant et lien (2026-11-18, règle item-share-link) : dans le pied, à droite avant « Actions », pour un élément
  * enregistré : identifiant sélectionnable + « Copier le lien » (itemShareUrl, lien court /items/<id> qui retrouve
@@ -169,6 +170,7 @@ import { ItemActionMenu } from './ui/ItemActionMenu';
 import { buildSheetActionGroups } from './itemSheetActions';
 import { ExternalRefsInput, ExternalRefsList } from './ExternalRefsField';
 import { formatExternalRefs, splitExternalRefs } from '@spok/shared';
+import { changedItemFields, type ItemFormField } from '../lib/itemFormChanges';
 import { saveItemDraft, loadItemDraft, clearItemDraft, purgeExpiredItemDrafts, draftHasChanges, type ItemDraft, type ItemDraftFields } from '../lib/itemDraft';
 import { HelpButton } from '../help/HelpButton';
 import { PAGE_HELP } from '../help/pageHelp';
@@ -209,9 +211,13 @@ import { isFreshDraft, isItemEmpty } from '../lib/emptyNewItem';
 type ParentSortMode = 'tree' | 'alpha';
 
 /** Zone renseignée (demande Thomas 2026-11-19) : fond teinté + trait coloré à gauche ; zone vide neutre, mêmes marges
- *  pour que tout reste aligné. Seule source de ce style dans la fiche (mode Modifier). */
-const filledZone = (filled: boolean) =>
-  `rounded-md border-l-2 px-3 py-2 transition-colors ${filled ? 'bg-primary/5 border-primary/40' : 'border-transparent'}`;
+ *  pour que tout reste aligné. Zone modifiée, pas encore enregistrée (demande Thomas 2026-12-04) : orange, la couleur
+ *  des boutons Enregistrer ; prime sur « renseignée ». Seule source de ce style dans la fiche (mode Modifier). */
+const filledZone = (filled: boolean, changed = false) =>
+  `rounded-md border-l-2 px-3 py-2 transition-colors ${changed ? CHANGED_ZONE : filled ? 'bg-primary/5 border-primary/40' : 'border-transparent'}`;
+const CHANGED_ZONE = 'bg-orange-100 border-orange-500 dark:bg-orange-900/40';
+/** Champ sans zone (titre, références externes) modifié : contour orange */
+const CHANGED_RING = 'ring-2 ring-orange-500 rounded-md';
 
 /** Texte réellement saisi dans une description HTML (balises retirées). */
 const hasText = (html: string | null | undefined) => !!html && html.replace(/<[^>]*>/g, '').replace(/&nbsp;/g, ' ').trim().length > 0;
@@ -756,42 +762,16 @@ export function ItemEditModal({
     setPendingDeleteContributionId(contributionId);
   };
 
-  // Track whether any field has changed from the original item
-  const hasChanges = useMemo(() => {
-    if (!item) return title.trim().length > 0; // creation mode
-    if (type !== item.type) return true;
-    if (title !== item.title) return true;
-    const normalizeDesc = (d: string | null | undefined) => {
-      if (!d) return null;
-      const trimmed = d.trim();
-      if (!trimmed || trimmed === '<p></p>' || trimmed === '<p><br></p>' || trimmed === '<p><br/></p>' || trimmed === '<p> </p>') return null;
-      return trimmed;
-    };
-    if (normalizeDesc(description) !== normalizeDesc(item.description)) return true;
-    if ((parentId || null) !== item.parentId) return true;
-    if (status !== (item.status || '')) return true;
-    if (priority !== (item.priority ?? null)) return true;
-    if ((assignedToId || null) !== (item.assignedToId || null)) return true;
-    if ((assignedToName.trim() || null) !== (item.assignedToName || null)) return true;
-    // Dates : le state (startDate/endDate/dueDate) est en heure locale via toDatetimeLocal()
-    // ET tronqué à la minute ; item.xxxDate est en ISO UTC et peut porter des secondes/ms.
-    // → normaliser LES DEUX côtés au même instant tronqué à la minute (sinon faux positif
-    //   permanent : décalage UTC/local, ou secondes non nulles en base).
-    const toMinuteISO = (d: string | null | undefined) => {
-      if (!d) return null;
-      const t = new Date(d);
-      return isNaN(t.getTime()) ? null : t.toISOString().slice(0, 16);
-    };
-    if (toMinuteISO(dueDate) !== toMinuteISO(item.dueDate)) return true;
-    if (toMinuteISO(startDate) !== toMinuteISO(item.startDate)) return true;
-    if (toMinuteISO(endDate) !== toMinuteISO(item.endDate)) return true;
-    const sortedCurrent = [...selectedTagIds].sort();
-    const sortedOriginal = [...originalTagIds].sort();
-    if (sortedCurrent.length !== sortedOriginal.length || sortedCurrent.some((id, i) => id !== sortedOriginal[i])) return true;
-    // Références externes : comparées découpées et normalisées (espaces, doublons ne comptent pas)
-    if (formatExternalRefs(splitExternalRefs(externalRefsText)) !== formatExternalRefs(item.externalRefs)) return true;
-    return false;
+  // Champs modifiés par rapport à la version enregistrée (lib/itemFormChanges.ts, seule source de la comparaison) :
+  // colorent les zones en orange et allument les boutons Enregistrer. Création : aucun (tout est nouveau).
+  const changedFields = useMemo<Set<ItemFormField>>(() => {
+    if (!item) return new Set();
+    return changedItemFields(item, originalTagIds, {
+      title, type, description, parentId: parentId || null, status, priority, assignedToId: assignedToId || null,
+      assignedToName, startDate, endDate, dueDate, tagIds: selectedTagIds, externalRefsText,
+    });
   }, [item, type, title, description, parentId, status, priority, assignedToId, assignedToName, dueDate, startDate, endDate, selectedTagIds, originalTagIds, externalRefsText]);
+  const hasChanges = item ? changedFields.size > 0 : title.trim().length > 0;
 
   // Confirmation de fermeture : « Enregistrer et quitter » seulement si l'utilisateur peut enregistrer (mêmes droits
   // que les boutons du pied) ; doSubmit(true) ferme après succès, garde la fiche ouverte sur conflit.
@@ -1295,7 +1275,7 @@ export function ItemEditModal({
   // Tags — toujours visibles (décision Thomas 2026-11-11 : une anomalie est une Tâche taguée « bug », une
   // configuration une Note taguée « config ») : fiche réduite sous la ligne de type, fiche complète en colonne droite.
   const tagsSection = (
-    <div className={`space-y-3 ${filledZone(selectedTagIds.length > 0)}`} data-tour="item-tags" data-devzone="item-tags">
+    <div className={`space-y-3 ${filledZone(selectedTagIds.length > 0, changedFields.has('tags'))}`} data-tour="item-tags" data-devzone="item-tags">
       <h2 className="text-sm font-semibold flex items-center gap-2">
         <TagIcon className="w-4 h-4" />
         Tags
@@ -1388,7 +1368,7 @@ export function ItemEditModal({
                     value={title}
                     onChange={(e) => setTitle(e.target.value)}
                     placeholder="Titre de l'élément"
-                    className="text-lg sm:text-xl font-bold px-2 py-1 h-auto bg-muted/30 hover:bg-muted/60 focus:bg-background transition-colors"
+                    className={`text-lg sm:text-xl font-bold px-2 py-1 h-auto bg-muted/30 hover:bg-muted/60 focus:bg-background transition-colors ${changedFields.has('title') ? CHANGED_RING : ''}`}
                     autoFocus={!item?.title}
                   />
                 ) : (
@@ -1398,7 +1378,7 @@ export function ItemEditModal({
                     complète, ou déjà renseignées), petite ligne grise en lecture si l'élément en a */}
                 {formMode && canEdit ? (
                   (showAll || externalRefsText.trim() !== '') && (
-                    <div className="mt-1 flex items-center gap-1.5" data-tour="item-external-refs" data-devzone="item-references">
+                    <div className={`mt-1 flex items-center gap-1.5 ${changedFields.has('externalRefs') ? `${CHANGED_RING} px-1` : ''}`} data-tour="item-external-refs" data-devzone="item-references">
                       <HelpHint text={itemFields?.externalRefs}><span className="text-xs text-muted-foreground whitespace-nowrap">Réf. externes</span></HelpHint>
                       <ElementHelp page="item-modal" element="references" />
                       <div className="flex-1 min-w-0">
@@ -1580,7 +1560,7 @@ export function ItemEditModal({
                   hauteur : 120 px vide, grandit avec le contenu sans plafond : c'est la fiche (ou la colonne en fiche
                   complète) qui défile, jamais l'éditeur en plus — deux barres côte à côte sinon (2026-12-03,
                   remplace le plafond 80vh du 2026-11-25) */}
-              <div className={`space-y-2 ${filledZone(hasText(description))}`} data-tour="item-description" data-devzone="item-description">
+              <div className={`space-y-2 ${filledZone(hasText(description), changedFields.has('description'))}`} data-tour="item-description" data-devzone="item-description">
                 <label className="text-sm font-medium flex items-center gap-1.5">Description <ElementHelp page="item-modal" element="description" /></label>
                 <RichTextEditor
                   key={itemId}
@@ -1749,7 +1729,7 @@ export function ItemEditModal({
           {showAll && <div className="space-y-6 min-w-0 lg:border-l lg:border-border lg:pl-6 lg:pr-2 lg:overflow-y-auto" data-tour="item-details" data-devzone="item-pilotage">
 
               {/* Type */}
-              {showAll && <div className={`space-y-2 ${filledZone(!!type)}`} data-tour="item-type-selector" data-devzone="item-type">
+              {showAll && <div className={`space-y-2 ${filledZone(!!type, changedFields.has('type'))}`} data-tour="item-type-selector" data-devzone="item-type">
                 <label className="text-sm font-medium flex items-center gap-1.5">Type <ElementHelp page="item-modal" element="type" /></label>
                 {canEdit ? (
                   <>
@@ -1819,7 +1799,7 @@ export function ItemEditModal({
                 <QuestionStatusField spaceId={item.spaceId ?? spaceId} itemId={itemId} statuses={referentiels?.statuses} />
               )}
               {/* Type sans statut (typeHasStatus — aucun aujourd'hui) : champ absent */}
-              {showAll && type !== 'QUESTION' && typeHasStatus(type) &&<div className={`space-y-2 ${filledZone(!!status)}`} data-tour="item-status" data-devzone="item-statut">
+              {showAll && type !== 'QUESTION' && typeHasStatus(type) &&<div className={`space-y-2 ${filledZone(!!status, changedFields.has('status'))}`} data-tour="item-status" data-devzone="item-statut">
                 <label className="text-sm font-medium flex items-center gap-1.5">Statut <ElementHelp page="item-modal" element="statut" /></label>
                 {canEdit ? (
                   <>
@@ -1858,7 +1838,7 @@ export function ItemEditModal({
               </div>}
 
               {/* Priorité */}
-              {showAll && <div className={`space-y-2 ${filledZone(priority !== null)}`}>
+              {showAll && <div className={`space-y-2 ${filledZone(priority !== null, changedFields.has('priority'))}`}>
                 <HelpHint text={itemFields?.priority}><label className="text-sm font-medium">Priorité</label></HelpHint>
                 {canEdit ? (
                   <>
@@ -1898,7 +1878,7 @@ export function ItemEditModal({
               </div>}
 
               {/* Dates */}
-              {showAll && <div data-tour="item-dates" data-devzone="item-dates" className={`space-y-3 ${filledZone(!!(startDate || endDate || dueDate))}`}>
+              {showAll && <div data-tour="item-dates" data-devzone="item-dates" className={`space-y-3 ${filledZone(!!(startDate || endDate || dueDate), changedFields.has('dates'))}`}>
                 {/* Toggle Jours pleins / Heures (dates dépliées seulement) ; le « ? » des dates reste visible sans droit d'édition */}
                 {canEdit && datesOpen ? (
                   <div className="flex items-center gap-3">
@@ -2017,7 +1997,7 @@ export function ItemEditModal({
 
               {/* Assigné à */}
               {showAll && spaceMembers && spaceMembers.length > 0 && (
-                <div className={`space-y-2 ${filledZone(!!(assignedToId || assignedToName?.trim()))}`}>
+                <div className={`space-y-2 ${filledZone(!!(assignedToId || assignedToName?.trim()), changedFields.has('assignee'))}`}>
                   <HelpHint text={itemFields?.assignee}><label className="text-sm font-medium">Assigné à</label></HelpHint>
                   {canEdit ? (
                     <div className="flex items-center gap-2">
@@ -2067,7 +2047,7 @@ export function ItemEditModal({
 
               {/* Parent (masqué sans droit d'édition) */}
               {showAll && canEdit && (
-              <div className={`space-y-2 ${filledZone(!!parentId)}`}>
+              <div className={`space-y-2 ${filledZone(!!parentId, changedFields.has('parent'))}`}>
                 <div className="flex items-center justify-between">
                   <HelpHint text={itemFields?.parent}><label className="text-sm font-medium">Parent</label></HelpHint>
                     <button type="button" onClick={toggleParentSortMode}
