@@ -49,11 +49,17 @@ const elements: HelpElements = {
   },
   agenda: {
     title: LIVE_LABELS.agendaOrganize,
-    short: 'Les éléments à présenter, dans l\'ordre. Chaque ligne est un lien vers l\'élément d\'origine : rien n\'est copié avant « Afficher ». L\'animateur retire toutes les lignes, un présentateur seulement les siennes ; les participants ne voient que les éléments déjà présentés.',
-    text: `La liste ordonnée des éléments à présenter, à compléter. Pour un participant, le bouton s'appelle « ${LIVE_LABELS.agendaParticipant} » : il n'en voit que ce qui a déjà été présenté et ce qu'il a ajouté ; l'animateur peut afficher ses lignes.`,
+    short: 'Les éléments à présenter, dans l\'ordre. Glissez une ligne par sa poignée ⋮⋮ pour la déplacer. Chaque ligne est un lien vers l\'élément d\'origine : rien n\'est copié avant « Afficher ». L\'animateur déplace et retire toutes les lignes, un présentateur seulement les siennes ; les participants ne voient que les éléments déjà présentés.',
+    text: `La liste ordonnée des éléments à présenter, à compléter et à ranger en glissant les lignes. Pour un participant, le bouton s'appelle « ${LIVE_LABELS.agendaParticipant} » : il n'en voit que ce qui a déjà été présenté et ce qu'il a ajouté ; l'animateur peut afficher ses lignes.`,
     target: '[data-tour="live-agenda"]',
     noZone: true,
     side: 'bottom',
+    changes: [{
+      id: 'live-agenda-drag',
+      kind: 'evolution',
+      text: 'La préparation d\'une séance se range en glissant les lignes par leur poignée ⋮⋮, à la place des flèches.',
+      date: '2026-12-04',
+    }],
   },
   timeline: {
     title: LIVE_LABELS.timeline,

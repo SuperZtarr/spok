@@ -27,6 +27,8 @@
  * Groupes de communautés (2026-11-27) : en mode global, CommunityGroupSelector au-dessus des communautés et liste filtrée
  * par le groupe actif (filteredCommunityGroups). Le mode immersif et currentCommunityGroup lisent la liste complète :
  * la communauté où l'on est reste trouvée même hors du groupe affiché.
+ * Séance en direct (2026-12-04) : dans l'arbre (SpaceTreeItem), l'espace de la séance active (useActiveLiveSessionStore)
+ * s'affiche en orange avec « ● » tant qu'elle est LIVE — une séance seulement préparée reste normale. Aucun appel serveur.
  */
 import { useState, useEffect, useMemo, useCallback, useRef, createContext, useContext } from 'react';
 import logoUrl from '../assets/logo.png';
@@ -64,6 +66,7 @@ import { TouchHelpCard } from '../help/TouchHelpCard';
 import { NewFeatureOverlay } from '../help/NewFeatureOverlay';
 import { NotificationBell } from './NotificationBell';
 import { LiveSessionsButton } from './live/LiveSessionsButton';
+import { useActiveLiveSessionStore } from '../stores/activeLiveSession';
 import { GlobalNavBar } from './GlobalNavBar';
 import { CommunityBadge, isNonMemberRole } from './CommunityBadge';
 import { useViewModeStore, VIEW_MODES } from '../stores/viewMode';
@@ -326,6 +329,8 @@ function SpaceTreeItem({
 
   const { dropTargetId, onDragOver, onDragLeave, onDrop } = useContext(SidebarDropContext);
   const isDropTarget = dropTargetId === node.id;
+  // Espace de la séance active en direct (LIVE) : orange + « ● » — store local, aucun appel serveur
+  const isLive = useActiveLiveSessionStore((s) => s.info?.status === 'LIVE' && s.spaceId === node.id);
 
   return (
     <>
@@ -367,7 +372,8 @@ function SpaceTreeItem({
           className="flex items-center gap-2 flex-1 min-w-0"
         >
           <SpaceIcon avatarUrl={node.avatarUrl} defaultView={node.defaultView} communityId={node.communityId} />
-          <span className="truncate">{node.name}</span>
+          <span className={`truncate ${isLive ? 'text-orange-600 dark:text-orange-400 font-medium' : ''}`}>{node.name}</span>
+          {isLive && <span className="text-orange-500 text-xs flex-shrink-0" aria-label="Séance en direct">●</span>}
         </Link>
         {onToggleFavorite && (
           <button

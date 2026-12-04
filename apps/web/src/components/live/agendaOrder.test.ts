@@ -1,24 +1,28 @@
-/* Tests des règles de déplacement de la préparation côté client (miroir de l'API PUT /agenda/order). */
+/* Tests des règles de glisser-déposer de la préparation côté client (miroir de l'API PUT /agenda/order). */
 import { describe, it, expect } from 'vitest'
-import { moveTarget, swapIds } from './agendaOrder'
+import { canDragRow, reorderIds } from './agendaOrder'
 
 const row = (id: string, presenter: string) => ({ id, presenter: { id: presenter, name: presenter } }) as any
-const agenda = [row('a', 'other'), row('b', 'me'), row('c', 'other'), row('d', 'me')]
+const agenda = [row('a', 'other'), row('b', 'me'), row('c', 'other'), row('d', 'me'), row('e', 'me')]
 
 describe('agendaOrder', () => {
-  it('animateur : échange avec la voisine directe', () => {
-    expect(moveTarget(agenda, 1, -1, 'me', true)).toBe(0)
-    expect(moveTarget(agenda, 0, -1, 'me', true)).toBeNull()
+  it('canDragRow : animateur toutes, présentateur les siennes', () => {
+    expect(canDragRow(agenda[0], 'me', true)).toBe(true)
+    expect(canDragRow(agenda[0], 'me', false)).toBe(false)
+    expect(canDragRow(agenda[1], 'me', false)).toBe(true)
   })
-  it('présentateur : échange avec sa propre ligne voisine, saute celles des autres', () => {
-    expect(moveTarget(agenda, 1, 1, 'me', false)).toBe(3)
-    expect(moveTarget(agenda, 3, -1, 'me', false)).toBe(1)
-    expect(moveTarget(agenda, 1, -1, 'me', false)).toBeNull()
+  it('animateur : déplace librement', () => {
+    expect(reorderIds(agenda, 'e', 'a', 'me', true)).toEqual(['e', 'a', 'b', 'c', 'd'])
+    expect(reorderIds(agenda, 'a', 'c', 'me', true)).toEqual(['b', 'c', 'a', 'd', 'e'])
   })
-  it("présentateur : ne déplace pas la ligne d'un autre", () => {
-    expect(moveTarget(agenda, 0, 1, 'me', false)).toBeNull()
+  it('présentateur : ses lignes permutées entre leurs places, celles des autres ne bougent pas', () => {
+    expect(reorderIds(agenda, 'e', 'b', 'me', false)).toEqual(['a', 'e', 'c', 'b', 'd'])
   })
-  it('swapIds échange deux positions', () => {
-    expect(swapIds(agenda, 1, 3)).toEqual(['a', 'd', 'c', 'b'])
+  it("présentateur : ne déplace pas la ligne d'un autre ni sur celle d'un autre", () => {
+    expect(reorderIds(agenda, 'a', 'b', 'me', false)).toBeNull()
+    expect(reorderIds(agenda, 'b', 'c', 'me', false)).toBeNull()
+  })
+  it('lâché sur place : rien', () => {
+    expect(reorderIds(agenda, 'b', 'b', 'me', true)).toBeNull()
   })
 })
