@@ -39,6 +39,7 @@
  *   la place de la case dont il vient ; pas de « Réorganiser en processus » ; menu ⋯ d'une case modifiable :
  *   « Concrétiser… » (ConcretizeDialog : type d'activité + dates, la case change de type sur place). Libellés selon
  *   le regroupement (couloir / conteneur, process / schéma) : hints de process.help.ts.
+ * « Réorganiser en processus » : violet, famille « réorganisation » de constants/actionColors (décision Thomas 2026-12-04).
  */
 import { matchesStatus, matchesType } from '../../lib/itemHighlight';
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
@@ -48,6 +49,7 @@ import {
 } from '@xyflow/react';
 import '@xyflow/react/dist/style.css';
 import { CalendarCheck, Group, Rows3, Undo2, Wand2 } from 'lucide-react';
+import { ACTION_BUTTON_CLASS } from '../../constants/actionColors';
 import { HelpHint } from '../../help/HelpHint';
 import { help as processHelp } from './help/process.help';
 import type { Item, SpaceReferentiels } from '@spok/shared';
@@ -500,9 +502,9 @@ function ProcessCanvas({
               disabled={placed.length === 0}
               data-tour="process-reorganize"
               aria-label="Réorganiser en processus"
-              className="inline-flex items-center gap-1 h-8 px-2 rounded text-sm font-medium text-muted-foreground hover:bg-accent hover:text-foreground transition-colors disabled:opacity-50 disabled:pointer-events-none"
+              className={`${ACTION_BUTTON_CLASS.reorganize} disabled:pointer-events-none`}
             >
-              <Wand2 className="w-4 h-4 flex-shrink-0" />
+              <Wand2 className="w-3.5 h-3.5 flex-shrink-0" />
               <span className="hidden sm:inline vh-label">Réorganiser en processus</span>
             </button>
           </HelpHint>

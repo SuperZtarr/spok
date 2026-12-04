@@ -3,7 +3,8 @@
  * depuis le 2026-12-03 — isCanvasType, icône du type) en cartes
  * (titre, chapeau = description), comme la vue Articles. Un clic ouvre le canevas du process (onOpenProcess → SpacePage
  * passe ?process=<id> dans l'adresse, ProcessView s'affiche) ; le menu ⋮ donne la fiche et ses actions habituelles.
- * Boutons « Nouveau process » / « Nouveau schéma » (canEdit) : onCreateProcess(type) crée l'élément et ouvre sa fiche.
+ * Boutons « Nouveau process » / « Nouveau schéma » (canEdit) : onCreateProcess(type) crée l'élément et ouvre sa fiche ;
+ * bleus, famille « ajout » de constants/actionColors (décision Thomas 2026-12-04).
  * Props : items (déjà filtrés par SpacePage : type, statut, texte), callbacks du menu ⋮ comme les autres vues.
  * Seuls les process de l'espace courant (pas ceux des sous-espaces inclus) : un process s'ouvre dans son espace.
  * Aide : components/views/help/process.help.ts (éléments liste, nouveau ; hints listEmpty).
@@ -13,6 +14,7 @@ import { Plus, Workflow } from 'lucide-react';
 import type { Item } from '@spok/shared';
 import { isCanvasType } from '@spok/shared';
 import { getTypeIcon } from '../../constants/ui';
+import { ACTION_BUTTON_CLASS } from '../../constants/actionColors';
 import { ViewHelpButton } from '../ViewHelpButton';
 import { ItemActionMenu } from '../ui/ItemActionMenu';
 import { HelpHint } from '../../help/HelpHint';
@@ -48,7 +50,7 @@ export function ProcessesView({ items, currentSpaceId, canEdit = true, canEditIt
             type="button"
             onClick={() => onCreateProcess('PROCESS')}
             data-tour="process-new"
-            className="inline-flex items-center gap-1 h-7 px-2 rounded text-xs font-medium text-muted-foreground hover:bg-accent hover:text-foreground"
+            className={ACTION_BUTTON_CLASS.add}
           >
             <Plus className="w-3.5 h-3.5" /> Nouveau process
           </button>
@@ -60,7 +62,7 @@ export function ProcessesView({ items, currentSpaceId, canEdit = true, canEditIt
             type="button"
             onClick={() => onCreateProcess('SCHEMA')}
             data-tour="schema-new"
-            className="inline-flex items-center gap-1 h-7 px-2 rounded text-xs font-medium text-muted-foreground hover:bg-accent hover:text-foreground"
+            className={ACTION_BUTTON_CLASS.add}
           >
             <Plus className="w-3.5 h-3.5" /> Nouveau schéma
           </button>

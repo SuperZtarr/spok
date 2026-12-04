@@ -69,6 +69,7 @@ import { CommunityBadge, isNonMemberRole } from './CommunityBadge';
 import { useViewModeStore, VIEW_MODES } from '../stores/viewMode';
 import { useOpenItemStore } from '../stores/openItem';
 import { getViewIcon, getNavIcon } from '../constants/viewIcons';
+import { ACTION_COLOR } from '../constants/actionColors';
 import { useMenuItems } from '../hooks/useMenuItems';
 import { useInterfaceModeStore, MODE_GLOBAL_EXCLUDED, INTERFACE_MODE_LABELS, modeForContext, type InterfaceMode } from '../stores/interfaceMode';
 import { SPACE_VIEW_SECTION_IDS, MODE_REGISTRY, menuLabel, type SpaceWithRole } from '@spok/shared';
@@ -1461,7 +1462,7 @@ export function Layout() {
                   useViewModeStore.getState().setMode('list');
                   navigate(`/spaces/${mySpaces[0].id}?newItem=true`);
                 }}
-                className="flex items-center gap-1.5 px-3 py-1.5 text-xs font-medium bg-primary text-primary-foreground rounded-md hover:bg-primary/90 transition-colors"
+                className={`flex items-center gap-1.5 px-3 py-1.5 text-xs font-semibold rounded-md border transition-colors ${ACTION_COLOR.add}`}
                 title="Ajouter un item dans mon espace personnel"
               >
                 <Plus className="w-4 h-4" />

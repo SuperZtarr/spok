@@ -6,6 +6,7 @@
  * Props : onMoveSpace(move) renvoie une promesse — rejet = déplacement annulé à l'écran (l'appelant affiche l'erreur).
  * Glisser une communauté ou un groupe ne fait que le repositionner (positions en localStorage, « Réinitialiser »).
  * Zoom au pincement du pad hors macOS : useTrackpadPinchZoom (React Flow ne compense que sur Mac).
+ * « Réinitialiser la disposition » : violet, famille « réorganisation » de constants/actionColors (décision Thomas 2026-12-04).
  */
 import { useMemo, useCallback, useEffect, useState, useRef } from 'react';
 import {
@@ -26,6 +27,7 @@ import '@xyflow/react/dist/style.css';
 import { useNavigate } from 'react-router-dom';
 import { hierarchy, tree as d3Tree } from 'd3-hierarchy';
 import { Building2, FolderKanban, User, Globe, Users, RotateCcw } from 'lucide-react';
+import { ACTION_COLOR } from '../../constants/actionColors';
 import type { SpaceWithRole } from '@spok/shared';
 import { resolveSpaceDrop, type SpaceDropResult } from './dashboard-mindmap-drop';
 import { useTrackpadPinchZoom } from '../../hooks/useTrackpadPinchZoom';
@@ -766,7 +768,7 @@ function DashboardMindMapInner({
       <div className="absolute top-3 right-3 z-10">
         <button
           onClick={resetLayout}
-          className="flex items-center gap-1.5 px-3 py-1.5 text-xs font-medium bg-white/90 hover:bg-white border border-border rounded-md shadow-sm text-muted-foreground hover:text-foreground transition-colors"
+          className={`flex items-center gap-1.5 px-3 py-1.5 text-xs font-semibold border rounded-md transition-colors ${ACTION_COLOR.reorganize}`}
           title="Réinitialiser la disposition"
         >
           <RotateCcw className="w-3.5 h-3.5" />

@@ -109,13 +109,16 @@
     --secondary: 214 20% 95%;
     --secondary-foreground: 222 30% 13%;
     --muted: 214 20% 95%;
-    --muted-foreground: 215 15% 45%;
-    --accent: 214 20% 95%;
+    /* Lisibilité des barres (décision Thomas 2026-12-04) : texte secondaire ≥ 4,5:1 sur le gris des barres
+       (--muted) — 45 % donnait 4,49:1, illisible ; --accent (survol, état actif) DOIT différer de --muted,
+       sinon survol et boutons cochés sont invisibles sur les barres grises. */
+    --muted-foreground: 215 20% 32%;
+    --accent: 214 22% 87%;
     --accent-foreground: 222 30% 13%;
     --destructive: 0 84.2% 60.2%;
     --destructive-foreground: 210 40% 98%;
-    --border: 214 20% 89%;
-    --input: 214 20% 89%;
+    --border: 214 18% 83%;
+    --input: 214 18% 83%;
     --ring: 205 85% 45%;
     --radius: 0.25rem;
   }

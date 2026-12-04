@@ -4,7 +4,8 @@
  * place pour toutes les vues (décision Thomas). Hors barre d'espace (pages globales), il reste utilisable tel quel.
  * Bleu vif (décision Thomas 2026-09-28) pour qu'il ressorte sur la charte gris-bleu : ne pas le
  * repasser en bg-secondary ni recopier ses classes — PRIMARY_ACTION_CLASS est partagé avec « Modèle »
- * (InsertTemplateButton), même couleur (décision Thomas 2026-10-28).
+ * (InsertTemplateButton), même couleur (décision Thomas 2026-10-28) ; il dérive du registre des familles de
+ * boutons (constants/actionColors.ts, bleu = ajout, décision Thomas 2026-12-04).
  * Props : onClick (création d'item), className (ajustements de mise en page uniquement, ex. flex-shrink-0 — pas de couleur).
  * Usage : `{canEdit && onNewItem && <NewItemButton onClick={onNewItem} />}` — la condition d'affichage reste à l'appelant.
  * Aide : infobulle HelpHint (SPACE_TOOLBAR_HINTS.newItem) et repère data-tour="new-item" (étape commune des
@@ -14,8 +15,11 @@ import { Plus } from 'lucide-react';
 import { HelpHint } from '../../help/HelpHint';
 import { SPACE_TOOLBAR_HINTS } from '../../help/spaceToolbar.hints';
 
-/** Style des actions principales bleues de la barre d'espace (« Nouveau », « Modèle ») — ne pas recopier ailleurs. */
-export const PRIMARY_ACTION_CLASS = 'inline-flex items-center gap-1 h-7 px-2.5 rounded text-xs font-semibold bg-blue-600 text-white shadow-sm hover:bg-blue-700 transition-colors flex-shrink-0';
+import { ACTION_BUTTON_CLASS } from '../../constants/actionColors';
+
+/** Style des actions principales bleues de la barre d'espace (« Nouveau », « Modèle ») : famille « ajout » du
+ *  registre constants/actionColors (2026-12-04) — ne pas recopier ailleurs. */
+export const PRIMARY_ACTION_CLASS = ACTION_BUTTON_CLASS.add;
 
 interface NewItemButtonProps {
   onClick: () => void;

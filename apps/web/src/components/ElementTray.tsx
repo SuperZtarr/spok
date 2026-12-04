@@ -14,11 +14,14 @@
  * Uniformité (demande Thomas 2026-11-26) : les deux panneaux s'appellent « À ajouter », ont la même forme (TRAY_CLASS),
  * les mêmes boutons sous la recherche (TrayActionButton : Ajouter d'un autre espace, Texte, puis ceux du type) et les
  * mêmes boutons de ligne (TrayRowButton : « + » d'abord, puis ceux du type), visibles de la même façon.
+ * Couleurs (décision Thomas 2026-12-04) : les actions qui ajoutent des éléments passent family="add" (bleu,
+ * constants/actionColors) ; les autres restent neutres.
  */
 import { useMemo, useState, type ReactNode } from 'react';
 import { ChevronDown, ChevronLeft, ChevronRight, Globe, Search } from 'lucide-react';
 import { getTypeIcon } from '../constants/ui';
 import { HelpHint } from '../help/HelpHint';
+import { ACTION_COLOR, ACTION_ICON_COLOR, type ActionFamily } from '../constants/actionColors';
 
 export interface TrayItem {
   id: string;
@@ -64,14 +67,16 @@ export function trayRows<T extends TrayItem>(items: T[], query: string, collapse
 /** Forme commune des panneaux « À ajouter » (article et process, uniformisés le 2026-11-26) : colonne de gauche */
 export const TRAY_CLASS = 'flex-shrink-0 w-64 border-r border-border';
 
-/** Bouton d'action sous la recherche d'un panneau (même aspect pour toutes les actions, dans tous les panneaux) */
-export function TrayActionButton({ onClick, hint, icon: Icon, label }: { onClick: () => void; hint: string; icon: typeof Globe; label: string }) {
+/** Bouton d'action sous la recherche d'un panneau (même aspect pour toutes les actions, dans tous les panneaux).
+ *  family : couleur de la famille d'action (constants/actionColors — « add » = bleu pour tout ce qui ajoute des éléments). */
+export function TrayActionButton({ onClick, hint, icon: Icon, label, family }: { onClick: () => void; hint: string; icon: typeof Globe; label: string; family?: ActionFamily }) {
+  const color = family ? ACTION_COLOR[family] : 'border-dashed border-input text-muted-foreground hover:bg-accent hover:text-foreground';
   return (
     <HelpHint text={hint} className="block mt-1.5">
       <button
         type="button"
         onClick={onClick}
-        className="w-full inline-flex items-center justify-center gap-1 h-7 rounded border border-dashed border-input text-xs text-muted-foreground hover:bg-accent hover:text-foreground"
+        className={`w-full inline-flex items-center justify-center gap-1 h-7 rounded border text-xs font-medium ${color}`}
       >
         <Icon className="w-3.5 h-3.5" /> {label}
       </button>
@@ -79,17 +84,19 @@ export function TrayActionButton({ onClick, hint, icon: Icon, label }: { onClick
   );
 }
 
-/** Bouton « Ajouter d'un autre espace » des panneaux (ouvre la recherche ItemSearchPicker de l'appelant). */
+/** Bouton « Ajouter d'un autre espace » des panneaux (ouvre la recherche ItemSearchPicker de l'appelant) — bleu (ajout). */
 export function TrayElsewhereButton({ onClick, hint }: { onClick: () => void; hint: string }) {
-  return <TrayActionButton onClick={onClick} hint={hint} icon={Globe} label="Ajouter d'un autre espace" />;
+  return <TrayActionButton onClick={onClick} hint={hint} icon={Globe} label="Ajouter d'un autre espace" family="add" />;
 }
 
-/** Bouton d'une ligne du panneau (« + », « Définir comme couloir »…) : même aspect et même visibilité partout */
-export function TrayRowButton({ onClick, hint, icon: Icon, label }: { onClick: () => void; hint: string; icon: typeof Globe; label: string }) {
+/** Bouton d'une ligne du panneau (« + », « Définir comme couloir »…) : même aspect et même visibilité partout ;
+ *  family colore l'icône (« add » pour le « + » qui pose ou ajoute l'élément). */
+export function TrayRowButton({ onClick, hint, icon: Icon, label, family }: { onClick: () => void; hint: string; icon: typeof Globe; label: string; family?: ActionFamily }) {
+  const color = family ? ACTION_ICON_COLOR[family] : 'text-muted-foreground hover:text-foreground';
   return (
     <HelpHint text={hint} className="inline-flex flex-shrink-0">
       <button type="button" onClick={onClick} aria-label={label}
-        className="h-5 w-5 flex items-center justify-center rounded text-muted-foreground opacity-60 group-hover:opacity-100 focus:opacity-100 hover:bg-background hover:text-foreground">
+        className={`h-5 w-5 flex items-center justify-center rounded opacity-70 group-hover:opacity-100 focus:opacity-100 hover:bg-background ${color}`}>
         <Icon className="w-3.5 h-3.5" />
       </button>
     </HelpHint>

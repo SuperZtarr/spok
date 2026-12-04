@@ -11,10 +11,12 @@
  * infobulle, que le menu (z 99999) recouvrirait. Sans hint sur aucune entrée, la zone n'existe pas.
  * splitSubmenu d'une action (2026-11-20, « Passer à <statut suivant> ») : ligne à deux zones — le libellé exécute
  * l'action, la flèche (clic, tactile, clavier) ou le survol de la ligne ouvre le sous-menu.
+ * family d'une action (2026-12-04) : colore son icône selon constants/actionColors (ajout bleu, réorganisation violet).
  */
 import { useState, useRef, useEffect, useCallback } from 'react';
 import { MoreVertical, ChevronRight, Check } from 'lucide-react';
 import { createPortal } from 'react-dom';
+import { ACTION_ICON_COLOR, type ActionFamily } from '../../constants/actionColors';
 
 /** Délai avant fermeture d'un sous-menu quand la souris le quitte (trajet diagonal toléré) */
 const SUBMENU_CLOSE_DELAY_MS = 450;
@@ -32,7 +34,12 @@ export interface ItemAction {
   splitSubmenu?: boolean;
   /** Ce que fait l'action (rappel fonctionnel), affiché en bas du menu au survol */
   hint?: string;
+  /** Famille de couleur de l'icône (constants/actionColors : ajout = bleu, réorganisation = violet) */
+  family?: ActionFamily;
 }
+
+/** Couleur de l'icône d'une entrée : celle de sa famille, sinon héritée du texte */
+const iconColor = (action: ItemAction, fallback = '') => (action.family ? ACTION_ICON_COLOR[action.family] : fallback);
 
 export interface ItemActionGroup {
   label?: string;
@@ -241,7 +248,7 @@ export function ItemActionMenu({ groups, triggerClassName, side = 'left', tourId
                         disabled={action.disabled}
                         className="flex-1 min-w-0 pl-3 pr-2 py-1.5 text-sm flex items-center gap-2 text-foreground hover:bg-accent transition-colors"
                       >
-                        <Icon className="w-4 h-4 flex-shrink-0" />
+                        <Icon className={`w-4 h-4 flex-shrink-0 ${iconColor(action)}`} />
                         <span className="flex-1 text-left truncate">{action.label}</span>
                       </button>
                       <button
@@ -289,7 +296,7 @@ export function ItemActionMenu({ groups, triggerClassName, side = 'left', tourId
                         : 'text-foreground hover:bg-accent'
                     } ${action.disabled ? 'opacity-50 cursor-not-allowed' : ''}`}
                   >
-                    <Icon className="w-4 h-4 flex-shrink-0" />
+                    <Icon className={`w-4 h-4 flex-shrink-0 ${iconColor(action)}`} />
                     <span className="flex-1 text-left">{action.label}</span>
                     {hasSubmenu && <ChevronRight className="w-3 h-3 text-muted-foreground" />}
                   </button>
@@ -328,7 +335,7 @@ export function ItemActionMenu({ groups, triggerClassName, side = 'left', tourId
                     : 'text-foreground hover:bg-accent'
                 } ${action.disabled ? 'opacity-50 cursor-not-allowed' : ''}`}
               >
-                <Icon className="w-4 h-4 flex-shrink-0 text-muted-foreground" />
+                <Icon className={`w-4 h-4 flex-shrink-0 ${iconColor(action, 'text-muted-foreground')}`} />
                 <span className="flex-1 text-left">{action.label}</span>
                 {action.checked && <Check className="w-3 h-3 text-primary" />}
               </button>

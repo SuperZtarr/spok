@@ -7,14 +7,17 @@
  * Vocabulaire : Lire (la restitution), Modifier (les champs), Composer (l'atelier d'un Article ou d'un Process) ;
  * « élément », jamais « item ». Ajouter ou renommer une action = ici seulement. Vit côté web : les icônes (lucide) sont
  * des composants React. Test de cohérence : itemActions.test.ts.
+ * family (2026-12-04) : les actions qui ajoutent des éléments portent family 'add' (icône bleue dans les menus).
  */
 import {
   ArrowDownToLine, BookOpen, Bookmark, ClipboardCopy, Copy, ExternalLink, EyeOff, FileDown, FolderInput, FolderPlus, Hash,
   Image as ImageIcon, LayoutTemplate, ListTree, Merge, PenLine, Pencil, Plus, Printer, Scissors, Trash2, UserPlus,
 } from 'lucide-react';
 import type { ItemAction } from '../components/ui/ItemActionMenu';
+import type { ActionFamily } from './actionColors';
 
-type Def = { label: string; icon: ItemAction['icon'] };
+/** family : famille de couleur (constants/actionColors — bleu = ajout d'éléments, décision Thomas 2026-12-04) */
+type Def = { label: string; icon: ItemAction['icon']; family?: ActionFamily };
 
 export const ITEM_ACTIONS = {
   // Modes : les trois affichages d'un élément
@@ -36,13 +39,13 @@ export const ITEM_ACTIONS = {
   move: { label: 'Déplacer vers un espace', icon: FolderInput },
   duplicate: { label: 'Dupliquer vers un espace', icon: Copy },
   convertToSpace: { label: 'Convertir en espace', icon: FolderPlus },
-  addChild: { label: 'Ajouter un enfant', icon: Plus },
+  addChild: { label: 'Ajouter un enfant', icon: Plus, family: 'add' },
   // Structure
   absorbChildren: { label: 'Absorber les enfants', icon: ArrowDownToLine },
   splitDescription: { label: 'Éclater en sous-éléments', icon: Scissors },
   merge: { label: 'Fusionner avec…', icon: Merge },
   saveAsTemplate: { label: 'Enregistrer comme modèle', icon: LayoutTemplate },
-  insertTemplate: { label: 'Ajouter une structure', icon: ListTree },
+  insertTemplate: { label: 'Ajouter une structure', icon: ListTree, family: 'add' },
   delete: { label: 'Supprimer', icon: Trash2 },
 } as const satisfies Record<string, Def>;
 
@@ -54,5 +57,6 @@ export type ItemMode = (typeof ITEM_MODES)[number];
 
 /** Entrée de menu d'après le registre ; `id` = l'id du registre, sauf si extra.id le remplace (compatibilité). */
 export function itemAction(id: ItemActionId, onClick: () => void, extra: Partial<ItemAction> = {}): ItemAction {
-  return { id, label: ITEM_ACTIONS[id].label, icon: ITEM_ACTIONS[id].icon, onClick, ...extra };
+  const def: Def = ITEM_ACTIONS[id];
+  return { id, label: def.label, icon: def.icon, ...(def.family ? { family: def.family } : {}), onClick, ...extra };
 }

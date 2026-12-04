@@ -13,6 +13,8 @@
  * d'ouverture), spaceId (lien Présentation). Le rôle ne retire aucune vue (décision 2026-11-06).
  * Textes d'aide : help/spaceToolbar.elements.ts (vues, toutesVues, presentation) et SPACE_TOOLBAR_HINTS — jamais en dur.
  * Bouton Process : plus de couleur propre (violet retiré le 2026-11-27), rangé dans la catégorie « Par type ».
+ * Vue d'accès effectif « admin » (visible seulement en administration) : nom et icône en rouge dans « Toutes les vues »
+ * (ADMIN_ONLY_COLOR, constants/actionColors, décision Thomas 2026-12-04).
  */
 import { useEffect, useMemo, useRef, useState } from 'react';
 import { createPortal } from 'react-dom';
@@ -20,6 +22,7 @@ import { Link } from 'react-router-dom';
 import { ChevronDown, Info, LayoutGrid, Search, Star } from 'lucide-react';
 import { MOBILE_HIDDEN_VIEWS, type MenuItemConfig } from '@spok/shared';
 import { getViewIcon } from '../constants/viewIcons';
+import { ADMIN_ONLY_COLOR } from '../constants/actionColors';
 import type { ViewMode } from '../stores/viewMode';
 import { useInterfaceModeStore, INTERFACE_MODE_LABELS, type InterfaceMode } from '../stores/interfaceMode';
 import { HelpHint } from '../help/HelpHint';
@@ -205,12 +208,14 @@ export function SpaceViewSelector({ viewMode, onSetMode, spaceViews, defaultView
                     const isFavorite = favoriteIds.has(v.viewMode);
                     const isDefault = !!defaultView && v.viewMode === defaultView;
                     const mobileHidden = !!v.viewMode && MOBILE_HIDDEN_VIEWS.has(v.viewMode);
+                    // Accès effectif (registre + surcharges /admin/views) : vue visible seulement en administration
+                    const adminOnly = v.access === 'admin';
                     const body = (
                       <>
-                        <Icon className="w-3.5 h-3.5 mt-0.5 flex-shrink-0" />
+                        <Icon className={`w-3.5 h-3.5 mt-0.5 flex-shrink-0 ${adminOnly ? ADMIN_ONLY_COLOR : ''}`} />
                         <span className="flex-1 min-w-0">
                           <span className="flex items-center gap-1">
-                            <span className="truncate">{v.label}</span>
+                            <span className={`truncate ${adminOnly ? ADMIN_ONLY_COLOR : ''}`}>{v.label}</span>
                             {isFavorite && <Star className="w-3 h-3 flex-shrink-0 fill-amber-400 text-amber-400" aria-label="Favori du mode" />}
                             {isDefault && <span className="text-[9px] uppercase tracking-wide text-primary flex-shrink-0">ouverture</span>}
                             {isActive && <span className="ml-auto text-primary text-xs flex-shrink-0">✓</span>}

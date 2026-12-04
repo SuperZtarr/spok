@@ -3,6 +3,7 @@
  * Thomas 2026-11-08), dans la couleur du nœud : miniature ou icône, titre sur une ligne, info principale, pastilles.
  * Le nœud n'en est que le cadre (zone fragile, ne pas y toucher sans vérifier les arêtes) : fond = statut, bordure =
  * priorité, poignées, dépli, épingle, menu ⋮, largeur 90-260 px.
+ * « Réorganiser les enfants » violet, « Ajouter un portail » bleu : familles de constants/actionColors (décision Thomas 2026-12-04).
  */
 import { useRef, useContext } from 'react';
 import { Handle, Position, useReactFlow } from '@xyflow/react';
@@ -21,6 +22,7 @@ function getPriorityBorder(priority: number | null | undefined): string {
   return `${thickness} ${color}`;
 }
 import { ChevronRight, ChevronDown, FolderOpen, RotateCcw, ExternalLink, X, Pin, PinOff, GripVertical } from 'lucide-react';
+import { ACTION_ICON_COLOR } from '../../constants/actionColors';
 import { SidebarDropContext } from '../Layout';
 import { ItemActionMenu } from '../ui/ItemActionMenu';
 import { buildItemMenuGroups, canSplitItem, hasChildItems } from '../../lib/itemMenuGroups';
@@ -226,10 +228,10 @@ export function MindMapNode({ data }: MindMapNodeProps) {
               statusOptions: canEdit ? statusOptions : null,
               currentStatusId: item.status || undefined,
               extraChildren: [
-                ...(hasPortalSupport && canEdit ? [{ id: 'add-portal', label: 'Ajouter un portail', icon: ExternalLink, onClick: () => onAddPortal(item.id) }] : []),
+                ...(hasPortalSupport && canEdit ? [{ id: 'add-portal', label: 'Ajouter un portail', icon: ExternalLink, family: 'add' as const, onClick: () => onAddPortal(item.id) }] : []),
               ],
               extraOrganise: [
-                ...(hasChildren && !isCollapsed ? [{ id: 'reorganize', label: 'Réorganiser les enfants', icon: RotateCcw, onClick: () => onReorganizeChildren(item.id) }] : []),
+                ...(hasChildren && !isCollapsed ? [{ id: 'reorganize', label: 'Réorganiser les enfants', icon: RotateCcw, family: 'reorganize' as const, onClick: () => onReorganizeChildren(item.id) }] : []),
               ],
             })}
             triggerClassName="p-0.5 rounded hover:bg-black/10 transition-colors"
@@ -340,10 +342,10 @@ export function PortalNode({ data }: PortalNodeProps) {
               e.stopPropagation();
               onReorganizeChildren(portalId);
             }}
-            className="p-1 bg-white rounded-full shadow-md hover:bg-indigo-50"
+            className="p-1 bg-white rounded-full shadow-md hover:bg-violet-50"
             title="Réorganiser les enfants"
           >
-            <RotateCcw className="w-3 h-3 text-indigo-500" />
+            <RotateCcw className={`w-3 h-3 ${ACTION_ICON_COLOR.reorganize}`} />
           </button>
         )}
         {!isChildSpace && (

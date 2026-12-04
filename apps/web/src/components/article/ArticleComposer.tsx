@@ -4,6 +4,7 @@
  * - Panneau « À ajouter » à gauche (ElementTray, même modèle que le Process) : éléments de l'espace de l'article pas
  *   encore présents, à glisser sur l'article ou « + » = à la fin ; « Ajouter d'un autre espace » (ItemSearchPicker),
  *   « Texte » (nouvel élément de texte, à la fin), « Sélection multiple… » (ArticleBrowser, ajout groupé à la fin).
+ *   Ces boutons d'ajout sont bleus (family="add", constants/actionColors, décision Thomas 2026-12-04).
  * - Glisser un bloc ou une ligne du panneau (HTML5) : sur le haut / bas d'un bloc = sa propre ligne au-dessus /
  *   au-dessous ; sur son bord gauche / droit = à côté (3 par ligne au plus) ; ailleurs = selon la hauteur. Un trait
  *   montre où il tombe (dropZone / applyDrop de articleLayout.ts). Un élément du panneau est ajouté à la fin puis placé.
@@ -339,11 +340,11 @@ export function ArticleComposer({ spaceId, articleId, article, state }: { spaceI
           labels={{ title: 'À ajouter', empty: pageHint('article', 'trayEmpty') ?? '', dragHint: pageHint('article', 'trayDrag') }}
           headerExtra={(<>
             <TrayElsewhereButton onClick={() => setElsewhereOpen(true)} hint={pageHint('article', 'trayElsewhere') ?? ''} />
-            <TrayActionButton onClick={() => state.addText.mutate(atEnd())} hint={pageHint('article', 'addText') ?? ''} icon={Type} label="Texte" />
-            <TrayActionButton onClick={() => setBrowserOpen(true)} hint={pageHint('article', 'trayMultiple') ?? ''} icon={ListChecks} label="Sélection multiple…" />
+            <TrayActionButton onClick={() => state.addText.mutate(atEnd())} hint={pageHint('article', 'addText') ?? ''} icon={Type} label="Texte" family="add" />
+            <TrayActionButton onClick={() => setBrowserOpen(true)} hint={pageHint('article', 'trayMultiple') ?? ''} icon={ListChecks} label="Sélection multiple…" family="add" />
           </>)}
           rowAction={(i) => (
-            <TrayRowButton onClick={() => add(i.id, { kind: 'end' })} hint={pageHint('article', 'trayAdd') ?? ''} icon={Plus} label={`Ajouter « ${i.title || 'Sans titre'} » à la fin`} />
+            <TrayRowButton onClick={() => add(i.id, { kind: 'end' })} hint={pageHint('article', 'trayAdd') ?? ''} icon={Plus} label={`Ajouter « ${i.title || 'Sans titre'} » à la fin`} family="add" />
           )}
           defaultCollapsed={narrow}
           className={TRAY_CLASS}

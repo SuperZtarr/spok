@@ -7,6 +7,7 @@
  * Glisser une ligne la pose à l'endroit lâché (type MIME PROCESS_DRAG_TYPE = id ; dépôt géré par ProcessView) ;
  * « + » la pose au centre de la vue (onAdd) — le glisser n'est jamais le seul accès. « Texte » crée un élément dans
  * l'espace du process, posé au centre (onAddText). Non glissable si !canEdit. Textes : help/process.help.ts (hints).
+ * « Texte » et « + » sont de la famille « ajout » (bleu, constants/actionColors, décision Thomas 2026-12-04).
  */
 import { Group, Plus, Rows3, Type } from 'lucide-react';
 import type { Item } from '@spok/shared';
@@ -43,10 +44,10 @@ export function ProcessUnplacedPanel({ items, canEdit, onAdd, onAddText, onMakeL
       labels={{ title: 'À ajouter', empty: PH.trayEmpty ?? 'Tous les éléments de l\'espace sont posés', dragHint: PH.trayDrag }}
       headerExtra={(<>
         {onSearchElsewhere && <div data-tour="process-elsewhere"><TrayElsewhereButton onClick={onSearchElsewhere} hint={PH.searchElsewhere} /></div>}
-        {onAddText && <TrayActionButton onClick={onAddText} hint={PH.addText ?? ''} icon={Type} label="Texte" />}
+        {onAddText && <TrayActionButton onClick={onAddText} hint={PH.addText ?? ''} icon={Type} label="Texte" family="add" />}
       </>)}
       rowAction={(item) => (<>
-        {onAdd && <TrayRowButton onClick={() => onAdd(item.id)} hint={PH.trayAdd ?? ''} icon={Plus} label={`Poser « ${item.title || 'Sans titre'} » au centre`} />}
+        {onAdd && <TrayRowButton onClick={() => onAdd(item.id)} hint={PH.trayAdd ?? ''} icon={Plus} label={`Poser « ${item.title || 'Sans titre'} » au centre`} family="add" />}
         {onMakeLane && (containers
           ? <TrayRowButton onClick={() => onMakeLane(item.id)} hint={PH.makeContainer} icon={Group} label="Définir comme conteneur" />
           : <TrayRowButton onClick={() => onMakeLane(item.id)} hint={PH.makeLane} icon={Rows3} label="Définir comme couloir" />)}

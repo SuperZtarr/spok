@@ -43,8 +43,7 @@ export const SPACE_TOOLBAR_ELEMENTS = {
   nouveau: {
     title: 'Nouveau',
     short: 'Nouveau : crée un élément dans cet espace ; sa fiche s\'ouvre pour le compléter.',
-    text: 'Crée un élément dans cet espace ; sa fiche s\'ouvre pour le compléter.',
-    target: '[data-tour="new-item"]',
+    text: 'Crée un élément dans cet espace ; sa fiche s\'ouvre pour le compléter. Repère de couleur, dans toutes les vues : les boutons bleus ajoutent des éléments, les boutons violets réorganisent leur disposition (Réorganiser, Réordonner…).',    target: '[data-tour="new-item"]',
     side: 'bottom',
   },
   ordre: {
