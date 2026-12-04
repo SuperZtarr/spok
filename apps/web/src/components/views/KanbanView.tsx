@@ -34,7 +34,7 @@ import {
 } from '@dnd-kit/core';
 import { GripVertical, FolderKanban, GripHorizontal, Printer, FileDown } from 'lucide-react';
 import { ItemActionMenu } from '../ui/ItemActionMenu';
-import { buildItemMenuGroups, hasChildItems } from '../../lib/itemMenuGroups';
+import { buildItemMenuGroups, hasChildItems, canSplitItem } from '../../lib/itemMenuGroups';
 import { SpaceExportButton } from '../SpaceExportButton';
 import { ViewHelpButton } from '../ViewHelpButton';
 import type { Item, ItemType, SpaceReferentiels, StatusConfig } from '@spok/shared';
@@ -134,7 +134,6 @@ const MIN_BOARD_HEIGHT = 200;
 const DEFAULT_BOARD_HEIGHT = 400;
 
 function KanbanCard({ item, columnId, onEdit, onDelete, onUpdateStatus, onAddChild, onMoveToSpace, onDuplicateToSpace, onConvertToSpace, onSelfAssign, onMerge, onAbsorbChildren, onSplitDescription, onOpen, onOpenInNewTab, isDragging, statusOptions, canEdit = true, canEditItem, referentiels }: KanbanCardProps) {
-  const hasHeadings = (desc?: string | null) => !!desc && /<h[1-3][^>]*>/i.test(desc);
   const { attributes, listeners, setNodeRef, transform } = useDraggable({
     id: item.id,
     data: { item, columnId },
@@ -216,7 +215,7 @@ function KanbanCard({ item, columnId, onEdit, onDelete, onUpdateStatus, onAddChi
             onSelfAssign,
             onMerge,
             onAbsorbChildren: hasChildItems(item) ? onAbsorbChildren : undefined,
-            onSplitDescription: hasHeadings(item.description) ? onSplitDescription : undefined,
+            onSplitDescription: canSplitItem(item) ? onSplitDescription : undefined,
             onOpen,
             onOpenInNewTab,
           }, { item: item,

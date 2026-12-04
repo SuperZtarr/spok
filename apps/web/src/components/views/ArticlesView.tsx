@@ -14,7 +14,7 @@ import { SpaceExportButton } from '../SpaceExportButton';
 import { ViewHelpButton } from '../ViewHelpButton';
 import { ItemActionMenu } from '../ui/ItemActionMenu';
 import { EmptyHelp } from '../../help/EmptyHelp';
-import { buildItemMenuGroups, hasChildItems, hasHeadings, type ItemMenuCallbacks } from '../../lib/itemMenuGroups';
+import { buildItemMenuGroups, hasChildItems, canSplitItem, type ItemMenuCallbacks } from '../../lib/itemMenuGroups';
 import { articlePageUrl, articleReturnState } from '../../lib/itemOpenMode';
 import { htmlToText } from '../../lib/sanitizeHtml';
 
@@ -71,7 +71,7 @@ export function ArticlesView({ items, canEdit = true, canEditItem, portalGroups,
               groups={buildItemMenuGroups(article.id, {
                 ...callbacks,
                 onAbsorbChildren: hasChildItems(article) ? callbacks.onAbsorbChildren : undefined,
-                onSplitDescription: hasHeadings(article.description) ? callbacks.onSplitDescription : undefined,
+                onSplitDescription: canSplitItem(article) ? callbacks.onSplitDescription : undefined,
               }, { item: article, canEdit: canEditItem ? canEditItem(article) : canEdit })}
             />
           </div>

@@ -48,7 +48,7 @@ import { itemFace } from '../../lib/itemFace';
 import { ItemVignette } from '../item/ItemVignette';
 import { ItemActionMenu } from '../ui/ItemActionMenu';
 import { TagBadge } from '../ui/TagBadge';
-import { buildItemMenuGroups, hasChildItems } from '../../lib/itemMenuGroups';
+import { buildItemMenuGroups, hasChildItems, canSplitItem } from '../../lib/itemMenuGroups';
 import { ViewHelpButton } from '../ViewHelpButton';
 import { SpaceExportButton } from '../SpaceExportButton';
 import { EmptyHelp } from '../../help/EmptyHelp';
@@ -190,7 +190,7 @@ function TagCard({ item, columnId, canEdit, canEditItem, referentiels, selected,
   const drag = useDraggable({ id, data: { kind: 'card', itemId: item.id, columnId } satisfies DragData, disabled: !canEdit });
   const drop = useDroppable({ id, data: { kind: 'card', columnId, itemId: item.id } satisfies DropData, disabled: !canEdit });
   const statuses = referentiels?.statuses || DEFAULT_REFERENTIELS.statuses;
-  const hasHeadings = !!item.description && /<h[1-3][^>]*>/i.test(item.description);
+  const hasHeadings = canSplitItem(item);
   const chipOver = drop.isOver && drop.active?.data.current?.kind === 'chip';
 
   return (

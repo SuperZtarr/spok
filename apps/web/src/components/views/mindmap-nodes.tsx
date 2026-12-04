@@ -23,7 +23,7 @@ function getPriorityBorder(priority: number | null | undefined): string {
 import { ChevronRight, ChevronDown, FolderOpen, RotateCcw, ExternalLink, X, Pin, PinOff, GripVertical } from 'lucide-react';
 import { SidebarDropContext } from '../Layout';
 import { ItemActionMenu } from '../ui/ItemActionMenu';
-import { buildItemMenuGroups, hasHeadings, hasChildItems } from '../../lib/itemMenuGroups';
+import { buildItemMenuGroups, canSplitItem, hasChildItems } from '../../lib/itemMenuGroups';
 import type { TreeItem } from './mindmap-utils';
 
 // Custom node component for radial layout
@@ -219,7 +219,7 @@ export function MindMapNode({ data }: MindMapNodeProps) {
               onSelfAssign,
               onMerge: canEdit ? onMerge : undefined,
               onAbsorbChildren: canEdit && hasChildItems(item) ? onAbsorbChildren : undefined,
-              onSplitDescription: canEdit && hasHeadings(item.description) ? onSplitDescription : undefined,
+              onSplitDescription: canEdit && canSplitItem(item) ? onSplitDescription : undefined,
               onOpen,
             onOpenInNewTab,
             }, { item: item,

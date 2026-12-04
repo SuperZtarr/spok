@@ -20,7 +20,7 @@ import type { Item } from '@spok/shared';
 import { DEFAULT_REFERENTIELS } from '@spok/shared';
 import { ItemActionMenu } from '../ui/ItemActionMenu';
 import { DevModalBadge } from '../ui/DevModalBadge';
-import { buildItemMenuGroups, hasHeadings, hasChildItems } from '../../lib/itemMenuGroups';
+import { buildItemMenuGroups, canSplitItem, hasChildItems } from '../../lib/itemMenuGroups';
 import { EmptyHelp } from '../../help/EmptyHelp';
 import { HelpHint } from '../../help/HelpHint';
 import { help as imagesHelp } from './help/images.help';
@@ -398,7 +398,7 @@ export function ImagesView({ items, onEdit, onDelete, onUpdateStatus, onAddChild
 
                     <div className="absolute top-1 right-1 opacity-0 group-hover:opacity-100 transition-opacity">
                       <ItemActionMenu
-                        groups={buildItemMenuGroups(img.id, { onEdit, onDelete, onUpdateStatus, onAddChild, onMoveToSpace, onDuplicateToSpace, onConvertToSpace, onSelfAssign, onMerge, onAbsorbChildren: hasChildItems(img.item) ? onAbsorbChildren : undefined, onSplitDescription: hasHeadings(img.description) ? onSplitDescription : undefined, onOpen,
+                        groups={buildItemMenuGroups(img.id, { onEdit, onDelete, onUpdateStatus, onAddChild, onMoveToSpace, onDuplicateToSpace, onConvertToSpace, onSelfAssign, onMerge, onAbsorbChildren: hasChildItems(img.item) ? onAbsorbChildren : undefined, onSplitDescription: canSplitItem(img.item) ? onSplitDescription : undefined, onOpen,
             onOpenInNewTab }, { canEdit: canEditItem ? canEditItem(img) : canEdit, statusOptions, currentStatusId: img.status || undefined })}
                         triggerClassName="p-1 rounded bg-black/40 hover:bg-black/60 text-white transition-colors"
                       />

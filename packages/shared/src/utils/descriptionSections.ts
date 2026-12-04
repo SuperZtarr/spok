@@ -7,9 +7,11 @@
  * - splitDescriptionSections(html) : texte avant le premier titre de premier niveau + arbre de sections (titre, titre
  *   HTML brut, niveau, corps complet, intro = corps avant le premier sous-titre, subsections = sous-titres).
  * - planDescriptionSplit(html, selection?) : chemins choisis ([i] premier niveau, [i, j] sous-titre j du titre i, …) ;
- *   paths absent = tout le premier niveau, aucun sous-titre. Un sous-titre n'est éclaté que si son parent l'est ; non
- *   choisi, il reste (titre compris) dans la description de son parent. Le texte avant le premier titre et les titres
- *   de premier niveau non choisis restent, à leur place, dans la description d'origine.
+ *   paths absent = tout le premier niveau, aucun sous-titre. Chaque titre se choisit seul (2026-12-04, bug
+ *   cmx87dzvc00gq12q4tdnkcm2c : imposer le parent vidait la description d'origine quand elle n'avait qu'un H1) : choisi,
+ *   il devient sous-élément du plus proche titre choisi au-dessus de lui, sinon de l'élément d'origine, et sort du texte ;
+ *   non choisi, il reste (titre compris), à sa place, dans le texte de ce même porteur. Le texte avant le premier titre
+ *   reste dans la description d'origine.
  * Fonctions pures, sans dépendance. Règle de gestion : `item-split-sections` (apps/web/src/lib/businessRules.ts).
  */
 
@@ -76,6 +78,8 @@ export interface DescriptionSplitSelection {
 /** Corps de POST /items/:id/split : choix de la fenêtre + destination des contenus déplacés (absents = restent). */
 export interface DescriptionSplitRequest extends DescriptionSplitSelection {
   contents?: { contentId: string; path: number[] }[];
+  /** Contenus qui deviennent chacun un nouveau sous-élément, titré par leur nom (2026-12-04 : Éclater sans titres). */
+  contentItems?: string[];
 }
 
 export interface DescriptionSplitChild {
@@ -99,24 +103,25 @@ export function planDescriptionSplit(html: string | null | undefined, selection?
   const chosen = selection?.paths ? new Set(selection.paths.map(descriptionPathKey)) : null;
   const isChosen = (path: number[]) => (chosen ? chosen.has(descriptionPathKey(path)) : path.length === 1);
 
-  const planNode = (s: DescriptionSection, path: number[]): DescriptionSplitChild => {
-    const own = [s.intro];
-    const children: DescriptionSplitChild[] = [];
-    s.subsections.forEach((sub, j) => {
-      const subPath = [...path, j];
-      if (isChosen(subPath)) children.push(planNode(sub, subPath));
-      else own.push(sub.headingHtml + sub.body);
-    });
-    const description = children.length > 0 ? own.filter(Boolean).join('') : s.body;
-    return { title: s.title || 'Sans titre', description: description || null, path, children };
+  /** Un titre de ce sous-arbre (lui compris) est-il éclaté ? Sinon le sous-arbre reste tel quel dans le texte. */
+  const anyChosen = (s: DescriptionSection, path: number[]): boolean =>
+    isChosen(path) || s.subsections.some((sub, j) => anyChosen(sub, [...path, j]));
+
+  /** Range un titre dans `holder` (élément d'origine ou sous-élément créé le plus proche au-dessus de lui). */
+  type Holder = { own: string[]; children: DescriptionSplitChild[] };
+  const place = (s: DescriptionSection, path: number[], holder: Holder) => {
+    if (!anyChosen(s, path)) { holder.own.push(s.headingHtml + s.body); return; }
+    const subsHolder: Holder = isChosen(path) ? { own: [s.intro], children: [] } : holder;
+    if (!isChosen(path)) holder.own.push(s.headingHtml + s.intro);
+    s.subsections.forEach((sub, j) => place(sub, [...path, j], subsHolder));
+    if (isChosen(path)) {
+      const description = subsHolder.own.filter(Boolean).join('');
+      holder.children.push({ title: s.title || 'Sans titre', description: description || null, path, children: subsHolder.children });
+    }
   };
 
-  const remaining = [preContent];
-  const children: DescriptionSplitChild[] = [];
-  sections.forEach((s, i) => {
-    if (isChosen([i])) children.push(planNode(s, [i]));
-    else remaining.push(s.headingHtml + s.body);
-  });
-  const parentDescription = remaining.filter(Boolean).join('');
-  return { parentDescription: parentDescription || null, children };
+  const root: Holder = { own: [preContent], children: [] };
+  sections.forEach((s, i) => place(s, [i], root));
+  const parentDescription = root.own.filter(Boolean).join('');
+  return { parentDescription: parentDescription || null, children: root.children };
 }

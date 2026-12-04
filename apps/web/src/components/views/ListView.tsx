@@ -10,7 +10,7 @@ import { type TreeSort, applyTreeSort } from '../../lib/treeSort';
 import { SpaceExportButton } from '../SpaceExportButton';
 import { ViewHelpButton } from '../ViewHelpButton';
 import { ItemActionMenu } from '../ui/ItemActionMenu';
-import { buildItemMenuGroups, hasChildItems } from '../../lib/itemMenuGroups';
+import { buildItemMenuGroups, hasChildItems, canSplitItem } from '../../lib/itemMenuGroups';
 import type { Item, SpaceReferentiels } from '@spok/shared';
 import { DEFAULT_REFERENTIELS } from '@spok/shared';
 import { Badge } from '../ui/Badge';
@@ -84,7 +84,6 @@ export function ListView({ items, currentSpaceId, portalGroups, onEdit, onDelete
             spaceName, viewContainerRef, onStartTour, pulseHelp,
             spaceId: _spaceId, spaceRole: _spaceRole, hideToolbar = false,
             treeSort: treeSortProp, onTreeSortChange: _onTreeSortChange }: ListViewProps) {
-  const hasHeadings = (desc?: string | null) => !!desc && /<h[2-3][^>]*>/i.test(desc);
   const [sortField, setSortField] = useState<SortField | null>(null);
   const [sortDir, setSortDir] = useState<SortDir>('asc');
   const [localTreeSort] = useState<TreeSort>('manual');
@@ -367,7 +366,7 @@ export function ListView({ items, currentSpaceId, portalGroups, onEdit, onDelete
                           onSelfAssign,
                           onMerge,
                           onAbsorbChildren: hasChildItems(item) ? onAbsorbChildren : undefined,
-                          onSplitDescription: hasHeadings(item.description) ? onSplitDescription : undefined,
+                          onSplitDescription: canSplitItem(item) ? onSplitDescription : undefined,
                           onOpen,
             onOpenInNewTab,
                         }, { item: item,

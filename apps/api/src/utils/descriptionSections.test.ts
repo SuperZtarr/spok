@@ -65,10 +65,22 @@ describe('planDescriptionSplit', () => {
     expect(plan.children[0].children[0].children[0]).toEqual({ title: 'Trois', description: '<p>t</p>', path: [0, 0, 0], children: [] })
   })
 
-  it('parent non choisi : reste entier dans la description, ses sous-titres choisis sont ignorés', () => {
+  it('parent non choisi : il reste dans la description, seul son sous-titre choisi en sort (sous-élément de l\'origine)', () => {
     const plan = planDescriptionSplit(html, { paths: [[1], [0, 0]] })
-    expect(plan.children.map((c) => c.title)).toEqual(['Gamma'])
-    expect(plan.parentDescription).toBe('<p>Intro</p><h3>Avant</h3><p>x</p><h2>Alpha</h2><p>a</p><h3><strong>Beta</strong></h3><p>b</p><h3>Delta</h3><p>d</p>')
+    expect(plan.children.map((c) => [c.title, c.path])).toEqual([['Beta', [0, 0]], ['Gamma', [1]]])
+    expect(plan.children[0].description).toBe('<p>b</p>')
+    expect(plan.parentDescription).toBe('<p>Intro</p><h3>Avant</h3><p>x</p><h2>Alpha</h2><p>a</p><h3>Delta</h3><p>d</p>')
+  })
+
+  it('non-régression cmx87dzvc00gq12q4tdnkcm2c : un seul H1, un H2 choisi → la description d\'origine garde le reste', () => {
+    const single = '<h1>Titre</h1><p>t</p><h2>A</h2><p>a</p><h2>B</h2><p>b</p><h3>B1</h3><p>b1</p>'
+    const plan = planDescriptionSplit(single, { paths: [[0, 1]] })
+    expect(plan.children).toEqual([{ title: 'B', description: '<p>b</p><h3>B1</h3><p>b1</p>', path: [0, 1], children: [] }])
+    expect(plan.parentDescription).toBe('<h1>Titre</h1><p>t</p><h2>A</h2><p>a</p>')
+    // H3 choisi seul, sous deux parents non choisis
+    const deep = planDescriptionSplit(single, { paths: [[0, 1, 0]] })
+    expect(deep.children.map((c) => c.title)).toEqual(['B1'])
+    expect(deep.parentDescription).toBe('<h1>Titre</h1><p>t</p><h2>A</h2><p>a</p><h2>B</h2><p>b</p>')
   })
 
   it('tout éclaté sans texte d\'avant : description vidée', () => {

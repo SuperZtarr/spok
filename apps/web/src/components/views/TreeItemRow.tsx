@@ -16,7 +16,7 @@ import type { Item } from '@spok/shared';
 import { AssigneeBadge } from '../ui/AssigneeBadge';
 import { Badge } from '../ui/Badge';
 import { ItemActionMenu } from '../ui/ItemActionMenu';
-import { buildItemMenuGroups, hasHeadings, hasChildItems } from '../../lib/itemMenuGroups';
+import { buildItemMenuGroups, canSplitItem, hasChildItems } from '../../lib/itemMenuGroups';
 import { getTypeIcon, getTypeTextColor } from '../../constants/ui';
 import { itemFace } from '../../lib/itemFace';
 import { ItemVignette } from '../item/ItemVignette';
@@ -225,7 +225,7 @@ export function TreeItemRow({
                 onSelfAssign,
                 onMerge,
                 onAbsorbChildren: hasChildItems(item) ? onAbsorbChildren : undefined,
-                onSplitDescription: onSplitDescription && hasHeadings(item.description) ? onSplitDescription : undefined,
+                onSplitDescription: onSplitDescription && canSplitItem(item) ? onSplitDescription : undefined,
               }, { item: item,
                 canEdit: canEditItem ? canEditItem(item) : editable,
                 statusOptions,

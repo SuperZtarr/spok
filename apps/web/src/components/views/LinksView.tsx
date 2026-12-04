@@ -14,7 +14,7 @@ import { ViewHelpButton } from '../ViewHelpButton';
 import type { Item } from '@spok/shared';
 import { DEFAULT_REFERENTIELS } from '@spok/shared';
 import { ItemActionMenu } from '../ui/ItemActionMenu';
-import { buildItemMenuGroups, hasHeadings, hasChildItems } from '../../lib/itemMenuGroups';
+import { buildItemMenuGroups, canSplitItem, hasChildItems } from '../../lib/itemMenuGroups';
 import { EmptyHelp } from '../../help/EmptyHelp';
 import { safeHref } from '../../lib/sanitizeHtml';
 import { contentEntries, type ContentEntry } from '../../lib/itemContentEntries';
@@ -90,7 +90,7 @@ function LinkTag({ entry, onEdit, actions, canEdit, canEditItem, referentiels }:
 
       <div className="ml-1 opacity-0 group-hover/link:opacity-100 transition-opacity">
         <ItemActionMenu
-          groups={buildItemMenuGroups(item.id, { onEdit, onDelete: actions.onDelete, onUpdateStatus: actions.onUpdateStatus, onAddChild: actions.onAddChild, onMoveToSpace: actions.onMoveToSpace, onDuplicateToSpace: actions.onDuplicateToSpace, onConvertToSpace: actions.onConvertToSpace, onSelfAssign: actions.onSelfAssign, onMerge: actions.onMerge, onAbsorbChildren: hasChildItems(item) ? actions.onAbsorbChildren : undefined, onSplitDescription: hasHeadings(item.description) ? actions.onSplitDescription : undefined, onOpen: actions.onOpen, onOpenInNewTab: actions.onOpenInNewTab }, { item: item, canEdit: canEditItem ? canEditItem(item) : canEdit, statusOptions, currentStatusId: item.status || undefined })}
+          groups={buildItemMenuGroups(item.id, { onEdit, onDelete: actions.onDelete, onUpdateStatus: actions.onUpdateStatus, onAddChild: actions.onAddChild, onMoveToSpace: actions.onMoveToSpace, onDuplicateToSpace: actions.onDuplicateToSpace, onConvertToSpace: actions.onConvertToSpace, onSelfAssign: actions.onSelfAssign, onMerge: actions.onMerge, onAbsorbChildren: hasChildItems(item) ? actions.onAbsorbChildren : undefined, onSplitDescription: canSplitItem(item) ? actions.onSplitDescription : undefined, onOpen: actions.onOpen, onOpenInNewTab: actions.onOpenInNewTab }, { item: item, canEdit: canEditItem ? canEditItem(item) : canEdit, statusOptions, currentStatusId: item.status || undefined })}
         />
       </div>
     </div>

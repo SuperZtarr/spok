@@ -34,7 +34,7 @@ import { useItemLinks } from '../../hooks/useItemLinks';
 import { EmptyHelp } from '../../help/EmptyHelp';
 import { HelpHint } from '../../help/HelpHint';
 import { matchesCriteria } from '../../lib/itemHighlight';
-import { buildItemMenuGroups, hasChildItems, hasHeadings, type ItemMenuCallbacks } from '../../lib/itemMenuGroups';
+import { buildItemMenuGroups, hasChildItems, canSplitItem, type ItemMenuCallbacks } from '../../lib/itemMenuGroups';
 import { itemUrl, type ItemOpenMode } from '../../lib/itemOpenMode';
 import { ItemActionMenu } from '../ui/ItemActionMenu';
 import { help } from './help/loupe.help';
@@ -432,7 +432,7 @@ export function LoupeView(props: LoupeViewProps) {
     return buildItemMenuGroups(id, {
       ...menuCallbacks,
       onAbsorbChildren: hasChildItems(item) || index.children.has(id) ? menuCallbacks.onAbsorbChildren : undefined,
-      onSplitDescription: hasHeadings(item.description) ? menuCallbacks.onSplitDescription : undefined,
+      onSplitDescription: canSplitItem(item) ? menuCallbacks.onSplitDescription : undefined,
     }, {
       item,
       canEdit: canEditItem ? canEditItem(item) : canEdit,

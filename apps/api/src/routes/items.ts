@@ -1002,8 +1002,9 @@ export const itemsRoutes: FastifyPluginAsync = async (fastify) => {
   // Split item description by headings into child items (arbre H1 › H2 › H3, premier niveau = titre le plus haut présent,
   // H1 ajouté 2026-12-02). Corps optionnel : paths (chemins des titres choisis, [i] premier niveau, [i, j] sous-titre… ;
   // absent = tout le premier niveau, aucun sous-titre), contents ({ contentId, path } : contenu déplacé vers ce sous-élément ;
-  // absent = tous restent sur l'élément d'origine — règle item-split-keeps-contents). Les titres non choisis restent dans
-  // la description de leur parent, titre compris (planDescriptionSplit, @spok/shared — règle item-split-sections).
+  // absent = tous restent sur l'élément d'origine — règle item-split-keeps-contents), contentItems (ids de contenus qui
+  // deviennent chacun un sous-élément titré par leur nom : Éclater possible sans aucun titre). Chaque titre se choisit seul ;
+  // non choisi, il reste dans le texte de son porteur (planDescriptionSplit, @spok/shared — règle item-split-sections).
   fastify.post<{ Params: { spaceId: string; id: string }; Body: unknown }>('/:id/split', { preHandler: [fastify.authenticate] }, async (request, reply) => {
     const membership = await checkSpaceAccess(fastify.prisma, request.user.userId, request.params.spaceId, request.isAdminMode);
     if (!membership) return reply.notFound('Space not found');
@@ -1014,19 +1015,19 @@ export const itemsRoutes: FastifyPluginAsync = async (fastify) => {
     });
     if (!item) return reply.notFound('Item not found');
     if (isLocked(item)) return reply.forbidden(LOCKED_MESSAGE);
-    if (!item.description) return reply.badRequest('Item has no description');
-
     // Découpage par arbre de titres (chemins choisis) : source unique partagée avec l'aperçu de la modale
     const path = z.array(z.number().int().min(0)).min(1).max(3);
     const bodyParsed = z.object({
       paths: z.array(path).max(500).optional(),
       contents: z.array(z.object({ contentId: z.string().min(1).max(64), path })).max(ITEM_CONTENTS_MAX).optional(),
+      contentItems: z.array(z.string().min(1).max(64)).max(ITEM_CONTENTS_MAX).optional(),
     }).safeParse(request.body ?? {});
     if (!bodyParsed.success) return reply.badRequest('Invalid sections');
+    const contentItemIds = bodyParsed.data.contentItems ?? [];
     const { sections: allSections } = splitDescriptionSections(item.description);
-    if (allSections.length === 0) return reply.badRequest('No headings found in description');
+    if (allSections.length === 0 && contentItemIds.length === 0) return reply.badRequest('No headings found in description');
     const plan = planDescriptionSplit(item.description, { paths: bodyParsed.data.paths });
-    if (plan.children.length === 0) return reply.badRequest('No section selected');
+    if (plan.children.length === 0 && contentItemIds.length === 0) return reply.badRequest('No section selected');
     const preContent = plan.parentDescription;
 
     // Contenus à déplacer : chacun doit appartenir à l'élément et viser un sous-élément créé (vérifié avant toute écriture)
@@ -1036,10 +1037,16 @@ export const itemsRoutes: FastifyPluginAsync = async (fastify) => {
     const moveIds = [...new Set(moves.map((m) => m.contentId))];
     if (moveIds.length !== moves.length) return reply.badRequest('Contenu cité deux fois');
     if (moves.some((m) => !plannedKeys.has(descriptionPathKey(m.path)))) return reply.badRequest('Destination de contenu invalide');
-    const movedContents = moveIds.length > 0
-      ? await fastify.prisma.itemContent.findMany({ where: { id: { in: moveIds }, itemId: item.id } })
+    // Contenus qui deviennent chacun un sous-élément (2026-12-04) : jamais cités deux fois, ni aussi déplacés vers un titre
+    if (new Set(contentItemIds).size !== contentItemIds.length || contentItemIds.some((id) => moveIds.includes(id))) {
+      return reply.badRequest('Contenu cité deux fois');
+    }
+    const allIds = [...moveIds, ...contentItemIds];
+    const foundContents = allIds.length > 0
+      ? await fastify.prisma.itemContent.findMany({ where: { id: { in: allIds }, itemId: item.id } })
       : [];
-    if (movedContents.length !== moveIds.length) return reply.badRequest('Contenu introuvable sur cet élément');
+    if (foundContents.length !== allIds.length) return reply.badRequest('Contenu introuvable sur cet élément');
+    const movedContents = foundContents.filter((c: any) => moveIds.includes(c.id));
 
     // Get max position among existing children
     const siblings = await fastify.prisma.item.findMany({
@@ -1077,11 +1084,26 @@ export const itemsRoutes: FastifyPluginAsync = async (fastify) => {
     };
     await createTree(plan.children, item.id, nextPosition);
 
+    // Un sous-élément par contenu choisi, titré par le nom du contenu, après les sous-éléments des titres
+    let contentPosition = nextPosition + plan.children.length;
+    const contentTargets = new Map<string, string>();
+    for (const contentId of contentItemIds) {
+      const content = foundContents.find((c: any) => c.id === contentId)!;
+      const title = String(content.name || content.url || content.value || 'Sans titre').slice(0, 500);
+      const created = await createChild({ title, description: null }, item.id, contentPosition++);
+      children.push(created);
+      contentTargets.set(contentId, created.id);
+    }
+
     // Déplacement des contenus choisis (comme POST /contents/:id/move : rien n'est recopié, journal sur les deux éléments)
     const positions = new Map<string, number>();
-    for (const move of moves) {
-      const content = movedContents.find((c: any) => c.id === move.contentId)!;
-      const targetId = createdIds.get(descriptionPathKey(move.path))!;
+    const allMoves = [
+      ...moves.map((m) => ({ contentId: m.contentId, targetId: createdIds.get(descriptionPathKey(m.path))! })),
+      ...contentItemIds.map((id) => ({ contentId: id, targetId: contentTargets.get(id)! })),
+    ];
+    for (const move of allMoves) {
+      const content = foundContents.find((c: any) => c.id === move.contentId)!;
+      const targetId = move.targetId;
       const posKey = `${targetId}:${content.kind}`;
       const position = positions.get(posKey) ?? 0;
       positions.set(posKey, position + 1);
@@ -1097,11 +1119,13 @@ export const itemsRoutes: FastifyPluginAsync = async (fastify) => {
       });
     }
 
-    // Description du parent : texte d'avant le premier H2 + H2 non choisis
-    await fastify.prisma.item.update({
-      where: { id: item.id },
-      data: { description: preContent },
-    });
+    // Description du parent : texte d'avant le premier titre + titres non choisis (inchangée si aucun titre éclaté)
+    if (plan.children.length > 0) {
+      await fastify.prisma.item.update({
+        where: { id: item.id },
+        data: { description: preContent },
+      });
+    }
 
     return { children, preContent };
   });

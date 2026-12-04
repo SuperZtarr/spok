@@ -20,7 +20,7 @@ import {
   CheckSquare,
 } from 'lucide-react';
 import { ItemActionMenu } from '../ui/ItemActionMenu';
-import { buildItemMenuGroups, hasHeadings, hasChildItems } from '../../lib/itemMenuGroups';
+import { buildItemMenuGroups, canSplitItem, hasChildItems } from '../../lib/itemMenuGroups';
 import type { Item, SpaceReferentiels, StatusConfig } from '@spok/shared';
 import { DEFAULT_REFERENTIELS, isClosedStatus } from '@spok/shared';
 import { Badge } from '../ui/Badge';
@@ -272,7 +272,7 @@ function PlanningItem({ item, portalSpaceName, onEdit, onDelete, onUpdateStatus,
               onSelfAssign,
               onMerge,
               onAbsorbChildren: hasChildItems(item) ? onAbsorbChildren : undefined,
-              onSplitDescription: hasHeadings(item.description) ? onSplitDescription : undefined,
+              onSplitDescription: canSplitItem(item) ? onSplitDescription : undefined,
               onOpen,
             onOpenInNewTab,
             }, { item: item,

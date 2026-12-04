@@ -1463,6 +1463,36 @@ describe('split par titres — sections choisies (modale « Éclater »)', () =>
     expect(prisma.item.create.mock.calls.map((c: any[]) => c[0].data.title)).toEqual(['E1', 'E2'])
   })
 
+  it('non-régression cmx87dzvc00gq12q4tdnkcm2c : un seul H1, un H2 choisi seul → la description garde le reste', async () => {
+    prisma.item.findFirst.mockResolvedValue({ ...source, description: '<h1>T</h1><p>t</p><h2>A</h2><p>a</p><h2>B</h2><p>b</p>' })
+    const res = await app.inject({ method: 'POST', url: '/spaces/space-1/items/src/split', headers: auth(), payload: { paths: [[0, 1]] } })
+    expect(res.statusCode).toBe(200)
+    expect(prisma.item.create.mock.calls.map((c: any[]) => [c[0].data.title, c[0].data.parentId])).toEqual([['B', 'src']])
+    expect(prisma.item.update.mock.calls[0][0].data.description).toBe('<h1>T</h1><p>t</p><h2>A</h2><p>a</p>')
+  })
+
+  it('sans titre, contenus choisis : un sous-élément par contenu, description intacte', async () => {
+    prisma.item.findFirst.mockResolvedValue({ ...source, description: '<p>Texte seul</p>' })
+    prisma.itemContent.findMany.mockResolvedValue([
+      { id: 'c1', itemId: 'src', kind: 'IMAGE', name: 'Photo' },
+      { id: 'c2', itemId: 'src', kind: 'LINK', name: null, url: 'https://x.test' },
+    ])
+    const res = await app.inject({ method: 'POST', url: '/spaces/space-1/items/src/split', headers: auth(),
+      payload: { paths: [], contentItems: ['c1', 'c2'] } })
+    expect(res.statusCode).toBe(200)
+    expect(prisma.item.create.mock.calls.map((c: any[]) => [c[0].data.title, c[0].data.parentId])).toEqual([['Photo', 'src'], ['https://x.test', 'src']])
+    expect(prisma.itemContent.update).toHaveBeenCalledWith({ where: { id: 'c1' }, data: { itemId: 'new-0', position: 0 } })
+    expect(prisma.itemContent.update).toHaveBeenCalledWith({ where: { id: 'c2' }, data: { itemId: 'new-1', position: 0 } })
+    expect(prisma.item.update).not.toHaveBeenCalled()
+  })
+
+  it('contenu à la fois déplacé vers un titre et transformé en sous-élément → 400', async () => {
+    const res = await app.inject({ method: 'POST', url: '/spaces/space-1/items/src/split', headers: auth(),
+      payload: { paths: [[0]], contents: [{ contentId: 'c1', path: [0] }], contentItems: ['c1'] } })
+    expect(res.statusCode).toBe(400)
+    expect(prisma.item.create).not.toHaveBeenCalled()
+  })
+
   it('H1 › H2 › H3 : trois niveaux de sous-éléments', async () => {
     prisma.item.findFirst.mockResolvedValue({ ...source, description: '<h1>U</h1><h2>D</h2><h3>T</h3><p>t</p>' })
     const res = await app.inject({ method: 'POST', url: '/spaces/space-1/items/src/split', headers: auth(),

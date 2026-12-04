@@ -5,10 +5,12 @@
  *   (@spok/shared, même découpage que l'API ; premier niveau = titre le plus haut présent).
  *   · une ligne par titre de premier niveau, cochée à l'ouverture : cochée = sous-élément, décochée = reste dans la
  *     description ; le niveau du titre (H1, H2, H3) est affiché devant ;
- *   · sous chaque titre, ses sous-titres en retrait, décochés à l'ouverture : coché = sous-élément de son parent,
- *     décoché = reste dans la description du parent ; case grisée si un parent n'est pas éclaté ;
- *   · bloc Contenus (si l'élément en a) : une destination par contenu, « Reste sur l'élément » par défaut ou l'un des
- *     sous-éléments cochés ; une destination devenue décochée revient à « Reste ». Données sécurisées : jamais listées.
+ *   · sous chaque titre, ses sous-titres en retrait, décochés à l'ouverture : coché = sous-élément du plus proche titre
+ *     coché au-dessus (sinon de l'élément), décoché = reste dans le texte. Chaque titre se coche seul (2026-12-04, bug
+ *     cmx87dzvc00gq12q4tdnkcm2c : imposer le parent vidait la description quand elle n'avait qu'un H1) ;
+ *   · bloc Contenus (si l'élément en a, même sans aucun titre) : par contenu, « Reste sur l'élément » par défaut,
+ *     « Nouveau sous-élément » (créé à son nom, NEW_ITEM_TARGET → contentItems) ou l'un des sous-éléments cochés ; une
+ *     destination devenue décochée revient à « Reste ». Données sécurisées : jamais listées.
  * - mode 'absorb' : une ligne par enfant direct (childItems, déjà triés) ; les enfants non cochés restent enfants.
  * Le bouton de confirmation est désactivé si rien n'est coché.
  * Props : mode, itemId + itemSpaceId (fiche relue pour la description et les contenus), itemTitle, childItems (absorb),
@@ -27,6 +29,9 @@ import { HelpHint } from '../help/HelpHint';
 import { pageHint } from '../help/pageHint';
 
 export type ItemPartsMode = 'split' | 'absorb';
+
+/** Destination d'un contenu : nouveau sous-élément à son nom (envoyé dans contentItems). */
+const NEW_ITEM_TARGET = '__new__';
 
 interface ItemPartsPickModalProps {
   mode: ItemPartsMode | null;
@@ -87,24 +92,27 @@ export function ItemPartsPickModal({
     if (next.has(value)) next.delete(value); else next.add(value);
     return next;
   };
-  /** Titre réellement éclaté : coché ET tous ses parents aussi. */
-  const isActive = (path: number[]) => path.every((_, d) => picked.has(descriptionPathKey(path.slice(0, d + 1))));
-  const activeRows = rows.filter((r) => isActive(r.path));
+  /** Titres éclatés : chacun se coche seul, un parent décoché reste dans le texte. */
+  const activeRows = rows.filter((r) => picked.has(r.key));
   /** Destinations proposées aux contenus : sous-éléments qui seront créés, dans l'ordre. */
   const destinations = activeRows.map((r) => ({ key: r.key, label: `${'— '.repeat(r.path.length - 1)}${r.section.title || 'Sans titre'}` }));
   const destinationKeys = new Set(destinations.map((d) => d.key));
-  const effectiveTarget = (contentId: string) => (destinationKeys.has(targets[contentId] ?? '') ? targets[contentId] : '');
-  /** Sous-titres des titres de premier niveau cochés (bouton « Éclater tous les sous-titres »). */
-  const allSubKeys = rows.filter((r) => r.path.length > 1 && picked.has(descriptionPathKey([r.path[0]]))).map((r) => r.key);
+  const effectiveTarget = (contentId: string) => {
+    const t = targets[contentId] ?? '';
+    return t === NEW_ITEM_TARGET || destinationKeys.has(t) ? t : '';
+  };
+  /** Tous les sous-titres (bouton « Éclater tous les sous-titres »). */
+  const allSubKeys = rows.filter((r) => r.path.length > 1).map((r) => r.key);
   const allSubChecked = allSubKeys.length > 0 && allSubKeys.every((k) => picked.has(k));
   const topKeys = sections.map((_, i) => descriptionPathKey([i]));
 
   const confirmSplit = () => {
     const movedContents = contents.flatMap((c) => {
       const target = effectiveTarget(c.id);
-      return target ? [{ contentId: c.id, path: target.split('.').map(Number) }] : [];
+      return target && target !== NEW_ITEM_TARGET ? [{ contentId: c.id, path: target.split('.').map(Number) }] : [];
     });
-    onConfirm({ paths: activeRows.map((r) => r.path), contents: movedContents });
+    const contentItems = contents.filter((c) => effectiveTarget(c.id) === NEW_ITEM_TARGET).map((c) => c.id);
+    onConfirm({ paths: activeRows.map((r) => r.path), contents: movedContents, contentItems });
   };
 
   // ── Absorber : enfants directs ──
@@ -114,8 +122,9 @@ export function ItemPartsPickModal({
   const allChildrenChecked = childItems.length > 0 && checked.size === childItems.length;
 
   // ── Pied commun ──
-  const count = isSplit ? activeRows.length : childItems.filter((c) => checked.has(c.id)).length;
-  const movedCount = isSplit ? contents.filter((c) => effectiveTarget(c.id)).length : 0;
+  const newFromContents = isSplit ? contents.filter((c) => effectiveTarget(c.id) === NEW_ITEM_TARGET).length : 0;
+  const count = isSplit ? activeRows.length + newFromContents : childItems.filter((c) => checked.has(c.id)).length;
+  const movedCount = isSplit ? contents.filter((c) => effectiveTarget(c.id) && effectiveTarget(c.id) !== NEW_ITEM_TARGET).length : 0;
   const confirmLabel = isSplit
     ? `Éclater : ${count} sous-élément${count > 1 ? 's' : ''}${movedCount > 0 ? `, ${movedCount} contenu${movedCount > 1 ? 's' : ''} déplacé${movedCount > 1 ? 's' : ''}` : ''}`
     : `Absorber ${count} sous-élément${count > 1 ? 's' : ''}`;
@@ -175,25 +184,24 @@ export function ItemPartsPickModal({
         <div className="max-h-[400px] overflow-y-auto border rounded-md divide-y" data-help-zone="item-parts-pick:liste">
           {isSplit && isLoading ? (
             <p className="p-3 text-sm text-muted-foreground">Chargement…</p>
+          ) : rowCount === 0 && isSplit && contents.length > 0 ? (
+            <p className="p-3 text-sm text-muted-foreground">{pageHint('item-parts-pick', 'contentsOnlySplit')}</p>
           ) : rowCount === 0 ? (
             <p className="p-3 text-sm text-muted-foreground">
               {pageHint('item-parts-pick', isSplit ? 'emptySplit' : 'emptyAbsorb')}
             </p>
           ) : isSplit ? rows.map((r) => {
             const depth = r.path.length - 1;
-            // Grisé si un parent n'est pas éclaté (le titre reste alors dans le texte de ce parent)
-            const disabled = depth > 0 && !isActive(r.path.slice(0, -1));
             return (
               <label
                 key={r.key}
-                className={`flex items-start gap-3 ${depth === 0 ? 'p-3' : 'py-2 pr-3'} ${disabled ? 'opacity-50 cursor-not-allowed' : 'cursor-pointer hover:bg-muted/50'}`}
+                className={`flex items-start gap-3 ${depth === 0 ? 'p-3' : 'py-2 pr-3'} cursor-pointer hover:bg-muted/50`}
                 style={depth > 0 ? { paddingLeft: `${0.75 + depth * 1.75}rem` } : undefined}
               >
                 <input
                   type="checkbox"
                   className="mt-1"
-                  disabled={disabled}
-                  checked={!disabled && picked.has(r.key)}
+                  checked={picked.has(r.key)}
                   onChange={() => setPicked((prev) => toggleIn(prev, r.key))}
                 />
                 <span className="min-w-0">
@@ -234,6 +242,7 @@ export function ItemPartsPickModal({
                     onChange={(e) => setTargets((prev) => ({ ...prev, [c.id]: e.target.value }))}
                   >
                     <option value="">Reste sur l'élément</option>
+                    <option value={NEW_ITEM_TARGET}>Nouveau sous-élément</option>
                     {destinations.map((d) => <option key={d.key} value={d.key}>{d.label}</option>)}
                   </select>
                 </div>

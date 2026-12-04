@@ -18,7 +18,7 @@
  * même onUpdateStatus que le sous-menu ; la flèche de la ligne ouvre le sous-menu (splitSubmenu). Statut final (aucun
  * suivant) → « Modifier le statut », sous-menu seul. Les vues passent { item, currentStatusId } pour que le bouton sache où aller.
  * « Absorber » / « Éclater » (2026-11-26) : ouvrent la modale de choix partie par partie (ItemPartsPickModal), rien n'est
- * fait sans confirmation ; hasHeadings dérive de hasDescriptionHeadings (@spok/shared).
+ * fait sans confirmation ; « Éclater » affiché si canSplitItem (titres via hasDescriptionHeadings, @spok/shared, ou contenus).
  */
 import { hasDescriptionHeadings, nextStatusForType, statusesForType, type StatusConfig } from '@spok/shared';
 import { ArrowRight, CheckSquare, Circle } from 'lucide-react';
@@ -47,8 +47,14 @@ export async function markItemUnread(itemId: string): Promise<void> {
 /** Rappel fonctionnel du bouton « Passer à … » (affiché en bas du menu au survol) */
 export const NEXT_STATUS_HINT = "Passe l'élément au statut suivant de son parcours (mêmes règles de dates que la fiche). La flèche à droite ouvre la liste pour choisir un autre statut.";
 
-/** Condition d'affichage de « Éclater » : même détection des titres que l'API (descriptionSections, @spok/shared). */
+/** Titres H1-H3 dans une description : même détection que l'API (descriptionSections, @spok/shared). */
 export const hasHeadings = hasDescriptionHeadings;
+
+/** Condition d'affichage de « Éclater » (2026-12-04) : des titres à éclater OU des contenus (images, fichiers, liens…)
+ *  dont chacun peut devenir un sous-élément. Seule condition à utiliser dans les menus et la fiche. */
+export function canSplitItem(item?: { description?: string | null; contents?: unknown[] | null } | null): boolean {
+  return !!item && (hasDescriptionHeadings(item.description) || (item.contents?.length ?? 0) > 0);
+}
 
 /**
  * L'item a-t-il des enfants ? (`childCount` fourni par la liste API, ou `children` des vues en arbre).

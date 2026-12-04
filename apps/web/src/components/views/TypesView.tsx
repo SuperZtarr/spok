@@ -24,7 +24,7 @@ import { GripVertical, FolderKanban, GripHorizontal } from 'lucide-react';
 import { SpaceExportButton } from '../SpaceExportButton';
 import { ViewHelpButton } from '../ViewHelpButton';
 import { ItemActionMenu } from '../ui/ItemActionMenu';
-import { buildItemMenuGroups, hasHeadings, hasChildItems } from '../../lib/itemMenuGroups';
+import { buildItemMenuGroups, canSplitItem, hasChildItems } from '../../lib/itemMenuGroups';
 import type { Item, ItemType, SpaceReferentiels } from '@spok/shared';
 import { DEFAULT_REFERENTIELS, ITEM_TYPES } from '@spok/shared';
 import { Badge } from '../ui/Badge';
@@ -204,7 +204,7 @@ function TypeCard({ item, onEdit, onDelete, onAddChild, onMoveToSpace, onDuplica
       {/* Action menu */}
       <div className="flex justify-end mt-2 opacity-0 group-hover:opacity-100 transition-opacity">
         <ItemActionMenu
-          groups={buildItemMenuGroups(item.id, { onEdit, onDelete, onAddChild, onMoveToSpace, onDuplicateToSpace, onConvertToSpace, onSelfAssign, onMerge, onAbsorbChildren: hasChildItems(item) ? onAbsorbChildren : undefined, onSplitDescription: hasHeadings(item.description) ? onSplitDescription : undefined, onOpen,
+          groups={buildItemMenuGroups(item.id, { onEdit, onDelete, onAddChild, onMoveToSpace, onDuplicateToSpace, onConvertToSpace, onSelfAssign, onMerge, onAbsorbChildren: hasChildItems(item) ? onAbsorbChildren : undefined, onSplitDescription: canSplitItem(item) ? onSplitDescription : undefined, onOpen,
             onOpenInNewTab }, { item: item, canEdit: canEditItem ? canEditItem(item) : canEdit })}
         />
       </div>
