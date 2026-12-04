@@ -38,6 +38,8 @@
  * - /by-space/:spaceId : 200 null si l'espace n'est pas une séance (appelé sur chaque espace), 403 si non membre.
  * - Compte-rendu (utils/liveReport) : Note générée à la clôture (/end — un échec n'empêche pas la clôture) ;
  *   /:id/report (animateur, séance ENDED) le crée ou le régénère en gardant la section « Décisions ».
+ * Élément affiché (état et événements display / reveal) : copie AVEC ses contenus (LIVE_ITEM_INCLUDE, 2026-12-04) —
+ * fichiers dupliqués de la copie, jamais ceux de la source.
  * Ne jamais envoyer de données d'espace source dans un événement : uniquement des copies. Exception maîtrisée :
  * la préparation (titres/espaces sources) n'est envoyée en entier qu'à l'animateur et aux présentateurs ;
  * les participants ne reçoivent que les lignes déjà présentées (visibleAgenda, broadcastEach), sans vignette.
@@ -51,7 +53,7 @@ import type { LiveAgendaItem, LiveEvent, LiveSessionEntry, LiveSessionOngoing, L
 import { checkSpaceAccess } from './items.js';
 import { isAdminModeActive } from './communities.js';
 import { liveHub } from '../utils/liveHub.js';
-import { cloneSessionCopies, copyItemToSession, revealChildInSession, SessionCopyError } from '../utils/sessionCopy.js';
+import { cloneSessionCopies, copyItemToSession, revealChildInSession, SessionCopyError, LIVE_ITEM_INCLUDE } from '../utils/sessionCopy.js';
 import { addInvitees, assertInvitable, listInviteCandidates, listInvitees, removeInvitee } from '../utils/liveInvites.js';
 import { generateLiveReport } from '../utils/liveReport.js';
 
@@ -78,7 +80,8 @@ const suiteSchema = z.object({ name: z.string().trim().min(1).max(120).optional(
 const inviteesSchema = z.object({ userIds: z.array(z.string()).min(1).max(200) });
 
 const USER_SELECT = { id: true, name: true, avatarUrl: true } as const;
-const TAGS_INCLUDE = { tags: { include: { tag: true } } } as const;
+// Copie affichée et sous-éléments révélés : avec leurs contenus (sessionCopy.LIVE_ITEM_INCLUDE, 2026-12-04)
+const TAGS_INCLUDE = LIVE_ITEM_INCLUDE;
 const HEARTBEAT_MS = 25_000;
 
 const toEntry = (e: any): LiveSessionEntry => ({

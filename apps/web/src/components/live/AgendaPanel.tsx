@@ -2,9 +2,10 @@
  * AgendaPanel — préparation d'une séance : lignes ordonnées (vignette image/schéma, titre, espace source, présentateur,
  * « présenté à HH:MM »). La vignette (thumbnailUrl) : l'animateur les reçoit toutes, un présentateur seulement
  * celles de ses lignes, un participant aucune (filtré par l'API) — afficher la vignette seulement si présente.
- * Animateur/présentateurs : ↑/↓ (règles agendaOrder, miroir de l'API), Afficher (séance LIVE).
- * Tout le monde, séance non terminée : Retirer (sa ligne ; l'animateur, toutes). Les participants n'ont ni ↑/↓ (ils ne voient
- * pas toute la liste) ni Afficher. compact = version resserrée pour la fenêtre en direct.
+ * Animateur/présentateurs : Afficher (séance LIVE). Flèches ↑/↓ retirées (demande Thomas 2026-12-04, place pour les
+ * titres) : l'ordre ne se règle plus depuis l'interface (route /agenda/order et agendaOrder.ts conservés).
+ * Tout le monde, séance non terminée : Retirer (sa ligne ; l'animateur, toutes). Les participants n'ont pas Afficher.
+ * compact = version resserrée pour la fenêtre en direct.
  * « Ajouter des éléments » (tout membre de la séance, séance non terminée, aussi quand la préparation est vide —
  * demande Thomas 2026-11-04) : AddAgendaItemsDialog ; infobulle dans live-window.help.ts (hints).
  * Phrase d'explication en tête (hors compact) : hints.agenda de live-session.help.ts (l'explication du bouton
@@ -13,14 +14,13 @@
  * Libellés affichés : « préparation » (anciennement « programme », renommé 2026-10-11).
  */
 import { useState } from 'react';
-import { ArrowDown, ArrowUp, ListPlus, Play, X } from 'lucide-react';
+import { ListPlus, Play, X } from 'lucide-react';
 import type { LiveSessionState } from '@spok/shared';
 import { useAuthStore } from '../../stores/auth';
 import type { LiveSessionHandle } from '../../hooks/useLiveSession';
 import { HelpHint } from '../../help/HelpHint';
 import { PAGE_HELP } from '../../help/pageHelp';
 import { pageHint } from '../../help/pageHint';
-import { moveTarget, swapIds } from './agendaOrder';
 import { AddAgendaItemsDialog } from './AddAgendaItemsDialog';
 
 const time = (iso: string) => new Date(iso).toLocaleTimeString('fr-FR', { hour: '2-digit', minute: '2-digit' });
@@ -33,7 +33,6 @@ export function AgendaPanel({ state, live, compact }: Props) {
   const [adding, setAdding] = useState(false);
   const isHost = state.myRole === 'HOST';
   const canAdd = state.session.status !== 'ENDED';
-  const canEdit = state.myRole !== 'PARTICIPANT' && canAdd;
   const canDisplay = state.myRole !== 'PARTICIPANT' && state.session.status === 'LIVE';
   const agenda = state.agenda;
   // Colonne de vignettes seulement si au moins une ligne en a une (titres alignés entre eux)
@@ -73,8 +72,6 @@ export function AgendaPanel({ state, live, compact }: Props) {
       {error && <p className="text-xs text-red-600 mb-1">{error}</p>}
       <ol className={`divide-y divide-border text-sm overflow-auto ${compact ? 'max-h-full' : 'max-h-96'}`}>
         {agenda.map((a, i) => {
-          const up = canEdit ? moveTarget(agenda, i, -1, userId, isHost) : null;
-          const down = canEdit ? moveTarget(agenda, i, 1, userId, isHost) : null;
           const canRemove = canAdd && (isHost || a.presenter.id === userId);
           return (
             <li key={a.id} className={`flex items-center gap-2 py-1.5 ${a.presentedAt ? 'opacity-60' : ''}`}>
@@ -94,25 +91,11 @@ export function AgendaPanel({ state, live, compact }: Props) {
                   {a.presentedAt && ` · présenté à ${time(a.presentedAt)}`}
                 </span>
               </span>
-              {(canEdit || canRemove) && (
-                <span className="flex items-center">
-                  {canEdit && <>
-                    <button aria-label="Monter" disabled={up === null} className="p-1 rounded hover:bg-accent disabled:opacity-30"
-                      onClick={() => up !== null && run(() => live.reorderAgenda(swapIds(agenda, i, up)))}>
-                      <ArrowUp className="w-3.5 h-3.5" />
-                    </button>
-                    <button aria-label="Descendre" disabled={down === null} className="p-1 rounded hover:bg-accent disabled:opacity-30"
-                      onClick={() => down !== null && run(() => live.reorderAgenda(swapIds(agenda, i, down)))}>
-                      <ArrowDown className="w-3.5 h-3.5" />
-                    </button>
-                  </>}
-                  {canRemove && (
-                    <button aria-label="Retirer de la préparation" className="p-1 rounded hover:bg-accent text-muted-foreground"
-                      onClick={() => run(() => live.removeFromAgenda(a.id))}>
-                      <X className="w-3.5 h-3.5" />
-                    </button>
-                  )}
-                </span>
+              {canRemove && (
+                <button aria-label="Retirer de la préparation" className="p-1 rounded hover:bg-accent text-muted-foreground"
+                  onClick={() => run(() => live.removeFromAgenda(a.id))}>
+                  <X className="w-3.5 h-3.5" />
+                </button>
               )}
               {canDisplay && (
                 <button className="inline-flex items-center gap-1 rounded bg-orange-500 px-2 py-0.5 text-white text-xs"

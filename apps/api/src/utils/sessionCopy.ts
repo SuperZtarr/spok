@@ -9,6 +9,7 @@
  * est réaffiché tel quel. Une nouvelle copie se range sous la copie de son parent d'origine s'il a déjà été
  * présenté. L'appelant a déjà vérifié que l'utilisateur a accès à l'espace source.
  * cloneSessionCopies : recopie les copies verrouillées d'une séance vers sa « suite ».
+ * Les éléments renvoyés portent leurs contenus (LIVE_ITEM_INCLUDE, 2026-12-04) : la fenêtre en direct les affiche.
  * Question (2026-11-08) : la copie reprend options, réglage et issue (pas les votes : ceux de la séance partent de
  * zéro) ; une question Reportée qui est présentée de nouveau repart « Ouverte ». La suite recopie aussi les votes.
  */
@@ -25,7 +26,22 @@ export class SessionCopyError extends Error {
 interface CopyParams { sourceItemId: string; sourceSpaceId: string; sessionSpaceId: string; userId: string }
 
 const IMG_SRC = /<img[^>]+src="([^"]+)"/g;
-const TAGS_INCLUDE = { tags: { include: { tag: true } } } as const;
+/**
+ * Élément de séance renvoyé au client (copie affichée, sous-éléments révélés — état et événements du flux) : tags ET
+ * contenus (images, fichiers, liens, schémas, coordonnées), sans le xml des schémas — même forme que les listes
+ * d'items (routes/items.ts). Sans les contenus, la fenêtre en direct ne pouvait rien en montrer (2026-12-04).
+ */
+export const LIVE_ITEM_INCLUDE = {
+  tags: { include: { tag: true } },
+  contents: {
+    select: {
+      id: true, itemId: true, kind: true, url: true, name: true, mimeType: true, size: true, previewUrl: true, excerpt: true,
+      value: true, position: true, createdById: true, createdAt: true, updatedAt: true,
+    },
+    orderBy: [{ kind: 'asc' as const }, { position: 'asc' as const }, { createdAt: 'asc' as const }],
+  },
+} as const;
+const TAGS_INCLUDE = LIVE_ITEM_INCLUDE;
 
 async function copyImages(item: { description: string | null }, newItemId: string) {
   if (!isR2Configured()) return { description: item.description };

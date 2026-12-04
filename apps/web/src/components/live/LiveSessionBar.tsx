@@ -19,6 +19,12 @@
  * la fonction, échec, Note supprimée), « Créer le compte-rendu ». Les deux ouvrent la Note ensuite.
  * Mobile : le bandeau passe à la ligne (flex-wrap) pour que tous les boutons restent visibles ; panneaux bornés à
  * la largeur de l'écran.
+ * Libellés (décision Thomas 2026-12-04) : ils disent l'action réelle et viennent TOUS de liveLabels.ts (« Organiser la
+ * préparation (N) » / « Voir et compléter la préparation (N) », « Voir l'historique », « Rechercher » — ancien « Présenter »,
+ * « Choisir les présentateurs », « Gérer les invités », « Terminer la séance », « Ouvrir / Créer / Régénérer le
+ * compte-rendu », « Préparer la suite »). Les noms de panneaux ci-dessus sont les anciens noms, gardés comme clés.
+ * Mode préparation (2026-12-04) : séance préparée → ligne orange pleine largeur en tête du bandeau, message selon le
+ * rôle (hints preparedHost / preparedPresenter / preparedParticipant) ; « Démarrer la séance » y est placé (animateur).
  */
 import { useState } from 'react';
 import { Link, useNavigate } from 'react-router-dom';
@@ -36,6 +42,7 @@ import { PresenterPanel } from './PresenterPanel';
 import { AgendaPanel } from './AgendaPanel';
 import { InviteesPanel } from './InviteesPanel';
 import { ConfirmModal } from '../ConfirmModal';
+import { LIVE_LABELS, agendaLabel } from './liveLabels';
 import type { LiveSessionHandle } from '../../hooks/useLiveSession';
 
 type Panel = 'agenda' | 'timeline' | 'present' | 'presenters' | 'invitees' | null;
@@ -47,7 +54,9 @@ interface Props {
   onOpenItem: (id: string) => void;
 }
 
-const STATUS_LABEL = { PREPARED: 'Séance préparée', LIVE: '● Séance en direct', ENDED: 'Séance terminée' } as const;
+const STATUS_LABEL = { PREPARED: 'Mode préparation', LIVE: '● Séance en direct', ENDED: 'Séance terminée' } as const;
+/** Message du mode préparation selon le rôle (hints de live-session.help.ts). */
+const PREPARED_HINT = { HOST: 'preparedHost', PRESENTER: 'preparedPresenter', PARTICIPANT: 'preparedParticipant' } as const;
 
 export function LiveSessionBar({ state, live, members, onOpenItem }: Props) {
   const [panel, setPanel] = useState<Panel>(null);
@@ -93,6 +102,17 @@ export function LiveSessionBar({ state, live, members, onOpenItem }: Props) {
 
   return (
     <div className="relative flex flex-wrap items-center gap-x-3 gap-y-1 border-b border-border px-4 py-2 text-sm" data-help-zone="live-session:bar">
+      {/* Mode préparation (2026-12-04) : dire clairement que la séance n'est pas démarrée ; « Démarrer » est ici pour l'animateur */}
+      {status === 'PREPARED' && (
+        <div data-tour="live-prepared" data-help-zone="live-session:prepared" className="w-full flex flex-wrap items-center gap-x-3 gap-y-1 rounded-md border border-orange-300 bg-orange-50 px-3 py-2 text-orange-900 dark:border-orange-800 dark:bg-orange-950/40 dark:text-orange-200">
+          <span className="flex-1 min-w-[12rem]">{hint(PREPARED_HINT[state.myRole])}</span>
+          {isHost && (
+            <HelpHint text={hint('start')} className="inline-flex">
+              <button className={LIVE_ACTION_CLASS} data-tour="live-start" onClick={() => run(live.start)}>{LIVE_LABELS.start}</button>
+            </HelpHint>
+          )}
+        </div>
+      )}
       <PageHelpButton pageKey="live-session" />
       <span data-tour="live-status" className={`font-medium ${isLive || status === 'PREPARED' ? 'text-orange-600' : 'text-muted-foreground'}`}>
         {STATUS_LABEL[status]}
@@ -111,37 +131,32 @@ export function LiveSessionBar({ state, live, members, onOpenItem }: Props) {
       {error && <span className="text-xs text-red-600">{error}</span>}
       <div className="flex-1" />
       {/* Explications dans ce que chaque bouton ouvre (panneau, confirmation, fenêtre) — pas d'infobulle, sauf Démarrer */}
-      <button className={btn('agenda')} data-tour="live-agenda" onClick={() => toggle('agenda')}>Préparation ({state.agenda.length})</button>
-      <button className={btn('timeline')} data-tour="live-timeline" onClick={() => toggle('timeline')}>Fil</button>
-      {canPresent && <button className={btn('present')} data-tour="live-present" onClick={() => toggle('present')}>Présenter</button>}
-      {isHost && status !== 'ENDED' && <button className={btn('presenters')} data-tour="live-presenters" onClick={() => toggle('presenters')}>Présentateurs</button>}
-      {isHost && <button className={btn('invitees')} data-tour="live-invitees" onClick={() => toggle('invitees')}>Invités</button>}
-      {isHost && status === 'PREPARED' && (
-        <HelpHint text={hint('start')} className="inline-flex">
-          <button className={LIVE_ACTION_CLASS} data-tour="live-start" onClick={() => run(live.start)}>Démarrer la séance</button>
-        </HelpHint>
-      )}
-      {isHost && isLive && <button className={LIVE_ACTION_CLASS} data-tour="live-end" onClick={() => setConfirmEnd(true)}>Terminer</button>}
+      <button className={btn('agenda')} data-tour="live-agenda" onClick={() => toggle('agenda')}>{agendaLabel(state.myRole, state.agenda.length)}</button>
+      <button className={btn('timeline')} data-tour="live-timeline" onClick={() => toggle('timeline')}>{LIVE_LABELS.timeline}</button>
+      {canPresent && <button className={btn('present')} data-tour="live-present" onClick={() => toggle('present')}>{LIVE_LABELS.search}</button>}
+      {isHost && status !== 'ENDED' && <button className={btn('presenters')} data-tour="live-presenters" onClick={() => toggle('presenters')}>{LIVE_LABELS.presenters}</button>}
+      {isHost && <button className={btn('invitees')} data-tour="live-invitees" onClick={() => toggle('invitees')}>{LIVE_LABELS.invitees}</button>}
+      {isHost && isLive && <button className={LIVE_ACTION_CLASS} data-tour="live-end" onClick={() => setConfirmEnd(true)}>{LIVE_LABELS.end}</button>}
       {/* Compte-rendu (séance terminée) : ouvrir pour tous ; créer (s'il manque) ou régénérer pour l'animateur */}
       {status === 'ENDED' && reportItemId && (
         <HelpHint text={hint('report')} className="inline-flex">
-          <button className={LIVE_PANEL_CLASS} data-tour="live-report" onClick={() => onOpenItem(reportItemId)}>Compte-rendu</button>
+          <button className={LIVE_PANEL_CLASS} data-tour="live-report" onClick={() => onOpenItem(reportItemId)}>{LIVE_LABELS.report}</button>
         </HelpHint>
       )}
       {isHost && status === 'ENDED' && !reportItemId && (
         <HelpHint text={hint('reportnew')} className="inline-flex">
-          <button className={LIVE_ACTION_CLASS} data-tour="live-report-create" onClick={() => run(async () => onOpenItem(await live.generateReport()))}>Créer le compte-rendu</button>
+          <button className={LIVE_ACTION_CLASS} data-tour="live-report-create" onClick={() => run(async () => onOpenItem(await live.generateReport()))}>{LIVE_LABELS.reportNew}</button>
         </HelpHint>
       )}
       {isHost && status === 'ENDED' && reportItemId && (
-        <button className={LIVE_PANEL_CLASS} data-tour="live-report-regenerate" onClick={() => setConfirmRegenerate(true)}>Régénérer</button>
+        <button className={LIVE_PANEL_CLASS} data-tour="live-report-regenerate" onClick={() => setConfirmRegenerate(true)}>{LIVE_LABELS.regenerate}</button>
       )}
       {isHost && status === 'ENDED' && !nextSession && (
-        <button className={LIVE_ACTION_CLASS} data-tour="live-suite" onClick={() => { setError(null); setSuiteOpen(true); }}>Créer la suite</button>
+        <button className={LIVE_ACTION_CLASS} data-tour="live-suite" onClick={() => { setError(null); setSuiteOpen(true); }}>{LIVE_LABELS.suite}</button>
       )}
       {suiteOpen && <SuiteDialog error={error} onCreate={createSuite} onClose={() => setSuiteOpen(false)} />}
       {panel && (
-        <div className="absolute right-4 top-full z-30 mt-1 w-[min(28rem,calc(100vw-2rem))] rounded-lg border border-border bg-background shadow-xl" data-help-zone="live-session:panel">
+        <div className="absolute right-4 top-full z-30 mt-1 w-[min(36rem,calc(100vw-2rem))] rounded-lg border border-border bg-background shadow-xl" data-help-zone="live-session:panel">
           {/* Explication du panneau ouvert (Préparation : affichée par AgendaPanel lui-même) */}
           {panel !== 'agenda' && <p className="px-3 pt-2 text-xs text-muted-foreground">{hint(panel)}</p>}
           {panel === 'agenda' && <AgendaPanel state={state} live={live} />}
@@ -149,7 +164,7 @@ export function LiveSessionBar({ state, live, members, onOpenItem }: Props) {
             <SessionTimeline entries={state.entries} onOpenItem={(id) => { setPanel(null); onOpenItem(id); }} />
           )}
           {panel === 'present' && (
-            <PresenterPanel sessionSpaceId={state.session.spaceId} parentSpaceId={state.session.parentSpaceId} onDisplay={(spaceId, itemId) => live.displayItem(itemId, spaceId)} />
+            <PresenterPanel state={state} onDisplay={(spaceId, itemId) => live.displayItem(itemId, spaceId)} />
           )}
           {panel === 'invitees' && (
             <InviteesPanel sessionId={state.session.id} parentSpaceId={state.session.parentSpaceId} ended={status === 'ENDED'} />
@@ -172,18 +187,18 @@ export function LiveSessionBar({ state, live, members, onOpenItem }: Props) {
         isOpen={confirmEnd}
         onClose={() => setConfirmEnd(false)}
         onConfirm={() => { setConfirmEnd(false); run(live.end); }}
-        title="Terminer la séance"
+        title={LIVE_LABELS.end}
         message={hint('end') ?? ''}
-        confirmLabel="Terminer"
+        confirmLabel={LIVE_LABELS.end}
         confirmVariant="destructive"
       />
       <ConfirmModal
         isOpen={confirmRegenerate}
         onClose={() => setConfirmRegenerate(false)}
         onConfirm={() => { setConfirmRegenerate(false); run(async () => onOpenItem(await live.generateReport())); }}
-        title="Régénérer le compte-rendu"
+        title={LIVE_LABELS.regenerate}
         message={hint('regenerate') ?? ''}
-        confirmLabel="Régénérer"
+        confirmLabel={LIVE_LABELS.regenerate}
       />
     </div>
   );

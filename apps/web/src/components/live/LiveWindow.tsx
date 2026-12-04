@@ -1,10 +1,15 @@
 /*
- * LiveWindow — description de la copie présentée nettoyée par sanitizeHtml (règle user-html-sanitized).
  * LiveWindow — fenêtre flottante « en direct » de la séance active, rendue par LiveSessionHost sur TOUTES les
- * pages tant que la séance est LIVE. Onglet Direct : copie présentée (titre, « présenté par », description,
- * sous-items révélés) + pour l'animateur SEUL la section « À révéler » (PendingChildren).
- * Onglets Direct et Préparation (anciennement « Programme » : AgendaPanel compact) pour tous, y compris les participants qui
- * peuvent y ajouter (2026-11-04) ; Rechercher (PresenterPanel) pour l'animateur/les présentateurs.
+ * pages tant que la séance est LIVE. Onglet « En cours » : copie présentée (titre, « présenté par », description
+ * nettoyée par sanitizeHtml — règle user-html-sanitized —, contenus de la copie par ItemContentsRead comme la fiche
+ * en mode Afficher (2026-12-04 ; clics sans ouvrir la fiche), sous-items révélés) + pour l'animateur SEUL la section
+ * « À révéler » (PendingChildren). Onglet « Rechercher » (PresenterPanel) pour l'animateur/les présentateurs.
+ * Préparation à côté de la fenêtre (demande Thomas 2026-12-04) : sur ordinateur, AgendaPanel compact s'affiche dans
+ * un panneau collé à la fenêtre (à droite, sinon à gauche — sidePanelPlacement), qui la suit quand on la déplace ou la
+ * redimensionne ; en plein écran, colonne à droite DANS la fenêtre ; masqué quand la fenêtre est réduite. Le bouton
+ * « Organiser la préparation (N) » / « Voir et compléter la préparation (N) » (liveLabels) l'affiche ou le masque ;
+ * choix mémorisé (geo.agendaOpen). Pas de place des deux côtés, ou écran étroit : la préparation redevient un onglet.
+ * Libellés : liveLabels.ts, jamais en dur ici.
  * Déplaçable (barre de titre), redimensionnable (poignée bas-droite), réductible, plein écran ; géométrie
  * mémorisée (liveWindowGeometry). Portail sur document.body (z-40, sous les modales z-50) : ne jamais l'insérer
  * dans Layout.tsx. « Aller à la séance » ouvre l'espace de séance ; « Quitter le direct » oublie la séance active.
@@ -18,14 +23,15 @@ import { createPortal } from 'react-dom';
 import { Minus, Maximize2, Minimize2, Radio, LogIn, X } from 'lucide-react';
 import type { LiveSessionState } from '@spok/shared';
 import type { LiveSessionHandle } from '../../hooks/useLiveSession';
-import { clampGeometry, loadGeometry, saveGeometry, type Geometry } from './liveWindowGeometry';
+import { clampGeometry, loadGeometry, saveGeometry, sidePanelPlacement, SIDE_PANEL_WIDTH, type Geometry } from './liveWindowGeometry';
 import { AgendaPanel } from './AgendaPanel';
 import { PresenterPanel } from './PresenterPanel';
 import { PendingChildren } from './PendingChildren';
 import { QuestionPanel } from '../question/QuestionPanel';
 import { PageHelpButton } from '../../help/PageHelpButton';
 import { sanitizeHtml } from '../../lib/sanitizeHtml';
-import { coverOf } from '../../lib/itemFace';
+import { ItemContentsRead } from '../contents/ItemContentsSection';
+import { LIVE_LABELS, agendaLabel } from './liveLabels';
 
 interface Props {
   state: LiveSessionState;
@@ -54,6 +60,17 @@ function useIsNarrowScreen() {
   return narrow;
 }
 
+/** Taille de l'écran, suivie (place du panneau de préparation). */
+function useViewport() {
+  const [vp, setVp] = useState(viewport);
+  useEffect(() => {
+    const onResize = () => setVp(viewport());
+    window.addEventListener('resize', onResize);
+    return () => window.removeEventListener('resize', onResize);
+  }, []);
+  return vp;
+}
+
 export function LiveWindow({ state, live, onOpenItem, onGoToSession, onLeave }: Props) {
   const [geo, setGeo] = useState<Geometry>(() => clampGeometry(loadGeometry(), viewport()));
   const [tab, setTab] = useState<Tab>('live');
@@ -62,7 +79,14 @@ export function LiveWindow({ state, live, onOpenItem, onGoToSession, onLeave }: 
   const currentId = state.current?.entry.id;
   const presenter = state.myRole !== 'PARTICIPANT';
   const narrow = useIsNarrowScreen();
+  const vp = useViewport();
   const [mobileView, setMobileView] = useState<'live' | 'space'>('live');
+
+  // Préparation à côté : collée à la fenêtre (mode normal, s'il y a la place) ou colonne interne (plein écran)
+  const sideLeft = !narrow && geo.mode === 'normal' ? sidePanelPlacement(geo, vp) : null;
+  const sideAvailable = !narrow && (geo.mode === 'maximized' || sideLeft !== null);
+  const showSide = sideAvailable && geo.agendaOpen;
+  const agendaText = agendaLabel(state.myRole, state.agenda.length);
 
   useEffect(() => { saveGeometry(geo); }, [geo]);
   useEffect(() => {
@@ -73,6 +97,8 @@ export function LiveWindow({ state, live, onOpenItem, onGoToSession, onLeave }: 
     const t = setTimeout(() => setFlash(false), 1500);
     return () => clearTimeout(t);
   }, [currentId]);
+  // La préparation a quitté les onglets (place retrouvée) : revenir à « En cours »
+  useEffect(() => { if (sideAvailable && tab === 'agenda') setTab('live'); }, [sideAvailable, tab]);
 
   const onPointerDown = (kind: 'move' | 'resize') => (e: React.PointerEvent) => {
     if (geo.mode === 'maximized' || narrow) return;
@@ -90,10 +116,9 @@ export function LiveWindow({ state, live, onOpenItem, onGoToSession, onLeave }: 
     setGeo(clampGeometry(next, viewport()));
   };
   const onPointerUp = () => { drag.current = null; };
+  const toggleAgenda = () => setGeo((g) => ({ ...g, agendaOpen: !g.agendaOpen }));
 
   const current = state.current;
-  // Image de l'élément présenté : sa première image (contenus, lot 4), adresse sûre (lib/itemFace)
-  const liveCover = current ? coverOf(current.item).url : undefined;
 
   // Mobile, espace visible : barre compacte en bas d'écran
   if (narrow && mobileView === 'space') {
@@ -107,6 +132,7 @@ export function LiveWindow({ state, live, onOpenItem, onGoToSession, onLeave }: 
     );
   }
 
+  const expanded = narrow || geo.mode !== 'minimized';
   const style: React.CSSProperties = narrow
     ? { inset: 0 }
     : geo.mode === 'maximized'
@@ -117,7 +143,21 @@ export function LiveWindow({ state, live, onOpenItem, onGoToSession, onLeave }: 
   const headerBtn = 'p-1 hover:bg-muted rounded';
   const tabBtn = (t: Tab) => `px-2 py-1 text-xs rounded ${tab === t ? 'bg-accent text-foreground font-semibold' : 'text-muted-foreground hover:bg-accent'}`;
 
+  // Préparation à côté de la fenêtre : en-tête (libellé + masquer) et liste compacte
+  const sideAgenda = (
+    <>
+      <div className="flex items-center gap-1 px-3 py-2 border-b border-border">
+        <span className="flex-1 truncate text-sm font-medium">{agendaText}</span>
+        <button aria-label="Masquer la préparation" title="Masquer la préparation" className={headerBtn} onClick={toggleAgenda}>
+          <X className="h-4 w-4" />
+        </button>
+      </div>
+      <div className="flex-1 min-h-0 overflow-auto"><AgendaPanel state={state} live={live} compact /></div>
+    </>
+  );
+
   return createPortal(
+    <>
     <div
       data-testid="live-window"
       className={`fixed z-40 flex flex-col rounded-lg border bg-background shadow-2xl ${flash ? 'border-orange-500 ring-2 ring-orange-500' : 'border-border'}`}
@@ -152,55 +192,86 @@ export function LiveWindow({ state, live, onOpenItem, onGoToSession, onLeave }: 
           <X className="h-4 w-4" />
         </button>
       </div>
-      {(narrow || geo.mode !== 'minimized') && (
+      {expanded && (
         <div data-tour="live-tabs" data-help-zone="live-window:onglets" className="flex items-center gap-1 px-2 py-1 border-b border-border">
-          <button className={tabBtn('live')} onClick={() => setTab('live')}>Direct</button>
-          <button className={tabBtn('agenda')} onClick={() => setTab('agenda')}>Préparation ({state.agenda.length})</button>
-          {presenter && <button className={tabBtn('search')} onClick={() => setTab('search')}>Rechercher</button>}
+          <button className={tabBtn('live')} onClick={() => setTab('live')}>{LIVE_LABELS.current}</button>
+          {/* Préparation en onglet seulement quand elle ne peut pas s'afficher à côté (mobile, pas de place) */}
+          {!sideAvailable && <button className={tabBtn('agenda')} onClick={() => setTab('agenda')}>{agendaText}</button>}
+          {presenter && <button className={tabBtn('search')} onClick={() => setTab('search')}>{LIVE_LABELS.search}</button>}
+          {sideAvailable && (
+            <button data-tour="live-agenda-toggle" aria-pressed={geo.agendaOpen} onClick={toggleAgenda}
+              className={`ml-auto px-2 py-1 text-xs rounded ${geo.agendaOpen ? 'bg-accent text-foreground font-semibold' : 'text-muted-foreground hover:bg-accent'}`}>
+              {agendaText}
+            </button>
+          )}
         </div>
       )}
-      {(narrow || geo.mode !== 'minimized') && tab === 'agenda' && (
-        <div className="flex-1 overflow-auto"><AgendaPanel state={state} live={live} compact /></div>
-      )}
-      {(narrow || geo.mode !== 'minimized') && tab === 'search' && presenter && (
-        <div className="flex-1 overflow-auto">
-          <PresenterPanel sessionSpaceId={state.session.spaceId} parentSpaceId={state.session.parentSpaceId} onDisplay={(spaceId, itemId) => live.displayItem(itemId, spaceId)} />
-        </div>
-      )}
-      {(narrow || geo.mode !== 'minimized') && (tab === 'live' || (tab === 'search' && !presenter)) && (
-        <div data-tour="live-content" data-help-zone="live-window:contenu" className="flex-1 overflow-auto p-4 cursor-pointer" onClick={() => current && onOpenItem(current.item.id)}>
-          {current && (
-            <>
-              <p className="text-xs text-muted-foreground mb-2">Présenté par {current.entry.user.name}</p>
-              {current.item.description && (
-                <div
-                  className="prose prose-sm dark:prose-invert max-w-none text-foreground"
-                  dangerouslySetInnerHTML={{ __html: sanitizeHtml(current.item.description) }}
-                />
-              )}
-              {liveCover && (
-                <img src={liveCover} alt="" className="mt-3 max-w-full rounded" />
-              )}
-              {current.children.length > 0 && (
-                <ul className="mt-3 space-y-1 text-sm list-disc pl-5">
-                  {current.children.map((c) => <li key={c.id}>{c.title || 'Sans titre'}</li>)}
-                </ul>
-              )}
-              {/* Question affichée : votes de tous, gros boutons d'issue pour l'animateur (l'API réserve l'issue à l'animateur) */}
-              {current.item.type === 'QUESTION' && (
-                <div data-help-zone="live-window:question" className="mt-3 cursor-default">
-                  <QuestionPanel spaceId={state.session.spaceId} itemId={current.item.id} variant="live" />
-                </div>
-              )}
-              {state.myRole === 'HOST' && <PendingChildren sessionId={state.session.id} entryId={current.entry.id} live={live} />}
-            </>
+      {expanded && (
+        <div className="flex-1 min-h-0 flex">
+          <div className="flex-1 min-w-0 flex flex-col">
+            {tab === 'agenda' && !sideAvailable && (
+              <div className="flex-1 overflow-auto"><AgendaPanel state={state} live={live} compact /></div>
+            )}
+            {tab === 'search' && presenter && (
+              <div className="flex-1 overflow-auto">
+                <PresenterPanel state={state} onDisplay={(spaceId, itemId) => live.displayItem(itemId, spaceId)} />
+              </div>
+            )}
+            {(tab === 'live' || (tab === 'search' && !presenter)) && (
+              <div data-tour="live-content" data-help-zone="live-window:contenu" className="flex-1 overflow-auto p-4 cursor-pointer" onClick={() => current && onOpenItem(current.item.id)}>
+                {current && (
+                  <>
+                    <p className="text-xs text-muted-foreground mb-2">Présenté par {current.entry.user.name}</p>
+                    {current.item.description && (
+                      <div
+                        className="prose prose-sm dark:prose-invert max-w-none text-foreground"
+                        dangerouslySetInnerHTML={{ __html: sanitizeHtml(current.item.description) }}
+                      />
+                    )}
+                    {/* Contenus de la copie (images, fichiers, liens, schémas, coordonnées) : même affichage que la fiche en mode Afficher */}
+                    {!!current.item.contents?.length && (
+                      <div className="mt-3 cursor-default" onClick={(e) => e.stopPropagation()}>
+                        <ItemContentsRead contents={current.item.contents} />
+                      </div>
+                    )}
+                    {current.children.length > 0 && (
+                      <ul className="mt-3 space-y-1 text-sm list-disc pl-5">
+                        {current.children.map((c) => <li key={c.id}>{c.title || 'Sans titre'}</li>)}
+                      </ul>
+                    )}
+                    {/* Question affichée : votes de tous, gros boutons d'issue pour l'animateur (l'API réserve l'issue à l'animateur) */}
+                    {current.item.type === 'QUESTION' && (
+                      <div data-help-zone="live-window:question" className="mt-3 cursor-default">
+                        <QuestionPanel spaceId={state.session.spaceId} itemId={current.item.id} variant="live" />
+                      </div>
+                    )}
+                    {state.myRole === 'HOST' && <PendingChildren sessionId={state.session.id} entryId={current.entry.id} live={live} />}
+                  </>
+                )}
+              </div>
+            )}
+          </div>
+          {/* Plein écran : la préparation en colonne à droite, dans la fenêtre */}
+          {geo.mode === 'maximized' && showSide && !narrow && (
+            <aside data-testid="live-agenda-side" data-help-zone="live-window:preparation" className="flex flex-col shrink-0 border-l border-border" style={{ width: SIDE_PANEL_WIDTH }}>
+              {sideAgenda}
+            </aside>
           )}
         </div>
       )}
       {!narrow && geo.mode === 'normal' && (
         <div aria-label="Redimensionner" className="absolute bottom-0 right-0 h-4 w-4 cursor-se-resize" onPointerDown={onPointerDown('resize')} />
       )}
-    </div>,
+    </div>
+    {/* Mode normal : la préparation dans un panneau collé à la fenêtre, qui la suit */}
+    {geo.mode === 'normal' && showSide && sideLeft !== null && (
+      <div data-testid="live-agenda-side" data-help-zone="live-window:preparation"
+        className="fixed z-40 flex flex-col rounded-lg border border-border bg-background shadow-2xl"
+        style={{ left: sideLeft, top: geo.y, width: SIDE_PANEL_WIDTH, height: geo.height }}>
+        {sideAgenda}
+      </div>
+    )}
+    </>,
     document.body,
   );
 }

@@ -10,6 +10,21 @@ _(aucun lot en attente)_
 
 ## EN COURS
 
+- 2026-12-04 — MEP : 7 lots (barres lisibles + couleurs des familles de boutons ; interrupteurs oui / non uniformisés ; « Tout voir » uniformisé ; Loupe aux couleurs des vignettes ; images en miniature dans les vignettes ; fiche : champs modifiés en orange ; séances : préparation à côté, Rechercher, contenus diffusés) + skill spok-dev (annonce seulement pour une fonction nouvelle). Aucune annonce. Typecheck OK, TNR 3374/3374.
+
+- 2026-12-04 — Séances (préparation à côté de la fenêtre, Rechercher, libellés, mode préparation) : inscrit PRÊT POUR MEP, NON COMMITÉ.
+
+- 2026-12-04 — Fiche : champs modifiés en orange : inscrit PRÊT POUR MEP, NON COMMITÉ.
+
+- 2026-12-04 — Images en miniature dans toutes les vignettes (carte 40 px, grande 64 px) : inscrit PRÊT POUR MEP, NON COMMITÉ.
+
+- 2026-12-04 — Loupe : couleurs des vignettes alignées sur la règle des vignettes : inscrit PRÊT POUR MEP, NON COMMITÉ.
+
+- 2026-12-04 — Cadrage « Tout voir » uniformisé (5 vues) : inscrit PRÊT POUR MEP, NON COMMITÉ.
+
+- 2026-12-04 — Lisibilité des barres + bleu ajout / violet réorganisation : inscrit PRÊT POUR MEP, NON COMMITÉ.
+- 2026-12-04 — Options d'affichage oui / non uniformisées (ViewToggle, 8 options) : inscrit PRÊT POUR MEP, NON COMMITÉ.
+
 - 2026-12-04 — MEP : 4 lots (éclater : chaque titre se coche seul, contenus en sous-éléments ; fiche : une seule barre de défilement, barre de mise en forme collante ; type Schéma — enum SCHEMA + ProcessLane.width/height par le db push, sans perte ; exports PDF : titres, tableaux, caractères hors police). Annonces datées. Typecheck OK, TNR 3360/3360. Dev local : db push + redémarrage par la session Start avant d'essayer le Schéma.
 - 2026-12-04 — Éclater : sous-titre coché seul ne vide plus la description + contenus en sous-éléments (cmx87dzvc) : inscrit PRÊT POUR MEP, NON COMMITÉ, NON VÉRIFIÉ À L'ÉCRAN, élément et spec cecc701598 en to_validate.
 

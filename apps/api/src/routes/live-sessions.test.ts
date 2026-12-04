@@ -13,6 +13,7 @@ vi.mock('../utils/sessionCopy.js', () => ({
   copyItemToSession: vi.fn(async () => ({ item: { id: 'copy-1', title: 'Budget', tags: [] }, children: [], reused: false })),
   revealChildInSession: vi.fn(async () => ({ id: 'copy-c1', title: 'Ligne', parentId: 'copy-1', tags: [] })),
   cloneSessionCopies: vi.fn(async () => 0),
+  LIVE_ITEM_INCLUDE: { tags: { include: { tag: true } }, contents: { select: { id: true } } },
 }))
 
 const invites = vi.hoisted(() => ({

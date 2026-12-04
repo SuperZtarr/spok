@@ -1,9 +1,12 @@
 /* Aide utilisateur de la fenêtre « en direct » d'une séance (LiveWindow), écrite en éléments d'aide (help/elements.ts) : un texte par fonction, repris par le
    « ? » (PageHelpButton), le tour et le mode Aide — registre help/pageHelp.ts.
    hints : infobulles du panneau Préparation (AgendaPanel), texte de la fenêtre d'ajout groupé (AddAgendaItemsDialog)
-   et aide du champ « Date de la séance » (SessionDateField : Préparer la séance, Créer la suite). */
+   et aide du champ « Date de la séance » (SessionDateField : Préparer la séance, Créer la suite).
+   2026-12-04 : préparation affichée à côté de la fenêtre (élément preparation, zone live-window:preparation) ; libellés
+   tirés de components/live/liveLabels.ts. Pas d'annonce : mise en page et libellés. */
 import type { HelpEntry } from '../../help/types';
 import { elementTourSteps, helpFromElements, type HelpElements } from '../../help/elements';
+import { LIVE_LABELS } from '../live/liveLabels';
 
 const elements: HelpElements = {
   barre: {
@@ -15,15 +18,22 @@ const elements: HelpElements = {
   },
   onglets: {
     title: 'Onglets',
-    short: 'Direct, Préparation et Rechercher.',
-    text: 'Direct (ce qui est affiché), Préparation (la liste à présenter), Rechercher (afficher n\'importe quel élément). Réservé à l\'animateur et aux présentateurs, qui peuvent aussi cocher d\'un coup des éléments de l\'espace parent. « Ajouter des éléments » de la Préparation cherche dans l\'espace, la communauté ou tous vos espaces, et reste ouvert à tous les participants.',
+    short: `${LIVE_LABELS.current}, ${LIVE_LABELS.search} et la préparation.`,
+    text: `« ${LIVE_LABELS.current} » : ce qui est affiché. « ${LIVE_LABELS.search} » (animateur et présentateurs) : les éléments de l'espace absents de la préparation, ou n'importe quel élément cherché, à afficher à tous. Le bouton de la préparation (« ${LIVE_LABELS.agendaOrganize} », ou « ${LIVE_LABELS.agendaParticipant} » pour un participant) affiche ou masque la liste à côté de la fenêtre ; sur un petit écran, c'est un onglet.`,
     target: '[data-tour="live-tabs"]',
+    side: 'bottom',
+  },
+  preparation: {
+    title: 'La préparation, à côté',
+    short: 'La liste à présenter, toujours sous les yeux.',
+    text: 'La préparation s\'affiche à côté de la fenêtre et la suit quand vous la déplacez (en plein écran : colonne à droite). L\'animateur et les présentateurs y affichent les éléments, et peuvent cocher d\'un coup des éléments de l\'espace parent. « Ajouter des éléments » cherche dans l\'espace, la communauté ou tous vos espaces, et reste ouvert à tous les participants. Masquez-la avec × ou le bouton de la préparation.',
+    target: '[data-tour="live-agenda-toggle"]',
     side: 'bottom',
   },
   contenu: {
     title: 'L\'élément présenté',
     short: 'Cliquez pour ouvrir sa fiche.',
-    text: 'Son titre, qui le présente, sa description et ses sous-éléments révélés. Cliquez pour ouvrir sa fiche.',
+    text: 'Son titre, qui le présente, sa description, ses contenus (images, fichiers, liens, schémas, coordonnées) et ses sous-éléments révélés. Cliquez sur le texte pour ouvrir sa fiche ; un contenu s\'ouvre directement.',
     target: '[data-tour="live-content"]',
     side: 'top',
   },
@@ -40,7 +50,7 @@ const derived = helpFromElements(elements);
 
 export const help: HelpEntry = {
   title: 'Séance en direct',
-  summary: 'La fenêtre de la séance en cours : l\'élément présenté et la préparation, à laquelle chacun peut ajouter ; pour l\'animateur et les présentateurs, la recherche pour afficher.',
+  summary: 'La fenêtre de la séance en cours : l\'élément présenté, avec la préparation à côté, à laquelle chacun peut ajouter ; pour l\'animateur et les présentateurs, la recherche pour afficher ce qui n\'était pas prévu.',
   ...derived,
   // Panneau Préparation (AgendaPanel, bandeau et fenêtre en direct) et fenêtre d'ajout groupé (AddAgendaItemsDialog)
   hints: {

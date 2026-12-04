@@ -23,6 +23,10 @@ describe('buildLiveItemActions', () => {
   it('séance préparée : seulement « Ajouter à la préparation »', () => {
     expect(buildLiveItemActions('i', info('PREPARED', 'PRESENTER'), 'sp').map((a) => a.id)).toEqual(['live-add-agenda'])
   })
+  it('séance préparée : le libellé dit que la séance n\'est pas démarrée ; en direct, non', () => {
+    expect(buildLiveItemActions('i', info('PREPARED'), 'sp')[0].label).toBe('Ajouter à la préparation de X (séance pas démarrée)')
+    expect(buildLiveItemActions('i', info('LIVE'), 'sp')[0].label).toBe('Ajouter à la préparation de X')
+  })
   it('séance en direct : ajouter + présenter', () => {
     expect(buildLiveItemActions('i', info('LIVE'), 'sp').map((a) => a.id)).toEqual(['live-add-agenda', 'live-present'])
   })
