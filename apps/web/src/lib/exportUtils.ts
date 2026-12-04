@@ -16,7 +16,7 @@ import { toPng } from 'html-to-image';
 import type { Item, ItemRelation, ExportFieldId, RawExportFileFormat } from '@spok/shared';
 import { VIEW_REGISTRY, EXPORT_FIELD_IDS, getExportFieldLabel, formatExternalRefs, RAW_EXPORT_FILE_FORMATS } from '@spok/shared';
 import { fetchRawExport } from './rawExportApi';
-import { renderRichText } from './pdfRichText';
+import { renderRichText, pdfSafeText } from './pdfRichText';
 import type { ViewMode } from '../stores/viewMode';
 
 export function sanitizeFilename(name: string): string {
@@ -239,7 +239,7 @@ export function exportTextDocumentPDF(
     doc.setFont('helvetica', 'bold');
     doc.setTextColor(0);
     const statusLabel = statusLabels[item.status || ''] || '';
-    const titleLine = statusLabel ? `${item.title}  [${statusLabel}]` : item.title;
+    const titleLine = pdfSafeText(statusLabel ? `${item.title}  [${statusLabel}]` : item.title);
     for (const line of doc.splitTextToSize(titleLine, width)) {
       ensureSpace(6);
       doc.text(line, indent, y);

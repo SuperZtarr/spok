@@ -10,6 +10,14 @@ _(aucun lot en attente)_
 
 ## EN COURS
 
+- 2026-12-04 — MEP : 4 lots (éclater : chaque titre se coche seul, contenus en sous-éléments ; fiche : une seule barre de défilement, barre de mise en forme collante ; type Schéma — enum SCHEMA + ProcessLane.width/height par le db push, sans perte ; exports PDF : titres, tableaux, caractères hors police). Annonces datées. Typecheck OK, TNR 3360/3360. Dev local : db push + redémarrage par la session Start avant d'essayer le Schéma.
+- 2026-12-04 — Éclater : sous-titre coché seul ne vide plus la description + contenus en sous-éléments (cmx87dzvc) : inscrit PRÊT POUR MEP, NON COMMITÉ, NON VÉRIFIÉ À L'ÉCRAN, élément et spec cecc701598 en to_validate.
+
+- 2026-12-03 — Exports PDF, titres lisibles + vrais tableaux + caractères hors police (cmx8179nx) : inscrit PRÊT POUR MEP, NON COMMITÉ, élément en to_validate.
+
+- 2026-12-03 — Fiche : double barre de défilement à côté de la description (cmx80792n) : inscrit PRÊT POUR MEP, NON COMMITÉ, élément en to_validate. 2026-12-04 : + barre de mise en forme collante (RichTextEditor.tsx).
+- 2026-12-03 — Type Schéma (cmx7lyt0f : canevas Process + conteneurs + « Concrétiser… ») : inscrit PRÊT POUR MEP, NON COMMITÉ, NON VÉRIFIÉ À L'ÉCRAN (db push local à faire par Start). Spec cmx7yotlr en to_validate.
+
 - 2026-12-03 — MEP : 6 lots en 7 commits (tunnel prod `pnpm prod:tunnel` ; doc Claude une seule source, TODO.md et MODELE-DONNEES.md retirés ; grille du Process atténuée — bloc Background seul, le reste de ProcessView.tsx est le chantier Schéma non livré ; carte mentale : cache après déplacement + bouton Sous-espaces ; Gantt en un seul commit (fichier commun aux deux parties) ; exports PDF mis en forme). Skills spok-api, spok-doc, spok-rebuild modifiées : redémarrer Claude. Non livré (aucun lot) : chantier Schéma (schema.prisma, typeRegistry, item-process, ConcretizeDialog…).
  2026-12-03 — Exports PDF fiche + vue Texte, mise en forme (cmx7lfrb3) : inscrit PRÊT POUR MEP, NON COMMITÉ, éléments en to_validate.
 

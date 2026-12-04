@@ -14,7 +14,7 @@ import { ITEM_CONTENT_KINDS, sortItemContents, itemContentKindDef, CONTACT_CONTE
 import { fileNameFromUrl } from './itemClipboard';
 import { sanitizeHtml, isSafeUrl } from './sanitizeHtml';
 import { assigneeLabel } from './assignee';
-import { renderRichText } from './pdfRichText';
+import { renderRichText, pdfSafeText } from './pdfRichText';
 
 function formatDate(d?: string | null): string {
   if (!d) return '';
@@ -219,7 +219,7 @@ export function exportItemPDF(data: ItemExportData) {
 
   // Title
   doc.setFontSize(18);
-  doc.text(item.title, 14, y);
+  doc.text(pdfSafeText(item.title), 14, y);
   y += 8;
 
   // Meta

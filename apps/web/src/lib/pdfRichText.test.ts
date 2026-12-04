@@ -1,7 +1,8 @@
 /* pdfRichText : HTML → blocs stylés (titres, listes, cases, liens, tableaux, texte brut) et rendu sur un faux jsPDF
  * (styles, liens cliquables, retour à la ligne, saut de page). Signalement cmx7lfrb300i36tl9njnzpimv. */
 import { describe, it, expect } from 'vitest';
-import { htmlToPdfBlocks, renderRichText, type PdfDoc } from './pdfRichText';
+import { jsPDF } from 'jspdf';
+import { htmlToPdfBlocks, renderRichText, pdfSafeText, type PdfDoc } from './pdfRichText';
 
 const text = (b: { runs: { text: string }[] }) => b.runs.map(r => r.text).join('');
 
@@ -9,7 +10,7 @@ describe('htmlToPdfBlocks', () => {
   it('garde titres, gras, italique et paragraphes', () => {
     const blocks = htmlToPdfBlocks('<h2>Titre</h2><p>Un <strong>mot</strong> et <em>autre</em></p>');
     expect(blocks).toHaveLength(2);
-    expect(blocks[0]).toMatchObject({ heading: true, scale: 1.3 });
+    expect(blocks[0]).toMatchObject({ heading: true, scale: 1.5 });
     expect(blocks[0].runs[0]).toMatchObject({ text: 'Titre', bold: true });
     expect(blocks[1].runs).toEqual([{ text: 'Un ' }, { text: 'mot', bold: true }, { text: ' et ' }, { text: 'autre', italic: true }]);
   });
@@ -32,17 +33,30 @@ describe('htmlToPdfBlocks', () => {
     expect(text(blocks[0])).toContain('[Image : photo]');
   });
 
-  it('tableau : une ligne par rangée, citation en retrait, séparateur', () => {
-    const blocks = htmlToPdfBlocks('<table><tr><th>A</th><th>B</th></tr><tr><td><p>1</p></td><td>2</td></tr></table><blockquote><p>cité</p></blockquote><hr>');
-    expect(text(blocks[0])).toBe('A | B');
-    expect(text(blocks[1])).toBe('1 | 2');
-    expect(blocks[2]).toMatchObject({ quote: true, indent: 1 });
-    expect(blocks[3].rule).toBe(true);
+  it('tableau : en-tête, cellules (paragraphes, fusion, th de rangée), citation, séparateur', () => {
+    const blocks = htmlToPdfBlocks('<table><tbody><tr><th>A</th><th>B</th></tr><tr><th>L</th><td><p>1</p><p>bis →</p></td></tr><tr><td colspan="2"><strong>2</strong></td></tr></tbody></table><blockquote><p>cité</p></blockquote><hr>');
+    expect(blocks[0].table).toEqual({
+      head: [[{ content: 'A' }, { content: 'B' }]],
+      body: [[{ content: 'L', bold: true }, { content: '1\nbis ->' }], [{ content: '2', colSpan: 2 }]],
+    });
+    expect(blocks[1]).toMatchObject({ quote: true, indent: 1 });
+    expect(blocks[2].rule).toBe(true);
   });
 
   it('texte sans balise : paragraphes et retours à la ligne gardés', () => {
     const blocks = htmlToPdfBlocks('ligne 1\nligne 2\n\nautre');
     expect(blocks.map(text)).toEqual(['ligne 1\nligne 2', 'autre']);
+  });
+
+  it('caractères hors police : remplacés ou retirés', () => {
+    expect(pdfSafeText('A → B ✅ fait ≤ 3 🎉 ok !')).toBe('A -> B [x] fait <= 3  ok !');
+    expect(pdfSafeText('éàç € « » – — …')).toBe('éàç € « » – — …');
+    const blocks = htmlToPdfBlocks('<p>Étape ➜ suite ⚠️</p>');
+    expect(text(blocks[0])).toBe('Étape -> suite /!\\');
+  });
+
+  it('surlignage gardé', () => {
+    expect(htmlToPdfBlocks('<p><mark>clé</mark></p>')[0].runs[0]).toMatchObject({ text: 'clé', highlight: true });
   });
 
   it('vide → aucun bloc', () => {
@@ -56,7 +70,10 @@ function fakeDoc() {
   let font = 'helvetica normal';
   const doc = {
     setFont: (f: string, s: string) => { font = `${f} ${s}`; return doc; },
-    setFontSize: () => doc, setTextColor: () => doc, setDrawColor: () => doc, setLineWidth: () => doc,
+    setFontSize: (s: number) => { calls.push({ op: 'size', args: [s] }); return doc; },
+    setTextColor: (...args: unknown[]) => { calls.push({ op: 'color', args }); return doc; },
+    setDrawColor: () => doc, setLineWidth: () => doc, setFillColor: () => doc,
+    rect: (...args: unknown[]) => { calls.push({ op: 'rect', args }); return doc; },
     getTextWidth: (t: string) => t.length * 2,
     text: (...args: unknown[]) => { calls.push({ op: 'text', args, font }); return doc; },
     line: (...args: unknown[]) => { calls.push({ op: 'line', args }); return doc; },
@@ -74,6 +91,33 @@ describe('renderRichText', () => {
     expect(texts.map(c => c.args[0])).toEqual(['a', 'gras', 'lien']);
     expect(texts[1].font).toBe('helvetica bold');
     expect(calls.find(c => c.op === 'link')?.args[4]).toEqual({ url: 'https://x.fr' });
+  });
+
+  it('titres en bleu, plus grands, séparés du texte ; surlignage en fond', () => {
+    const { doc, calls } = fakeDoc();
+    renderRichText(doc, '<p>avant</p><h1>Grand</h1><p>apres <mark>vu</mark></p>', { x: 0, y: 20, width: 100, fontSize: 9 });
+    const texts = calls.filter(c => c.op === 'text');
+    const [avant, grand, apres] = texts.map(c => c.args[2] as number);
+    expect(grand - avant).toBeGreaterThan(8); // ligne + espace avant le titre
+    expect(apres - grand).toBeGreaterThan(7.5); // hauteur du titre
+    const iGrand = calls.indexOf(texts[1]);
+    const lastColor = calls.slice(0, iGrand).filter(c => c.op === 'color').pop();
+    expect(lastColor?.args).toEqual([29, 78, 216]);
+    expect(calls.slice(0, iGrand).filter(c => c.op === 'size').pop()?.args[0]).toBe(16);
+    expect(calls.some(c => c.op === 'rect')).toBe(true);
+  });
+
+  it('tableau dessiné en vrai (jsPDF) : texte des cellules, en-tête répété, texte suivant sous le tableau', () => {
+    const doc = new jsPDF({ unit: 'mm', format: 'a4' });
+    const rows = Array.from({ length: 80 }, (_, i) => `<tr><td>ligne ${i}</td><td>v${i}</td></tr>`).join('');
+    const y = renderRichText(doc, `<table><tr><th>Nom</th><th>Valeur</th></tr>${rows}</table><p>Après</p>`, { x: 14, y: 20, width: 182, fontSize: 9 });
+    const out = doc.output();
+    const pages = doc.getNumberOfPages();
+    expect(pages).toBeGreaterThan(1);
+    expect(out.match(/\(Nom\) Tj/g)?.length).toBe(pages); // en-tête sur chaque page
+    expect(out).toContain('(ligne 79) Tj');
+    expect(out).toContain('(Apr\xe8s) Tj');
+    expect(y).toBeGreaterThan(20);
   });
 
   it('passe à la ligne selon la largeur et change de page en bas', () => {
