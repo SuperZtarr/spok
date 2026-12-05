@@ -1,19 +1,15 @@
 /**
- * Vue Carte mentale (React Flow + d3 radial tree).
- * Invariants critiques : savedPositions.current persiste les positions manuelles entre
- * recalculs ; reorganizeRef.current capture le closure courant (pattern obligatoire).
+ * Vue Carte mentale (React Flow, disposition radiale).
  * Barre de vue : data-compact="600" (index.css) — icônes seules puis défilement si la place manque ; la légende
  * s'ouvre en portail pour ne pas être coupée par ce défilement.
- * Positions figées (demande Thomas 2026-11-04) : toute position calculée est enregistrée (freezePositions, localStorage,
- * donc par navigateur) ; replier, déplier ou rouvrir la carte ne fait plus pivoter les branches. Seul « Réorganiser »
- * recalcule toute la carte. Un nœud jamais positionné suit son parent figé (anchorToSaved).
- * Layout incrémental (spec 2026-07-15) : le layout complet ne s'exécute qu'au premier
- * rendu, sur changement de deps (repli/portails/focus/espaces enfants — ces derniers arrivent souvent après le
- * premier rendu) et au bouton « Réorganiser » ;
- * tout changement structurel (ajout/suppression/reparentage) est traité par diff (mindmap-incremental.ts) : un ajout pose
- * le seul nouvel élément sur une place libre, une suppression ne déplace rien (2026-11-04). Déplacement (2026-10-29) :
- * changer d'espace compte comme un changement de branche ; la branche cible est ré-éventaillée ; à la racine ou en cas
- * d'échec, l'élément est posé sur une place libre (placeMovedRef, freeSpotAround) — il ne reste jamais à l'endroit du lâcher.
+ * Radial unique (décision Thomas 2026-12-06) : la carte n'a qu'une règle de placement (buildMindmapGraph, mindmap-layout.ts),
+ * recalculée en entier à chaque changement de structure (ajout, suppression, déplacement, ordre des frères), de repli,
+ * de focus, de sous-espaces ou de portails ; les nœuds glissent de leur ancienne place vers la nouvelle (applyGraph,
+ * ANIM_MS, sans animation si l'utilisateur réduit les animations). Aucune position n'est enregistrée : les anciennes clés
+ * localStorage (positions, épingles) sont effacées à l'ouverture. Plus de « Réorganiser », d'épingle ni de place libre.
+ * Glisser un nœud sert à le déposer (sur un nœud, un sous-espace, l'espace central ou la barre latérale) ; lâché ailleurs,
+ * il change seulement son ordre parmi ses frères (selon l'angle) puis revient à sa place calculée (relayout).
+ * Changement de contenu seul : data patchées en place ; relations seules : arêtes seules (diffRelations).
  * Espaces affichés (2026-11-11) : tous les sous-espaces descendants de l'espace courant, à toute profondeur (childSpaces),
  * chacun relié au nœud de son parent. Bouton « Sous-espaces » (2026-12-03, cmx7c9fnw006b6tl9wi8oe0nz) : les masque avec
  * leurs éléments (childSpaces vide, hiddenSubspaceIds filtre portalItemsBySpace) ; choix par espace en localStorage
@@ -22,8 +18,6 @@
  * rattachée, confirmation si des relations sont coupées) ; onMove ne sert qu'au reparentage dans un même espace.
  * Dépôt sur le nœud de son propre sous-espace = retour à la racine de ce sous-espace (onMove parent null).
  * Dépôt d'un élément de sous-espace sur le nœud central = déplacement à la racine de l'espace courant (onMoveToSpaceDirect).
- * Fix réorganisation : sauvegarde aussi la position du nœud parent avant réorganisation
- * pour éviter qu'un collapse enfant ne décale le parent.
  * Toggle relations : lastRelationEdgesRef met en cache les edges de relation pour
  * les ajouter/retirer sans déclencher de recalcul de layout.
  * Callbacks des nœuds (onDelete, onMerge…) : rafraîchis dans les data des nœuds existants à chaque
@@ -32,13 +26,12 @@
  * sous 0,6, centrage sur le nœud espace à 0,6 pour garder les étiquettes lisibles. Recadré quand des nœuds arrivent juste
  * après l'ouverture (OPENING_FIT_MS), tant que l'utilisateur n'a ni déplacé ni zoomé (onMoveEnd avec événement seulement :
  * sans événement, c'est notre propre cadrage).
- * « Tout voir » : FitViewButton, à droite avant Légende (2026-12-04) — violet comme « Réorganiser » (à gauche), mais ne déplace rien.
+ * « Tout voir » : FitViewButton, à droite avant Légende (2026-12-04) — violet (famille recadrage), ne déplace rien.
  * Relations et Sous-espaces : interrupteurs ViewToggle (options oui / non communes à toutes les vues, 2026-12-04).
  * En-tête : chaque commande sous HelpHint (textes : mindmap.help.ts → hints), pas de `title` natif.
  * Zoom au pincement du pad hors macOS : useTrackpadPinchZoom (React Flow ne compense que sur Mac).
  * Modales de relation : composants partagés components/relations/RelationCreateDialog / RelationEditDialog
  * (phrases « A bloque B » + explication du type) ; onConnect / onEdgeClick ne font qu'ouvrir ces modales.
- * Bouton « Réorganiser » de la barre : violet, famille « réorganisation » de constants/actionColors (décision Thomas 2026-12-04).
  */
 import { matchesCriteria, matchesStatus, matchesType } from '../../lib/itemHighlight';
 import { useMemo, useCallback, useEffect, useState, useRef, useImperativeHandle, forwardRef, useContext } from 'react';
@@ -67,8 +60,7 @@ import '@xyflow/react/dist/style.css';
 import type { ItemWithRelations, SpaceReferentiels, SpaceWithRole } from '@spok/shared';
 import { SidebarDropContext } from '../Layout';
 import { DEFAULT_REFERENTIELS } from '@spok/shared';
-import { ChevronRight, FolderOpen, FolderTree, ExternalLink, Link2, Maximize2, RotateCcw, Share2 } from 'lucide-react';
-import { ACTION_BUTTON_CLASS } from '../../constants/actionColors';
+import { ChevronRight, FolderOpen, FolderTree, ExternalLink, Link2, Maximize2, Share2 } from 'lucide-react';
 import { ViewToggle } from '../ui/ViewToggle';
 import { FitViewButton } from '../ui/FitViewButton';
 import { ViewHelpButton } from '../ViewHelpButton';
@@ -87,18 +79,17 @@ import {
   collectVisibleDescendantIds,
   getAbsolutePositions,
   recalculateEdgeHandles,
-  countDescendants,
   findTreeNode,
-  RADIAL_STEP,
   getStatusColor,
   tailwindBgToHex,
   getContrastTextColor,
 } from './mindmap-utils';
 import { nodeTypes } from './mindmap-nodes';
-import { SPACE_NODE_ID, anchorToSaved, branchArc, calculateLayout, radialLayout, buildPortalNodesAndEdges, buildMindmapNode, buildTreeEdge, buildRelationEdge, withCurrentCallbacks, type MindMapCallbacks, type MindMapLayoutOptions } from './mindmap-layout';
+import { SPACE_NODE_ID, buildMindmapGraph, buildRelationEdge, withCurrentCallbacks, type MindMapCallbacks, type MindMapLayoutOptions } from './mindmap-layout';
 
 const OPENING_FIT_MS = 5000; // durée après l'ouverture pendant laquelle l'arrivée de nœuds recadre la carte
-import { diffItems, diffRelations, initialPositionForNew, freeSpotAround } from './mindmap-incremental';
+const ANIM_MS = 300; // durée du glissement des nœuds vers leur nouvelle place
+import { diffRelations } from './mindmap-incremental';
 import { RelationEdge } from './RelationEdge';
 import { HelpHint } from '../../help/HelpHint';
 import { help as mindmapHelp } from './help/mindmap.help';
@@ -111,7 +102,6 @@ const edgeTypes = { relation: RelationEdge };
 export interface MindMapViewHandle {
   expandAll: () => void;
   collapseAll: () => void;
-  resetLayout: () => void;
   hasCollapsedNodes: boolean;
   fitAll: () => void;
 }
@@ -247,8 +237,6 @@ function MindMapViewInner({
 
   // localStorage keys
   const portalsStorageKey = spaceId ? `mindmap-portals-${spaceId}` : null;
-  const positionsStorageKey = spaceId ? `mindmap-positions-v3-${spaceId}` : null;
-  const pinnedStorageKey = spaceId ? `mindmap-pinned-${spaceId}` : null;
   const subspacesStorageKey = spaceId ? `mindmap-subspaces-${spaceId}` : null;
   // Bouton « Sous-espaces » (2026-12-03) : affichés par défaut ; « 0 » enregistré = masqués pour cet espace
   const [showSubspaces, setShowSubspaces] = useState(() => {
@@ -264,58 +252,18 @@ function MindMapViewInner({
     });
   }, [subspacesStorageKey]);
 
-  // Saved node positions
-  const savedPositions = useRef<Record<string, { x: number; y: number }>>({});
-
-  // Pinned node IDs (protected from reorganization)
-  const pinnedIds = useRef<Set<string>>(new Set());
-
   // Show/hide relation edges (cross-item arrows) without recalculating layout
   const [showRelations, setShowRelations] = useState(true);
   const lastRelationEdgesRef = useRef<Edge[]>([]);
 
-  // Load saved positions from localStorage (clear if no data for this space)
+  // Radial unique (2026-12-06) : les positions et épingles enregistrées par l'ancienne carte ne servent plus — effacées
   useEffect(() => {
-    if (!positionsStorageKey) return;
+    if (!spaceId) return;
     try {
-      const stored = localStorage.getItem(positionsStorageKey);
-      savedPositions.current = stored ? JSON.parse(stored) : {};
-    } catch { savedPositions.current = {}; }
-  }, [positionsStorageKey]);
-
-  // Load pinned IDs from localStorage
-  useEffect(() => {
-    if (!pinnedStorageKey) return;
-    try {
-      const stored = localStorage.getItem(pinnedStorageKey);
-      if (stored) {
-        pinnedIds.current = new Set(JSON.parse(stored));
-      }
+      localStorage.removeItem(`mindmap-positions-v3-${spaceId}`);
+      localStorage.removeItem(`mindmap-pinned-${spaceId}`);
     } catch { /* ignore */ }
-  }, [pinnedStorageKey]);
-
-  const savePositions = useCallback(() => {
-    if (!positionsStorageKey) return;
-    localStorage.setItem(positionsStorageKey, JSON.stringify(savedPositions.current));
-  }, [positionsStorageKey]);
-
-  // Fige les positions qui viennent d'être calculées, sauf en vue focalisée (disposition d'une seule branche).
-  // Éléments et nœuds de sous-espace seulement : un portail manuel suit son parent, le nœud espace reste au centre.
-  const freezePositions = useCallback((placed: Node[]) => {
-    if (focusedProjectId) return;
-    let changed = false;
-    for (const n of placed) {
-      if ((n.type !== 'mindmap' && !n.id.startsWith('child-space-')) || savedPositions.current[n.id]) continue;
-      savedPositions.current[n.id] = n.position;
-      changed = true;
-    }
-    if (changed) savePositions();
-  }, [focusedProjectId, savePositions]);
-
-  const savePinned = useCallback(() => {
-    if (!pinnedStorageKey) return;
-    localStorage.setItem(pinnedStorageKey, JSON.stringify([...pinnedIds.current]));
-  }, [pinnedStorageKey]);
+  }, [spaceId]);
 
   // Portals state
   const [portals, setPortals] = useState<PortalState[]>([]);
@@ -324,21 +272,6 @@ function MindMapViewInner({
   /* Légende en portail (position fixe sous le bouton) : la barre de vue défile quand la place manque et couperait
      un panneau positionné dans la barre. */
   const [legendPos, setLegendPos] = useState<{ top: number; right: number } | null>(null);
-
-  const togglePin = useCallback((id: string) => {
-    if (pinnedIds.current.has(id)) {
-      pinnedIds.current.delete(id);
-    } else {
-      pinnedIds.current.add(id);
-    }
-    savePinned();
-    setNodesRef.current(nds => nds.map(n => {
-      if (n.type !== 'mindmap') return n;
-      const isPinned = pinnedIds.current.has(n.id);
-      if (n.data?.isPinned === isPinned) return n;
-      return { ...n, data: { ...n.data, isPinned } };
-    }));
-  }, [savePinned]);
 
   // Filter available spaces (same community, not current space)
   const availableSpaces = useMemo(() => {
@@ -466,66 +399,86 @@ function MindMapViewInner({
     });
   }, []);
 
-  const setNodesRef = useRef<React.Dispatch<React.SetStateAction<Node[]>>>(() => {});
-  const setEdgesRef = useRef<React.Dispatch<React.SetStateAction<Edge[]>>>(() => {});
-  const reorganizeRef = useRef<(id: string) => boolean>(() => false);
   const dragDescendants = useRef<{ ids: string[]; offsets: Map<string, { dx: number; dy: number }>; startPos: { x: number; y: number } } | null>(null);
-  const handleReorganizeChildren = useCallback((id: string) => reorganizeRef.current(id), []);
-
-  const applyPositions = useCallback((nodes: Node[]): Node[] => {
-    const sp = savedPositions.current;
-    if (!sp || Object.keys(sp).length === 0) return nodes;
-    return nodes.map(n => {
-      const saved = sp[n.id];
-      return saved ? { ...n, position: saved } : n;
-    });
-  }, []);
-
-  // Callback pour sauvegarder la position après un drag HTML5 depuis le grip
-  // Utilise des refs stables pour éviter la dépendance à setNodes/setEdges (déclarés plus bas)
-  const handleSavePosition = useCallback((id: string, pos: { x: number; y: number }) => {
-    savedPositions.current[id] = pos;
-    savePositions();
-    setNodesRef.current(currentNodes => {
-      const absPositions = getAbsolutePositions(currentNodes);
-      setEdgesRef.current(currentEdges => recalculateEdgeHandles(currentEdges, absPositions));
-      return currentNodes;
-    });
-  }, [savePositions]);
+  // Remet la carte à ses places calculées (fin d'un glisser) — closure courante, comme exigé par les callbacks des nœuds
+  const relayoutRef = useRef<() => void>(() => {});
+  const handleDragRelease = useCallback(() => relayoutRef.current(), []);
 
   // Build callbacks and options objects for layout functions
   const layoutCallbacks: MindMapCallbacks = useMemo(() => ({
     onEdit, onDelete, onUpdateStatus, onAddChild,
     onAddPortal: handleAddPortal,
     onToggleCollapse: toggleCollapse,
-    onReorganizeChildren: handleReorganizeChildren,
     onMoveToSpace, onDuplicateToSpace, onConvertToSpace, onSelfAssign, onMerge, onAbsorbChildren, onSplitDescription, onOpen, onOpenInNewTab,
-    onTogglePin: togglePin,
-    onSavePosition: handleSavePosition,
-  }), [onEdit, onDelete, onUpdateStatus, onAddChild, handleAddPortal, toggleCollapse, handleReorganizeChildren, onMoveToSpace, onDuplicateToSpace, onConvertToSpace, onSelfAssign, onMerge, onAbsorbChildren, onSplitDescription, onOpen, onOpenInNewTab, togglePin, handleSavePosition]);
+    onDragRelease: handleDragRelease,
+  }), [onEdit, onDelete, onUpdateStatus, onAddChild, handleAddPortal, toggleCollapse, onMoveToSpace, onDuplicateToSpace, onConvertToSpace, onSelfAssign, onMerge, onAbsorbChildren, onSplitDescription, onOpen, onOpenInNewTab, handleDragRelease]);
 
   const layoutOptions: MindMapLayoutOptions = useMemo(() => ({
     hasPortalSupport, statusOptions,
     highlightType,
     highlightStatus,
     searchMatchIds, canEdit, canEditItem,
-    pinnedIdsSet: pinnedIds.current,
     currentSpaceId: spaceId,
     portalSpaceNames,
   }), [hasPortalSupport, statusOptions, highlightType, highlightStatus, searchMatchIds, canEdit, canEditItem, spaceId, portalSpaceNames]);
 
-  const { initialNodes, initialEdges } = useMemo(() => {
-    const { nodes, edges, relationEdges } = calculateLayout(tree, items, statuses, collapsedIds, displayName, items.length, layoutCallbacks, layoutOptions);
-    const positionedNodes = applyPositions(nodes);
-    const posMap = new Map(positionedNodes.map(n => [n.id, n.position]));
-    const allEdges = recalculateEdgeHandles([...edges, ...relationEdges], posMap);
-    return { initialNodes: positionedNodes, initialEdges: allEdges };
-  }, [tree, items, statuses, collapsedIds, displayName, items.length, layoutCallbacks, layoutOptions, applyPositions]);
+  // Carte complète en un calcul (radial unique). En vue focalisée sur un projet : ni sous-espaces ni leurs éléments.
+  const emptyPortalItems = useMemo(() => new Map<string, ItemWithRelations[]>(), []);
+  const buildGraph = useCallback(() => buildMindmapGraph({
+    tree, items, statuses, collapsedIds, spaceName: displayName, totalItemCount: items.length,
+    callbacks: layoutCallbacks, options: layoutOptions,
+    childSpaces: focusedProjectId ? [] : childSpaces,
+    portalItemsBySpace: focusedProjectId ? emptyPortalItems : portalItemsBySpace,
+    communitySpaces, portalSpaceNames, portals, removePortal,
+  }), [tree, items, statuses, collapsedIds, displayName, layoutCallbacks, layoutOptions, focusedProjectId, childSpaces, emptyPortalItems, portalItemsBySpace, communitySpaces, portalSpaceNames, portals, removePortal]);
 
-  const [nodes, setNodes, onNodesChangeBase] = useNodesState(initialNodes);
-  const [edges, setEdges, onEdgesChange] = useEdgesState(initialEdges);
-  setNodesRef.current = setNodes;
-  setEdgesRef.current = setEdges;
+  const [nodes, setNodes, onNodesChangeBase] = useNodesState<Node>([]);
+  const [edges, setEdges, onEdgesChange] = useEdgesState<Edge>([]);
+
+  // Pose une carte calculée : arêtes aussitôt, nœuds en glissant de leur ancienne place vers la nouvelle (ANIM_MS).
+  // Un nouveau nœud part de l'ancienne place de son parent. Les data restent celles du state pendant le glissement
+  // (seules les positions sont interpolées) : un changement de contenu ou de cible de dépôt n'est pas écrasé.
+  const animFrameRef = useRef<number | null>(null);
+  const applyGraph = useCallback((graph: ReturnType<typeof buildMindmapGraph>, animate: boolean) => {
+    if (animFrameRef.current !== null) { cancelAnimationFrame(animFrameRef.current); animFrameRef.current = null; }
+    const target = new Map(graph.nodes.map(n => [n.id, n.position]));
+    lastRelationEdgesRef.current = recalculateEdgeHandles(graph.relationEdges, target);
+    setEdges(recalculateEdgeHandles([...graph.treeEdges, ...(showRelations ? graph.relationEdges : [])], target));
+
+    const from = getAbsolutePositions(getNodes());
+    const reduceMotion = typeof window !== 'undefined' && window.matchMedia?.('(prefers-reduced-motion: reduce)').matches;
+    if (!animate || reduceMotion || from.size === 0) { setNodes(graph.nodes); return; }
+
+    const parentOf = new Map(graph.treeEdges.map(e => [e.target, e.source]));
+    const start = new Map<string, { x: number; y: number }>();
+    for (const n of graph.nodes) {
+      const parentId = parentOf.get(n.id);
+      start.set(n.id, from.get(n.id) ?? (parentId ? from.get(parentId) : undefined) ?? n.position);
+    }
+    const moves = graph.nodes.some(n => {
+      const s = start.get(n.id)!;
+      return Math.abs(s.x - n.position.x) > 0.5 || Math.abs(s.y - n.position.y) > 0.5;
+    });
+    setNodes(graph.nodes.map(n => (moves ? { ...n, position: start.get(n.id)! } : n)));
+    if (!moves) return;
+
+    const t0 = performance.now();
+    const frame = (now: number) => {
+      const t = Math.min(1, (now - t0) / ANIM_MS);
+      const ease = 1 - Math.pow(1 - t, 3);
+      setNodes(current => current.map(n => {
+        const to = target.get(n.id);
+        const s = start.get(n.id);
+        if (!to || !s) return n;
+        return { ...n, position: t >= 1 ? to : { x: s.x + (to.x - s.x) * ease, y: s.y + (to.y - s.y) * ease } };
+      }));
+      animFrameRef.current = t < 1 ? requestAnimationFrame(frame) : null;
+    };
+    animFrameRef.current = requestAnimationFrame(frame);
+  }, [getNodes, setNodes, setEdges, showRelations]);
+  useEffect(() => () => { if (animFrameRef.current !== null) cancelAnimationFrame(animFrameRef.current); }, []);
+
+  relayoutRef.current = () => applyGraph(buildGraph(), true);
 
   // Actions des nœuds toujours à jour : les nœuds existants ne sont plus reconstruits (layout
   // incrémental) et gardaient les callbacks de leur construction — ex. onDelete comptant les enfants
@@ -543,146 +496,6 @@ function MindMapViewInner({
     });
   }, [layoutCallbacks, setNodes]);
 
-  // Reorganize children implementation
-  reorganizeRef.current = (parentId: string) => {
-    const currentNodes = getNodes();
-    const absPositions = getAbsolutePositions(currentNodes);
-
-    let visibleChildren: TreeItem[] = [];
-    let parentPos: { x: number; y: number };
-    let baseAngle: number;
-
-    // Case 1: Portal node
-    if (parentId.startsWith('child-space-')) {
-      const portalSpaceId = parentId.replace('child-space-', '');
-      const portalItems = portalItemsBySpace.get(portalSpaceId);
-      if (!portalItems || portalItems.length === 0) return false;
-      const portalTree = buildTree(portalItems);
-      if (portalTree.length === 0) return false;
-      visibleChildren = portalTree;
-      const parentPosRaw = absPositions.get(parentId);
-      if (!parentPosRaw) return false;
-      parentPos = { x: parentPosRaw.x, y: parentPosRaw.y };
-      savedPositions.current[parentId] = parentPos;
-      const spacePos = absPositions.get('__space__') || { x: 0, y: 0 };
-      baseAngle = Math.atan2(parentPos.y - spacePos.y, parentPos.x - spacePos.x);
-    } else {
-      // Case 2/3: Tree node (current space or portal)
-      let treeNode = findTreeNode(fullTree, parentId);
-      if (!treeNode) {
-        for (const [, pItems] of portalItemsBySpace.entries()) {
-          const portalTree = buildTree(pItems);
-          treeNode = findTreeNode(portalTree, parentId);
-          if (treeNode) break;
-        }
-      }
-      if (!treeNode || treeNode.children.length === 0) return false;
-      visibleChildren = collapsedIds.has(parentId) ? [] : treeNode.children;
-      if (visibleChildren.length === 0) return false;
-      const parentPosRaw = absPositions.get(parentId);
-      if (!parentPosRaw) return false;
-      parentPos = { x: parentPosRaw.x, y: parentPosRaw.y };
-      savedPositions.current[parentId] = parentPos;
-      const parentItem = items.find(i => i.id === parentId);
-      const grandParentId = parentItem?.parentId || '__space__';
-      const portalNodeId = parentItem?.spaceId && parentItem.spaceId !== spaceId
-        ? `child-space-${parentItem.spaceId}` : null;
-      const anchorId = grandParentId !== '__space__' ? grandParentId
-        : portalNodeId && absPositions.has(portalNodeId) ? portalNodeId : '__space__';
-      const grandParentPos = absPositions.get(anchorId) || { x: 0, y: 0 };
-      baseAngle = Math.atan2(parentPos.y - grandParentPos.y, parentPos.x - grandParentPos.x);
-    }
-
-    const modifiedIds = new Set<string>();
-
-    const isPinned = (k: TreeItem) => pinnedIds.current.has(k.id);
-    const visibleKids = (k: TreeItem) => (collapsedIds.has(k.id) ? [] : k.children);
-
-    // Même étalement que le calcul complet (radialLayout) ; un nœud épinglé garde sa place et sa branche se dispose autour de lui
-    function placeBranch(kids: TreeItem[], center: { x: number; y: number }, dirAngle: number) {
-      const unpinned = kids.filter(k => !isPinned(k));
-      radialLayout(unpinned, k => visibleKids(k).filter(c => !isPinned(c)), center, dirAngle, branchArc(unpinned.length))
-        .forEach((pos, id) => { savedPositions.current[id] = pos; modifiedIds.add(id); });
-      const placePinned = (list: TreeItem[], listCenter: { x: number; y: number }) => {
-        for (const kid of list) {
-          if (isPinned(kid)) {
-            const pinnedPos = absPositions.get(kid.id);
-            if (!pinnedPos) continue;
-            savedPositions.current[kid.id] = pinnedPos;
-            modifiedIds.add(kid.id);
-            placeBranch(visibleKids(kid), pinnedPos, Math.atan2(pinnedPos.y - listCenter.y, pinnedPos.x - listCenter.x));
-          } else {
-            placePinned(visibleKids(kid), savedPositions.current[kid.id]);
-          }
-        }
-      };
-      placePinned(kids, center);
-    }
-
-    placeBranch(visibleChildren, parentPos, baseAngle);
-    savePositions();
-
-    setNodes(currentNodes => {
-      const updated = currentNodes.map(n => {
-        if (!modifiedIds.has(n.id)) return n;
-        const saved = savedPositions.current[n.id];
-        if (!saved) return n;
-        if (n.parentId) {
-          const parentNode = currentNodes.find(p => p.id === n.parentId);
-          if (parentNode) {
-            const parentAbs = absPositions.get(n.parentId) || parentNode.position;
-            return { ...n, position: { x: saved.x - parentAbs.x, y: saved.y - parentAbs.y } };
-          }
-        }
-        return { ...n, position: saved };
-      });
-      const newAbsPositions = getAbsolutePositions(updated);
-      setEdges(currentEdges => recalculateEdgeHandles(currentEdges, newAbsPositions));
-      return updated;
-    });
-    return true;
-  };
-
-  // Élément déplacé (reparentage) que le ré-éventail de sa nouvelle branche n'a pas repositionné — racine de l'espace,
-  // branche introuvable ou position inconnue : posé sur une place libre autour de son nouveau parent (freeSpotAround,
-  // côté du grand-parent évité), puis ses propres enfants ré-éventaillés autour de lui. Il ne reste jamais à l'endroit
-  // du lâcher (demande Thomas 2026-10-29). Pattern closure courant (lit getNodes()), comme reorganizeRef.
-  const placeMovedRef = useRef<(movedId: string, parentNodeId: string) => void>(() => {});
-  placeMovedRef.current = (movedId: string, parentNodeId: string) => {
-    const absPositions = getAbsolutePositions(getNodes());
-    if (!absPositions.has(movedId)) return; // masqué (branche repliée) : rien à placer
-    // Position enregistrée d'abord : plusieurs éléments placés d'affilée (ajout groupé) ne prennent pas la même place
-    const posOf = (id: string) => savedPositions.current[id] ?? absPositions.get(id);
-    const center = posOf(parentNodeId);
-    if (!center) return;
-    const siblingIds = parentNodeId === '__space__'
-      ? fullTree.map(t => t.id)
-      : (findTreeNode(fullTree, parentNodeId)?.children.map(c => c.id) ?? []);
-    const neighbours = siblingIds
-      .filter(id => id !== movedId)
-      .map(posOf)
-      .filter((p): p is { x: number; y: number } => !!p);
-    if (parentNodeId !== '__space__') {
-      const grandParentId = items.find(i => i.id === parentNodeId)?.parentId || '__space__';
-      const gp = posOf(grandParentId);
-      if (gp) neighbours.push(gp);
-    }
-    const pos = freeSpotAround(center, neighbours, parentNodeId === '__space__' ? RADIAL_STEP : RADIAL_STEP * 0.8);
-    savedPositions.current[movedId] = pos;
-    savePositions();
-    setNodes(currentNodes => {
-      const updated = currentNodes.map(n => {
-        if (n.id !== movedId) return n;
-        const parentAbs = n.parentId ? absPositions.get(n.parentId) : undefined;
-        return { ...n, position: parentAbs ? { x: pos.x - parentAbs.x, y: pos.y - parentAbs.y } : pos };
-      });
-      const newAbsPositions = getAbsolutePositions(updated);
-      setEdges(currentEdges => recalculateEdgeHandles(currentEdges, newAbsPositions));
-      return updated;
-    });
-    setTimeout(() => reorganizeRef.current(movedId), 0);
-  };
-
   // Wrap onNodesChange to recalculate edge handles when nodes are dragged
   const onNodesChange = useCallback((changes: any) => {
     onNodesChangeBase(changes);
@@ -696,11 +509,10 @@ function MindMapViewInner({
     }
   }, [onNodesChangeBase, setNodes, setEdges]);
 
-  // Signature structurelle : id + parentId + spaceId (les relations ont leur propre signature, le nombre d'enfants
-  // est couvert par les ids des enfants eux-mêmes). spaceId depuis 2026-10-29 : déposer un élément sur un sous-espace
-  // ne change que son espace — sans lui, aucun changement n'était vu et rien ne bougeait avant rechargement.
+  // Signature structurelle : id + parentId + spaceId + position (les relations ont leur propre signature). spaceId : déposer
+  // un élément sur un sous-espace ne change que son espace ; position : l'ordre des frères décide de leur place sur l'anneau.
   const structureSignature = useMemo(
-    () => items.map(i => `${i.id}:${i.parentId || ''}:${i.spaceId || ''}`).sort().join('|'),
+    () => items.map(i => `${i.id}:${i.parentId || ''}:${i.spaceId || ''}:${i.position ?? 0}`).sort().join('|'),
     [items]
   );
 
@@ -712,19 +524,16 @@ function MindMapViewInner({
     [items]
   );
 
-  // Deps nécessitant un recalcul complet : repli/dépli, focus, portails.
-  // items.length en est RETIRÉ : ajout/suppression passe par le chemin incrémental.
+  // Deps nécessitant aussi un recalcul complet : repli/dépli, focus, portails, sous-espaces affichés.
   // Espaces enfants inclus : la liste des espaces de la communauté arrive souvent APRÈS le premier rendu (elle attend
   // l'espace courant) — sans eux ici, les nœuds d'espaces enfants n'apparaissaient qu'après rechargement (2026-10-28).
   const childSpacesSignature = childSpaces.map(s => `${s.id}:${s.name}`).join(',');
   const depsSignature = `${[...collapsedIds].sort().join(',')}|${displayName}|${portals.map(p => p.id).join(',')}|${childSpacesSignature}`;
 
-  // Mise à jour des nœuds. Quatre chemins (spec 2026-07-15-mindmap-incremental-layout) :
-  //  1. premier rendu OU deps (repli, focus, portails) → layout complet, positions enregistrées prioritaires, puis figées
-  //  2. changement structurel (ajout/suppression/reparentage) → INCRÉMENTAL : seul l'élément ajouté se place, seule
-  //     la branche cible d'un déplacement se ré-éventaille — la carte ne bouge jamais globalement
-  //  3. changement de relations seules → arêtes seules
-  //  4. contenu seul → patch data en place
+  // Mise à jour des nœuds. Trois chemins (radial unique, 2026-12-06) :
+  //  1. premier rendu, structure (ajout, suppression, déplacement, ordre) ou deps → carte entière recalculée, glissement
+  //  2. contenu seul → patch data en place
+  //  3. relations seules → arêtes seules
   useEffect(() => {
     const isFirstRender = prevStructureRef.current === '';
     const isStructuralChange = prevStructureRef.current !== structureSignature;
@@ -736,34 +545,17 @@ function MindMapViewInner({
     const prevItems = prevItemsRef.current;
     prevItemsRef.current = items;
 
-    // --- Chemin 1 : layout complet (premier rendu, repli/dépli, portails, focus) ---
-    if (isFirstRender || isDepsChange) {
-      const { nodes: newNodes, edges: newEdges, relationEdges, rootArcEnd, arcStart } = calculateLayout(tree, items, statuses, collapsedIds, displayName, items.length, layoutCallbacks, layoutOptions);
-      const positionedNodes = anchorToSaved(newNodes, newEdges, savedPositions.current);
-
-      const { portalNodes: computedPortalNodes, portalEdges, portalRelationEdges } = buildPortalNodesAndEdges({
-        positionedNodes, portals, portalItemsBySpace, childSpaces, communitySpaces,
-        portalSpaceNames, statuses, collapsedIds, items, callbacks: layoutCallbacks,
-        options: layoutOptions, removePortal, savedPositions: savedPositions.current, rootArcEnd, arcStart,
-      }, relationEdges);
-      const portalNodes = anchorToSaved(computedPortalNodes, portalEdges, savedPositions.current);
-
-      const allNodes = [...positionedNodes, ...portalNodes];
-      freezePositions(allNodes);
-      const edgePosMap = new Map(allNodes.map(n => [n.id, n.position]));
-      const currentRelationEdges = [...relationEdges, ...portalRelationEdges];
-      lastRelationEdgesRef.current = recalculateEdgeHandles(currentRelationEdges, edgePosMap);
-      const allEdges = recalculateEdgeHandles([...newEdges, ...(showRelations ? currentRelationEdges : []), ...portalEdges], edgePosMap);
-      setNodes(allNodes);
-      setEdges(allEdges);
-      if (isOpeningFit()) setTimeout(initialFit, 50);
+    // --- Chemin 1 : carte entière (premier rendu, structure, repli/dépli, portails, focus, sous-espaces) ---
+    if (isFirstRender || isStructuralChange || isDepsChange) {
+      applyGraph(buildGraph(), !isFirstRender);
+      if (isOpeningFit()) setTimeout(initialFit, isFirstRender ? 50 : ANIM_MS + 50);
       return;
     }
 
     const itemMap = new Map(items.map(i => [i.id, i]));
 
-    // --- Chemin 4 : contenu seul (patch en place, positions conservées) ---
-    if (!isStructuralChange && !isRelationChange) {
+    // --- Chemin 2 : contenu seul (patch en place, positions conservées) ---
+    if (!isRelationChange) {
       setNodes(nds => nds.map(n => {
         if (n.type !== 'mindmap') return n;
         const item = itemMap.get(n.id);
@@ -788,166 +580,8 @@ function MindMapViewInner({
       return;
     }
 
-    // --- Chemins 2 et 3 : incrémental ---
-    const relDiff = diffRelations(prevItems, items);
-
-    // Résolution d'un TreeItem dans l'arbre de l'espace courant OU dans les arbres de portail
-    // (les badges hasChildren/childCount des items de portail doivent rester corrects).
-    const portalTrees = new Map<string, TreeItem[]>();
-    for (const [psId, pItems] of portalItemsBySpace.entries()) portalTrees.set(psId, buildTree(pItems));
-    const findAnyTreeNode = (id: string): TreeItem | null => {
-      const item = itemMap.get(id);
-      if (item && item.spaceId && item.spaceId !== spaceId) {
-        const t = portalTrees.get(item.spaceId);
-        return t ? findTreeNode(t, id) : null;
-      }
-      return findTreeNode(fullTree, id);
-    };
-
-    if (isStructuralChange) {
-      const diff = diffItems(prevItems, items, spaceId);
-      const deletedSet = new Set(diff.deletedIds);
-
-      // Purge des positions sauvegardées des items supprimés
-      let positionsDirty = false;
-      for (const id of diff.deletedIds) {
-        if (savedPositions.current[id]) { delete savedPositions.current[id]; positionsDirty = true; }
-      }
-      if (positionsDirty) savePositions();
-
-      setNodes(currentNodes => {
-        const absPositions = getAbsolutePositions(currentNodes);
-        const existingIds = new Set(currentNodes.map(n => n.id));
-
-        // 1. Retirer les nœuds supprimés
-        let nextNodes = currentNodes.filter(n => !deletedSet.has(n.id));
-
-        // 2. Créer les nœuds ajoutés (si visibles : parent présent et non replié)
-        const rootCount = fullTree.length;
-        const addedNodes: Node[] = [];
-        for (const id of diff.addedIds) {
-          if (existingIds.has(id)) continue;
-          const item = itemMap.get(id);
-          if (!item) continue;
-          if (item.parentId && collapsedIds.has(item.parentId)) continue; // caché sous un repli
-          const treeNode = findAnyTreeNode(id);
-          if (!treeNode) continue;
-          const parentNodeId = item.parentId
-            || (item.spaceId && item.spaceId !== spaceId ? `child-space-${item.spaceId}` : '__space__');
-          if (parentNodeId !== '__space__' && !absPositions.has(parentNodeId)) continue; // parent hors canevas
-          const siblingIndex = fullTree.findIndex(r => r.id === id);
-          const pos = initialPositionForNew(parentNodeId, absPositions.get(parentNodeId), Math.max(siblingIndex, 0), Math.max(rootCount, 1));
-          addedNodes.push(buildMindmapNode(treeNode, pos, statuses, collapsedIds, layoutCallbacks, layoutOptions, parentNodeId === '__space__'));
-        }
-        nextNodes = [...nextNodes, ...addedNodes];
-
-        // 3. Rafraîchir les data de tous les nœuds (item à jour, badges enfants…)
-        nextNodes = nextNodes.map(n => {
-          if (n.type === 'space') {
-            return n.data?.itemCount === items.length ? n : { ...n, data: { ...n.data, itemCount: items.length } };
-          }
-          if (n.type !== 'mindmap') return n;
-          const item = itemMap.get(n.id);
-          if (!item) return n;
-          const treeNode = findAnyTreeNode(n.id);
-          const statusColor = getStatusColor(item.status, statuses);
-          const hexColor = tailwindBgToHex(statusColor);
-          return {
-            ...n,
-            data: {
-              ...n.data,
-              label: item.title,
-              item: treeNode ?? item,
-              statusColor,
-              hexColor,
-              textColor: getContrastTextColor(hexColor),
-              hasChildren: treeNode ? treeNode.children.length > 0 : false,
-              childCount: treeNode ? countDescendants(treeNode) : 0,
-              isCollapsed: collapsedIds.has(item.id),
-              isHighlighted: matchesCriteria(layoutOptions.highlightType, layoutOptions.highlightStatus, item.type, item.status),
-              isDimmed: (layoutOptions.highlightType ? !matchesType(layoutOptions.highlightType, item.type) : false) || (layoutOptions.highlightStatus ? !matchesStatus(layoutOptions.highlightStatus, item.status) : false) || (layoutOptions.searchMatchIds ? !layoutOptions.searchMatchIds.has(item.id) : false),
-              isSearchMatch: !!(layoutOptions.searchMatchIds && layoutOptions.searchMatchIds.has(item.id)),
-            },
-          };
-        });
-
-        // 4. Arêtes : supprimées, reparentées, ajoutées, relations
-        const newAbsPositions = getAbsolutePositions(nextNodes);
-        setEdges(currentEdges => {
-          let nextEdges = currentEdges.filter(e =>
-            !deletedSet.has(e.source) && !deletedSet.has(e.target)
-            && !relDiff.removedIds.some(rid => e.data?.relationId === rid));
-
-          // Reparentés : l'id d'arête encode le parent → retirer l'ancienne, créer la nouvelle
-          for (const r of diff.reparented) {
-            nextEdges = nextEdges.filter(e => !(e.target === r.id && !e.data?.relationId));
-            const treeNode = findAnyTreeNode(r.id);
-            const childPos = newAbsPositions.get(r.id);
-            if (!treeNode || !childPos) continue;
-            const movedItem = itemMap.get(r.id);
-            const parentNodeId = r.newParentId && newAbsPositions.has(r.newParentId) ? r.newParentId
-              : movedItem?.spaceId && movedItem.spaceId !== spaceId && newAbsPositions.has(`child-space-${movedItem.spaceId}`)
-                ? `child-space-${movedItem.spaceId}` : '__space__';
-            const parentPos = newAbsPositions.get(parentNodeId);
-            if (parentPos) nextEdges.push(buildTreeEdge(parentNodeId, treeNode, parentPos, childPos));
-          }
-
-          // Ajoutés : arête depuis le parent
-          for (const n of addedNodes) {
-            const treeNode = findAnyTreeNode(n.id);
-            if (!treeNode) continue;
-            const item = itemMap.get(n.id)!;
-            const parentNodeId = item.parentId
-              || (item.spaceId && item.spaceId !== spaceId ? `child-space-${item.spaceId}` : '__space__');
-            const parentPos = newAbsPositions.get(parentNodeId);
-            const childPos = newAbsPositions.get(n.id);
-            if (parentPos && childPos) nextEdges.push(buildTreeEdge(parentNodeId, treeNode, parentPos, childPos));
-          }
-
-          // Relations ajoutées + mise à jour du cache du toggle Relations
-          const relationEdgesToAdd = relDiff.added
-            .filter(rel => newAbsPositions.has(rel.fromItemId) && newAbsPositions.has(rel.toItemId))
-            .map(rel => buildRelationEdge(rel));
-          lastRelationEdgesRef.current = recalculateEdgeHandles(
-            [...lastRelationEdgesRef.current.filter(e => !relDiff.removedIds.includes(e.data?.relationId as string)
-              && !deletedSet.has(e.source) && !deletedSet.has(e.target)), ...relationEdgesToAdd],
-            newAbsPositions,
-          );
-          if (showRelations) nextEdges = [...nextEdges, ...relationEdgesToAdd];
-
-          return recalculateEdgeHandles(nextEdges, newAbsPositions);
-        });
-        return nextNodes;
-      });
-
-      // 5. Placement différé (après commit du state ; reorganizeRef et placeMovedRef lisent getNodes() — pattern closure
-      //    courant obligatoire). Déplacé : ré-éventail de sa branche cible seule (demande Thomas, tâche « réorganiser la
-      //    branche cible »), sinon place libre (racine, échec). Ajouté : place libre, ses frères ne bougent pas.
-      //    Supprimé : rien ne bouge (décision Thomas 2026-11-04 : plus de resserrement des frères).
-      if (diff.addedIds.length > 0 || diff.reparented.length > 0) {
-        const parentNodeOf = (id: string) => {
-          const it = itemMap.get(id);
-          return it?.parentId || (it?.spaceId && it.spaceId !== spaceId ? `child-space-${it.spaceId}` : '__space__');
-        };
-        setTimeout(() => {
-          const refanned = new Set<string>();
-          for (const r of diff.reparented) {
-            const parentNodeId = parentNodeOf(r.id);
-            if (refanned.has(parentNodeId)) continue;
-            if (reorganizeRef.current(parentNodeId)) refanned.add(parentNodeId);
-            else placeMovedRef.current(r.id, parentNodeId);
-          }
-          for (const id of diff.addedIds) {
-            const parentNodeId = parentNodeOf(id);
-            if (!refanned.has(parentNodeId)) placeMovedRef.current(id, parentNodeId);
-          }
-        }, 0);
-      }
-      if (isOpeningFit()) setTimeout(initialFit, 50);
-      return;
-    }
-
     // --- Chemin 3 : relations seules ---
+    const relDiff = diffRelations(prevItems, items);
     setNodes(currentNodes => {
       const absPositions = getAbsolutePositions(currentNodes);
       const relationEdgesToAdd = relDiff.added
@@ -964,7 +598,7 @@ function MindMapViewInner({
       });
       return currentNodes;
     });
-  }, [tree, items, statuses, collapsedIds, displayName, layoutCallbacks, layoutOptions, setNodes, setEdges, portals, communitySpaces, childSpaces, removePortal, freezePositions, portalItemsBySpace, portalSpaceNames, spaceId, fitView, initialFit, structureSignature, relationsSignature, depsSignature, fullTree, showRelations, savePositions]);
+  }, [items, statuses, layoutOptions, setNodes, setEdges, initialFit, structureSignature, relationsSignature, depsSignature, showRelations, applyGraph, buildGraph]);
 
   // Toggle relation edges without full layout recalculation
   useEffect(() => {
@@ -1183,28 +817,16 @@ function MindMapViewInner({
           }
           dragDescendants.current = null;
           setDropTargetId(null);
+          relayoutRef.current();
           return;
         }
       }
 
+      // Espace central ou nœud de sous-espace : aucune position n'est gardée, il revient à sa place
       if (draggedNode.id === '__space__' || draggedNode.type === 'portal') {
-        savedPositions.current[draggedNode.id] = draggedNode.position;
-        const portalDescIds = dragDescendants.current?.ids;
         dragDescendants.current = null;
-        if (portalDescIds && portalDescIds.length > 0) {
-          setNodes(currentNodes => {
-            const absPositions = getAbsolutePositions(currentNodes);
-            for (const id of portalDescIds) {
-              const descAbsPos = absPositions.get(id);
-              if (descAbsPos) savedPositions.current[id] = descAbsPos;
-            }
-            savePositions();
-            return currentNodes;
-          });
-        } else {
-          savePositions();
-        }
         setDropTargetId(null);
+        relayoutRef.current();
         return;
       }
 
@@ -1228,13 +850,13 @@ function MindMapViewInner({
           }
           dragDescendants.current = null;
           setDropTargetId(null);
+          relayoutRef.current();
           return;
         }
       }
 
-      // Reparentage : plus AUCUN effacement de positions de branches (spec 2026-07-15) —
-      // le diff structurel de l'effect déclenche un ré-éventail local de l'ancien et du
-      // nouveau parent quand les items reviennent du serveur.
+      // Reparentage : le nœud revient d'abord à sa place (dépôt refusé ou confirmation annulée), puis la carte entière se
+      // recalcule quand les éléments reviennent du serveur.
       const target = intersecting.find(n => n.type !== 'portal' && n.id !== draggedNode.id);
       if (target && onMove && canEdit !== false) {
         if (target.id === '__space__') {
@@ -1259,147 +881,36 @@ function MindMapViewInner({
             else onMove(draggedNode.id, target.id, 0);
           }
         }
-      } else {
-        setNodes(currentNodes => {
-          const absPositions = getAbsolutePositions(currentNodes);
-          const absPos = absPositions.get(draggedNode.id);
-          if (absPos) savedPositions.current[draggedNode.id] = absPos;
-          if (dragDescendants.current) {
-            for (const id of dragDescendants.current.ids) {
-              const descAbsPos = absPositions.get(id);
-              if (descAbsPos) savedPositions.current[id] = descAbsPos;
+      } else if (onReorder && canEdit !== false) {
+        // Lâché ailleurs : nouvel ordre parmi ses frères du même espace, lu sur l'anneau — angle autour du centre de la
+        // carte, compté depuis le haut dans le sens horaire (sens du placement, mindmap-layout). La carte recalculée
+        // le pose ensuite à sa nouvelle place.
+        const absPositions = getAbsolutePositions(getNodes());
+        const draggedItem = items.find(i => i.id === draggedNode.id);
+        if (draggedItem) {
+          const parentId = draggedItem.parentId || null;
+          const siblings = items.filter(i => (i.parentId || null) === parentId && i.spaceId === draggedItem.spaceId);
+          if (siblings.length >= 2) {
+            const ringAngle = (id: string) => {
+              const p = absPositions.get(id);
+              if (!p) return Infinity;
+              const a = Math.atan2(p.y + 20, p.x + 75) + Math.PI / 2; // centre du nœud ; 0 = haut
+              return ((a % (2 * Math.PI)) + 2 * Math.PI) % (2 * Math.PI);
+            };
+            const currentOrder = [...siblings].sort((a, b) => (a.position ?? 0) - (b.position ?? 0)).map(s => s.id);
+            const newOrder = [...currentOrder].sort((a, b) => ringAngle(a) - ringAngle(b));
+            if (newOrder.some((id, i) => id !== currentOrder[i])) {
+              onReorder(draggedItem.spaceId, [{ parentId, itemIds: newOrder }]);
             }
           }
-          savePositions();
-
-          // Angular sibling reorder: persist new order in DB
-          // Include portal items in angular calculation but only persist same-space items
-          if (onReorder && canEdit !== false) {
-            const draggedItem = items.find(i => i.id === draggedNode.id);
-            if (draggedItem) {
-              const parentId = draggedItem.parentId || null;
-              const isPortalItem = draggedItem.spaceId !== spaceId;
-              // All visual siblings (including portals) for angular sort
-              const allSiblings = items.filter(i => (i.parentId || null) === parentId);
-              const sameSpaceSiblings = allSiblings.filter(i => i.spaceId === draggedItem.spaceId);
-
-              if (sameSpaceSiblings.length >= 2) {
-                const parentNodeId = parentId
-                  || (isPortalItem ? `child-space-${draggedItem.spaceId}` : '__space__');
-                const parentPos = absPositions.get(parentNodeId);
-
-                if (parentPos) {
-                  // Calculate angles for ALL siblings (portals included)
-                  const allAngles = allSiblings.map(sib => {
-                    const sibPos = absPositions.get(sib.id);
-                    if (!sibPos) return { id: sib.id, angle: 0, spaceId: sib.spaceId };
-                    return {
-                      id: sib.id,
-                      angle: Math.atan2(sibPos.y - parentPos.y, sibPos.x - parentPos.x),
-                      spaceId: sib.spaceId,
-                    };
-                  });
-
-                  allAngles.sort((a, b) => a.angle - b.angle);
-                  // Extract only same-space items in their new visual order
-                  const newOrder = allAngles
-                    .filter(s => s.spaceId === draggedItem.spaceId)
-                    .map(s => s.id);
-
-                  const currentOrder = [...sameSpaceSiblings]
-                    .sort((a, b) => (a.position ?? 0) - (b.position ?? 0))
-                    .map(s => s.id);
-
-                  const orderChanged = newOrder.some((id, i) => id !== currentOrder[i]);
-                  if (orderChanged) {
-                    onReorder(draggedItem.spaceId, [{ parentId, itemIds: newOrder }]);
-                  }
-                }
-              }
-            }
-          }
-
-          return currentNodes;
-        });
+        }
       }
       dragDescendants.current = null;
       setDropTargetId(null);
+      relayoutRef.current();
     },
-    [getIntersectingNodes, onMove, onMoveToSpaceDirect, onMoveUnderItem, items, savePositions, setNodes, spaceId, portals, canEdit, onReorder, getSidebarSpaceAtPoint, setSidebarDropTargetId]
+    [getIntersectingNodes, getNodes, onMove, onMoveToSpaceDirect, onMoveUnderItem, items, spaceId, portals, canEdit, onReorder, getSidebarSpaceAtPoint, setSidebarDropTargetId]
   );
-
-  // Reset layout function
-  const resetLayout = useCallback(() => {
-    // Save pinned positions before clearing
-    const pinnedPositions: Record<string, { x: number; y: number }> = {};
-    const currentNodes = getNodes();
-    const currentAbsPositions = getAbsolutePositions(currentNodes);
-    for (const id of pinnedIds.current) {
-      const saved = savedPositions.current[id] || (currentAbsPositions.get(id) ? { x: currentAbsPositions.get(id)!.x, y: currentAbsPositions.get(id)!.y } : null);
-      if (saved) pinnedPositions[id] = saved;
-    }
-    savedPositions.current = {};
-    if (positionsStorageKey) localStorage.removeItem(positionsStorageKey);
-
-    const { nodes: newNodes, edges: newEdges, relationEdges, rootArcEnd, arcStart } = calculateLayout(tree, items, statuses, collapsedIds, displayName, items.length, layoutCallbacks, layoutOptions);
-
-    // Restore pinned positions and shift descendants
-    const d3PosMap = new Map(newNodes.map(n => [n.id, { x: n.position.x, y: n.position.y }]));
-
-    function getDescendantIds(nodeId: string, treeItems: TreeItem[]): string[] {
-      const node = findTreeNode(treeItems, nodeId);
-      if (!node) return [];
-      function collectIds(item: TreeItem): string[] {
-        const ids: string[] = [];
-        for (const child of item.children) { ids.push(child.id); ids.push(...collectIds(child)); }
-        return ids;
-      }
-      return collectIds(node);
-    }
-
-    const offsetMap = new Map<string, { dx: number; dy: number }>();
-    for (const [id, pinnedPos] of Object.entries(pinnedPositions)) {
-      const d3Pos = d3PosMap.get(id);
-      if (!d3Pos) continue;
-      const dx = pinnedPos.x - d3Pos.x;
-      const dy = pinnedPos.y - d3Pos.y;
-      if (Math.abs(dx) < 0.1 && Math.abs(dy) < 0.1) continue;
-      const descIds = getDescendantIds(id, fullTree);
-      for (const descId of descIds) {
-        if (!pinnedPositions[descId] && !offsetMap.has(descId)) offsetMap.set(descId, { dx, dy });
-      }
-    }
-
-    Object.assign(savedPositions.current, pinnedPositions);
-    const repositionedNodes = newNodes.map(n => {
-      const pinned = pinnedPositions[n.id];
-      if (pinned) return { ...n, position: pinned };
-      const offset = offsetMap.get(n.id);
-      if (offset) {
-        const shifted = { x: n.position.x + offset.dx, y: n.position.y + offset.dy };
-        savedPositions.current[n.id] = shifted;
-        return { ...n, position: shifted };
-      }
-      return n;
-    });
-    savePositions();
-
-    // Build portal nodes using shared function
-    const { portalNodes, portalEdges, portalRelationEdges } = buildPortalNodesAndEdges({
-      positionedNodes: repositionedNodes, portals, portalItemsBySpace, childSpaces, communitySpaces,
-      portalSpaceNames, statuses, collapsedIds, items, callbacks: layoutCallbacks,
-      options: layoutOptions, removePortal, savedPositions: {}, rootArcEnd, arcStart,  // Don't apply saved positions in reset
-    }, relationEdges);
-
-    const allNodes = [...repositionedNodes, ...portalNodes];
-    freezePositions(allNodes);
-    const resetEdgePosMap = new Map(allNodes.map(n => [n.id, n.position]));
-    const currentRelationEdges = [...relationEdges, ...portalRelationEdges];
-    lastRelationEdgesRef.current = recalculateEdgeHandles(currentRelationEdges, resetEdgePosMap);
-    setNodes(allNodes);
-    setEdges(recalculateEdgeHandles([...newEdges, ...(showRelations ? currentRelationEdges : []), ...portalEdges], resetEdgePosMap));
-    setTimeout(() => fitView({ padding: 0.1 }), 50);
-  }, [tree, items, statuses, collapsedIds, displayName, items.length, layoutCallbacks, layoutOptions, setNodes, setEdges, fitView, portals, communitySpaces, removePortal, savePositions, freezePositions, childSpaces, portalItemsBySpace, portalSpaceNames, spaceId, fullTree, showRelations]);
 
   // Get all node IDs that have children
   const getParentIds = useCallback((items: TreeItem[]): Set<string> => {
@@ -1415,13 +926,13 @@ function MindMapViewInner({
 
   const expandAll = useCallback(() => {
     setCollapsedIds(new Set());
-    setTimeout(() => fitView({ padding: 0.1 }), 100);
+    setTimeout(() => fitView({ padding: 0.1 }), ANIM_MS + 100);
   }, [fitView]);
 
   const collapseAll = useCallback(() => {
     const parentIds = getParentIds(tree);
     setCollapsedIds(parentIds);
-    setTimeout(() => fitView({ padding: 0.1 }), 100);
+    setTimeout(() => fitView({ padding: 0.1 }), ANIM_MS + 100);
   }, [tree, getParentIds, fitView]);
 
   const hasCollapsedNodes = collapsedIds.size > 0;
@@ -1498,8 +1009,8 @@ function MindMapViewInner({
   }, [captureGraph, sanitizedName]);
 
   useImperativeHandle(innerRef, () => ({
-    expandAll, collapseAll, resetLayout, hasCollapsedNodes, fitAll,
-  }), [expandAll, collapseAll, resetLayout, hasCollapsedNodes, fitAll]);
+    expandAll, collapseAll, hasCollapsedNodes, fitAll,
+  }), [expandAll, collapseAll, hasCollapsedNodes, fitAll]);
 
   return (
     <div className="flex flex-col h-full">
@@ -1509,18 +1020,6 @@ function MindMapViewInner({
           isCollapsed={collapsedIds.size > 0}
           onToggle={() => collapsedIds.size > 0 ? expandAll() : collapseAll()}
         />
-        <HelpHint text={MH.reset}>
-          <button
-            type="button"
-            onClick={resetLayout}
-            data-tour="mindmap-reset"
-            aria-label="Réorganiser"
-            className={ACTION_BUTTON_CLASS.reorganize}
-          >
-            <RotateCcw className="w-3.5 h-3.5" />
-            <span className="hidden sm:inline vh-label">Réorganiser</span>
-          </button>
-        </HelpHint>
         <ViewToggle
           checked={showRelations}
           onChange={setShowRelations}

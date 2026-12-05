@@ -380,11 +380,11 @@ export const PAGE_BUSINESS_RULES: PageBusinessRule[] = [
     location: 'packages/shared/src/utils/searchWords.ts, apps/api/src/utils/searchWhere.ts, apps/api/src/routes/search.ts (GET /advanced), apps/web/src/pages/SearchPage.tsx',
   },
   {
-    id: 'mindmap-frozen-positions',
+    id: 'mindmap-radial-unique',
     page: 'Vue Carte mentale (MindMapView)',
-    trigger: 'Ouverture de la carte, repli ou dépli, ajout, suppression ou déplacement d\'un élément',
-    effect: "Toute position calculée est enregistrée dans ce navigateur et ne change plus. Un ajout place le seul nouvel élément sur une place libre ; une suppression ne déplace rien ; un déplacement vers une autre branche réorganise cette branche seule. Seul « Réorganiser » recalcule toute la carte, et il oublie les positions données à la main, sauf les nœuds épinglés",
-    location: 'apps/web/src/components/views/MindMapView.tsx (freezePositions, chemin incrémental) ; mindmap-layout.ts (anchorToSaved)',
+    trigger: 'Ouverture de la carte, repli ou dépli, ajout, suppression, déplacement ou changement d\'ordre d\'un élément, sous-espaces affichés ou masqués',
+    effect: "La carte entière est recalculée par une seule règle : l'espace au centre, un anneau par niveau, chaque branche dans un secteur proportionnel à sa taille, la première en haut puis dans le sens horaire, dans l'ordre des éléments ; les sous-espaces sont des branches placées après les éléments de l'espace. Aucune position n'est enregistrée (les anciennes positions et épingles du navigateur sont effacées) : la même structure donne toujours la même carte. Les nœuds glissent vers leur nouvelle place. Un nœud lâché hors d'une cible change seulement d'ordre parmi ses frères, puis reprend sa place calculée (décision Thomas 2026-12-06, remplace les positions figées du 2026-11-04)",
+    location: 'apps/web/src/components/views/mindmap-layout.ts (buildMindmapGraph, mindmapLayoutTree, computeMindmapPositions) ; MindMapView.tsx (applyGraph, onNodeDragStop)',
   },
   {
     id: 'tags-view-drop',

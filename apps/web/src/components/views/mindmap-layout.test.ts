@@ -1,10 +1,10 @@
-/* TNR de mindmap-layout — withCurrentCallbacks (actions rafraîchies sans reconstruire la carte), radialLayout (étalement
- * régulier et borné, sans chevauchement), anchorToSaved (nœud sans position qui suit son parent figé). */
+/* TNR de mindmap-layout — radialLayout (étalement régulier et borné, sans chevauchement), calcul unique de la carte
+ * (computeMindmapPositions / buildMindmapGraph : déterministe, première branche en haut, branches repliées masquées,
+ * ordre des frères = ordre sur l'anneau), withCurrentCallbacks (actions rafraîchies sans reconstruire la carte). */
 import { describe, it, expect } from 'vitest';
-import type { Edge, Node } from '@xyflow/react';
 import type { ItemWithRelations } from '@spok/shared';
 import { DEFAULT_REFERENTIELS } from '@spok/shared';
-import { anchorToSaved, calculateLayout, radialLayout, withCurrentCallbacks, type MindMapCallbacks } from './mindmap-layout';
+import { buildMindmapGraph, computeMindmapPositions, mindmapLayoutTree, radialLayout, withCurrentCallbacks, type MindMapCallbacks } from './mindmap-layout';
 import { buildTree } from './mindmap-utils';
 
 interface T { id: string; children: T[] }
@@ -12,6 +12,26 @@ const leaf = (id: string): T => ({ id, children: [] });
 const parent = (id: string, count: number): T => ({ id, children: Array.from({ length: count }, (_, i) => leaf(`${id}-${i}`)) });
 const dist = (p: { x: number; y: number }) => Math.hypot(p.x, p.y);
 const layout = (roots: T[], arc = Math.PI) => radialLayout(roots, n => n.children, { x: 0, y: 0 }, 0, arc);
+
+const noop = () => {};
+const makeCallbacks = (onDelete: (id: string) => void): MindMapCallbacks => ({
+  onEdit: noop, onDelete, onUpdateStatus: noop, onAddChild: noop, onAddPortal: noop, onToggleCollapse: noop,
+});
+
+const item = (id: string, parentId: string | null, position = 0, spaceId = 's') =>
+  ({ id, title: id, type: 'TASK', parentId, position, spaceId, relationsFrom: [] }) as unknown as ItemWithRelations;
+
+function graph(items: ItemWithRelations[], collapsed: string[] = []) {
+  const own = items.filter(i => i.spaceId === 's');
+  return buildMindmapGraph({
+    tree: buildTree(own), items, statuses: DEFAULT_REFERENTIELS.statuses, collapsedIds: new Set(collapsed),
+    spaceName: 'E', totalItemCount: items.length, callbacks: makeCallbacks(noop),
+    options: { hasPortalSupport: false, statusOptions: [], currentSpaceId: 's' },
+    childSpaces: [], portalItemsBySpace: new Map(), communitySpaces: [], portalSpaceNames: new Map(),
+    portals: [], removePortal: noop,
+  });
+}
+const posOf = (g: ReturnType<typeof graph>, id: string) => g.nodes.find(n => n.id === id)!.position;
 
 describe('radialLayout', () => {
   it('tous les nœuds d\'une même profondeur à la même distance : une grosse branche ne s\'éloigne pas plus que ses sœurs', () => {
@@ -37,61 +57,58 @@ describe('radialLayout', () => {
     const pos = radialLayout([leaf('a')], n => n.children, { x: 10, y: 10 }, 0, Math.PI);
     expect(pos.get('a')).toEqual({ x: 310, y: 10 });
   });
+});
 
-  it('disposition d\'une carte type : aucun nœud ne recouvre un autre', () => {
-    const items: Partial<ItemWithRelations>[] = [];
+describe('calcul unique de la carte', () => {
+  it('carte type : aucun nœud ne recouvre un autre', () => {
+    const items: ItemWithRelations[] = [];
     for (let r = 0; r < 5; r++) {
-      items.push({ id: `r${r}`, title: 'R', type: 'NOTE', parentId: null });
+      items.push(item(`r${r}`, null, r));
       for (let c = 0; c < 5; c++) {
-        items.push({ id: `r${r}c${c}`, title: 'C', type: 'NOTE', parentId: `r${r}` });
-        for (let g = 0; g < 3; g++) items.push({ id: `r${r}c${c}g${g}`, title: 'G', type: 'NOTE', parentId: `r${r}c${c}` });
+        items.push(item(`r${r}c${c}`, `r${r}`, c));
+        for (let g = 0; g < 3; g++) items.push(item(`r${r}c${c}g${g}`, `r${r}c${c}`, g));
       }
     }
-    const typed = items as ItemWithRelations[];
-    const { nodes } = calculateLayout(buildTree(typed), typed, DEFAULT_REFERENTIELS.statuses, new Set(), 'E', typed.length, makeCallbacks(noop), { hasPortalSupport: false, statusOptions: [] });
-    const placed = nodes.filter(n => n.type === 'mindmap');
-    expect(placed).toHaveLength(typed.length);
+    const placed = graph(items).nodes.filter(n => n.type === 'mindmap');
+    expect(placed).toHaveLength(items.length);
     const overlaps = placed.flatMap((a, i) => placed.slice(i + 1).filter(b =>
       Math.abs(a.position.x - b.position.x) < 150 && Math.abs(a.position.y - b.position.y) < 40));
     expect(overlaps.length).toBe(0);
   });
-});
 
-describe('anchorToSaved', () => {
-  const node = (id: string, x: number, y: number) => ({ id, position: { x, y }, data: {} }) as Node;
-  const edge = (source: string, target: string) => ({ id: `${source}-${target}`, source, target }) as Edge;
-  const pos = (nodes: Node[], id: string) => nodes.find(n => n.id === id)!.position;
-
-  it('une position enregistrée fait foi ; rien d\'enregistré : la position calculée', () => {
-    const nodes = [node('a', 0, 0), node('b', 100, 0)];
-    const out = anchorToSaved(nodes, [edge('a', 'b')], { b: { x: 7, y: 8 } });
-    expect(pos(out, 'a')).toEqual({ x: 0, y: 0 });
-    expect(pos(out, 'b')).toEqual({ x: 7, y: 8 });
+  it('déterministe : la même structure donne exactement la même carte (rien ne dépend de l\'historique)', () => {
+    const items = [item('a', null, 0), item('b', null, 1), item('a1', 'a', 0), item('a2', 'a', 1)];
+    const one = graph(items).nodes.map(n => [n.id, n.position]);
+    const two = graph([...items].reverse()).nodes.map(n => [n.id, n.position]);
+    expect(new Map(two as any)).toEqual(new Map(one as any));
   });
 
-  it('un enfant sans position suit la translation de son parent figé', () => {
-    const out = anchorToSaved([node('p', 100, 0), node('c', 200, 0)], [edge('p', 'c')], { p: { x: 500, y: 500 } });
-    expect(pos(out, 'c')).toEqual({ x: 600, y: 500 });
+  it('première branche en haut, les suivantes dans le sens horaire, selon l\'ordre des éléments', () => {
+    const pos = computeMindmapPositions(mindmapLayoutTree(buildTree([item('a', null, 0), item('b', null, 1), item('c', null, 2)]), new Set(), [], new Map()));
+    const ring = (id: string) => { const p = pos.get(id)!; return (Math.atan2(p.y, p.x) + Math.PI / 2 + 2 * Math.PI) % (2 * Math.PI); };
+    expect(pos.get('a')!.y).toBeLessThan(0); // en haut (y vers le bas à l'écran)
+    expect(ring('a')).toBeLessThan(ring('b'));
+    expect(ring('b')).toBeLessThan(ring('c'));
   });
 
-  it('une branche sans position suit aussi la rotation : elle reste tournée vers l\'extérieur', () => {
-    // Calculé : g(0,0) → p(100,0) → c(200,0). Figé : p tourné d'un quart de tour autour de g, en (0,100)
-    const out = anchorToSaved(
-      [node('g', 0, 0), node('p', 100, 0), node('c', 200, 0), node('d', 300, 0)],
-      [edge('g', 'p'), edge('p', 'c'), edge('c', 'd')],
-      { p: { x: 0, y: 100 } },
-    );
-    expect(pos(out, 'c').x).toBeCloseTo(0);
-    expect(pos(out, 'c').y).toBeCloseTo(200);
-    expect(pos(out, 'd').x).toBeCloseTo(0);
-    expect(pos(out, 'd').y).toBeCloseTo(300);
+  it('changer l\'ordre de deux frères échange leurs places', () => {
+    const before = graph([item('a', null, 0), item('b', null, 1)]);
+    const after = graph([item('a', null, 1), item('b', null, 0)]);
+    expect(posOf(after, 'a')).toEqual(posOf(before, 'b'));
+    expect(posOf(after, 'b')).toEqual(posOf(before, 'a'));
   });
-});
 
-const noop = () => {};
-const makeCallbacks = (onDelete: (id: string) => void): MindMapCallbacks => ({
-  onEdit: noop, onDelete, onUpdateStatus: noop, onAddChild: noop, onAddPortal: noop,
-  onToggleCollapse: noop, onReorganizeChildren: noop,
+  it('branche repliée : ses enfants ne sont pas affichés', () => {
+    const g = graph([item('a', null), item('a1', 'a'), item('b', null)], ['a']);
+    expect(g.nodes.some(n => n.id === 'a1')).toBe(false);
+    expect(g.treeEdges.some(e => e.target === 'a1')).toBe(false);
+  });
+
+  it('chaque élément est relié à son parent, les racines au nœud espace', () => {
+    const g = graph([item('a', null), item('a1', 'a')]);
+    expect(g.treeEdges.find(e => e.target === 'a')?.source).toBe('__space__');
+    expect(g.treeEdges.find(e => e.target === 'a1')?.source).toBe('a');
+  });
 });
 
 describe('withCurrentCallbacks', () => {
@@ -114,11 +131,5 @@ describe('withCurrentCallbacks', () => {
     const cbs = makeCallbacks(noop);
     const data = { onDelete: cbs.onDelete, onEdit: cbs.onEdit };
     expect(withCurrentCallbacks(data, cbs)).toBe(data);
-  });
-
-  it('onTogglePin absent des callbacks : garde le repli existant', () => {
-    const fallback = () => {};
-    const data = { onTogglePin: fallback };
-    expect(withCurrentCallbacks(data, makeCallbacks(noop))).toBe(data);
   });
 });
