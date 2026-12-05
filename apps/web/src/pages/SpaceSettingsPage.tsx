@@ -1,9 +1,12 @@
 /* Paramètres d'espace (/spaces/:id/settings) : infos, visibilité, membres, vue par défaut — OWNER.
+   Cadrage de la couverture : CoverPositionEditor + FieldHelp « coverCrop » (zoom sous 100 % possible, bornes COVER_ZOOM).
    Vue par défaut non réglée (defaultView null) : option « Selon la communauté (X) », X = vue du contexte de la
    communauté choisie (lib/spaceDefaultView.ts, Liste si neutre) — ce que SpacePage ouvre réellement ; la choisir
    renvoie null à l'API. Liste des vues = vues disponibles de l'espace (useMenuItems().spaceViews, comme la barre
    d'espace — 2026-10-29), pas tout le catalogue. Liens « Paramètres de la communauté / de l'espace parent » (valeurs
-   enregistrées) : on navigue de paramètres en paramètres, pas vers les vues (demande Thomas 2026-10-29).
+   enregistrées) : on navigue de paramètres en paramètres, pas vers les vues (demande Thomas 2026-10-29) — la page
+   n'est pas démontée, le formulaire est donc rempli de nouveau à chaque changement d'espace (filledFor, 2026-12-04 :
+   sinon le nom du parent s'écrivait sur l'enfant).
    Mode admin = mêmes droits que le OWNER (canEdit) : SpaceMembersManager reçoit alors 'OWNER'.
    Visibilité : 4 choix, dont « Héritée — X » (envoyé null ; X = inheritedVisibility renvoyé par GET /spaces/:id).
    Quitter : membre direct sans droits de gestion → bouton sur l'écran « pas les permissions » ; propriétaire →
@@ -164,9 +167,13 @@ export function SpaceSettingsPage() {
   const [editDefaultView, setEditDefaultView] = useState<string>(BY_COMMUNITY);
 
 
-  // Initialize space info state
+  // Formulaire rempli à chaque changement d'espace, pas seulement quand il est vide : on navigue de paramètres en
+  // paramètres (lien vers l'espace parent) sans démonter la page, et l'ancien test `!editName` gardait le nom, le
+  // parent… de l'espace précédent, qu'« Enregistrer » écrivait sur le nouveau (bug 2026-12-04).
+  const filledFor = useRef<string | null>(null);
   useEffect(() => {
-    if (space && !editName) {
+    if (space && filledFor.current !== space.id) {
+      filledFor.current = space.id;
       setEditName(space.name);
       setEditDescription(space.description || '');
       setEditCommunityId(space.communityId || '');
@@ -175,7 +182,7 @@ export function SpaceSettingsPage() {
       setEditVisibility(space.visibility || INHERIT);
       setEditDefaultView(space.defaultView || BY_COMMUNITY);
     }
-  }, [space, editName]);
+  }, [space]);
 
   const handleSaveSpaceInfo = async () => {
     if (!space) return;
@@ -595,6 +602,7 @@ export function SpaceSettingsPage() {
               {space?.coverUrl && (
                 <div>
                   <label className="block text-sm font-medium mb-2">Cadrage de la couverture</label>
+                  <FieldHelp page="space-settings" field="coverCrop" className="text-xs text-muted-foreground mb-2" />
                   <CoverPositionEditor
                     coverUrl={space.coverUrl}
                     position={(space as any).coverPosition ?? 50}
