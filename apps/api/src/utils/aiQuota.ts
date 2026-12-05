@@ -1,6 +1,6 @@
 /*
  * Limite quotidienne des actions IA par utilisateur (AI_DAILY_LIMIT_PER_USER, registre shared aiActions.ts) :
- * le quota gratuit de Gemini appartient à la clé de SPOK et est partagé par tous ; sans cette limite, un seul
+ * la limite gratuite de l'IA (Mistral) appartient à la clé de SPOK et est partagé par tous ; sans cette limite, un seul
  * utilisateur pourrait le vider pour tout le monde.
  * Compteur en mémoire du processus, par jour UTC : remis à zéro au redémarrage de l'API (acceptable : une seule
  * instance, la limite protège d'un usage excessif, ce n'est pas une facturation).

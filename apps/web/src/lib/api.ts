@@ -8,7 +8,7 @@
  * le refresh puis expire (bug cmx4ge1c201tkyzo5seoqsfzi, 2026-12-02, règle session-shared-tabs).
  * Uploads de fichiers : toujours via uploadFile (passe par fetchApi → header admin + refresh).
  * liveSessionsApi + getValidAccessToken / LIVE_API_URL : séances live (le flux SSE est dans lib/liveStream.ts).
- * spaceAiApi : actions IA sur un espace (résumé Gemini) — appelée par components/AiSummaryButton.tsx.
+ * spaceAiApi : actions IA sur un espace (résumé par Mistral AI) — appelée par components/AiSummaryButton.tsx.
  * processApi : canevas d'un élément Process (via hooks/useProcessCanvas, pas d'appel direct dans les vues).
  * questionsApi : question (type QUESTION) — via hooks/useQuestion, pas d'appel direct dans les composants.
  * itemContentsApi : contenus d'un élément (images, fichiers, liens, schémas) — via hooks/useItemContents.

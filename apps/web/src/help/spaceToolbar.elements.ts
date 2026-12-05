@@ -6,12 +6,13 @@
  * Corriger un texte ici le corrige dans toutes les vues.
  * Sélecteur de vues (2026-11-13, SpaceViewSelector) : presentation, vues (favoris du mode), toutesVues (panneau) ;
  * catégories et vues « Par type » de toutesVues générées depuis SPACE_VIEW_SECTIONS / VIEW_REGISTRY (2026-11-27).
- * ia (2026-12-02) : bouton « Résumer avec l'IA » (AiSummaryButton), détail dans la fiche components/help/ai-summary.help.ts.
+ * ia (2026-12-02) : bouton « Résumer avec l'IA » (AiSummaryButton), détail dans la fiche components/help/ai-summary.help.ts ;
+ * fournisseur nommé depuis AI_PROVIDER (registre aiActions.ts, Mistral depuis le 2026-12-04), jamais écrit en dur.
  * exporter porte aussi le rappel « barre de vue étroite : icônes seules puis défilement » (index.css, 2026-11-25).
  */
 import type { HelpElements } from './elements';
 import { modesList, viewCategoriesList } from '../lib/modeTexts';
-import { SPACE_VIEW_SECTIONS, VIEW_REGISTRY } from '@spok/shared';
+import { AI_PROVIDER, SPACE_VIEW_SECTIONS, VIEW_REGISTRY } from '@spok/shared';
 
 /** Vues de la catégorie « Par type », dérivées du registre (jamais énumérées à la main) */
 const byTypeViews = VIEW_REGISTRY.filter((v) => v.category === 'bytype').map((v) => v.label).join(', ');
@@ -95,9 +96,10 @@ export const SPACE_TOOLBAR_ELEMENTS = {
   },
   ia: {
     title: 'Résumer avec l\'IA',
-    short: 'Résumer avec l\'IA : une synthèse de l\'espace et les anomalies repérées, par l\'IA gratuite de Google (Gemini).',
-    text: 'Ouvre la fenêtre d\'analyse : l\'IA de Google (Gemini, service gratuit) lit les éléments de cet espace et rend une synthèse, les points d\'attention et les anomalies de contenu ou de planning. Rien n\'est envoyé avant de cliquer sur « Lancer l\'analyse » ; la fenêtre dit ce qui part et ses limites. La réponse peut être copiée ou gardée comme élément de l\'espace. Réservé aux personnes connectées.',
-    changes: [{ id: 'space-ai-summary', kind: 'new', text: 'Résumer avec l\'IA : depuis la barre d\'un espace, demandez à l\'IA gratuite de Google une synthèse de l\'espace, ses points d\'attention et ses anomalies ; gardez la réponse comme élément si elle vous sert.', date: '2026-12-02' }],
+    short: `Résumer avec l'IA : une synthèse de l'espace et les anomalies repérées, par l'IA gratuite de ${AI_PROVIDER.label}.`,
+    text: `Ouvre la fenêtre d'analyse : l'IA de ${AI_PROVIDER.company} (service gratuit) lit les éléments` + ' de cet espace et rend une synthèse, les points d\'attention et les anomalies de contenu ou de planning. Rien n\'est envoyé avant de cliquer sur « Lancer l\'analyse » ; la fenêtre dit ce qui part et ses limites. La réponse peut être copiée ou gardée comme élément de l\'espace. Réservé aux personnes connectées.',
+    changes: [{ id: 'space-ai-summary', kind: 'new', text: 'Résumer avec l\'IA : depuis la barre d\'un espace, demandez à une IA gratuite une synthèse de l\'espace, ses points d\'attention et ses anomalies ; gardez la réponse comme élément si elle vous sert.', date: '2026-12-02' },
+      { id: 'space-ai-summary-mistral', kind: 'evolution', text: `Résumer avec l'IA fonctionne désormais avec ${AI_PROVIDER.company}, à la place de Google.`, date: '2026-12-05' }],
     target: '[data-tour="toolbar-ai"]',
     side: 'bottom',
   },

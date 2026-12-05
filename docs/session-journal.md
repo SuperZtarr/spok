@@ -6,20 +6,11 @@
 
 ## PRÊT POUR MEP
 
-### Résumer avec l'IA : passage de Gemini à Mistral (spec `cmw24ps1400023gj2uxbhyujx`)
-- Supprimé : `apps/api/src/utils/gemini.ts`. Nouveaux : `apps/api/src/utils/mistral.ts` (+ `mistral.test.ts`).
-- Modifiés : `apps/api/src/routes/space-ai.ts` (+ `.test.ts`), `apps/api/src/utils/aiQuota.ts` (en-tête),
-  `apps/api/src/index.ts` (en-tête), `packages/shared/src/constants/aiActions.ts` (AI_PROVIDER, en-tête),
-  `apps/web/src/components/help/ai-summary.help.ts`, `apps/web/src/help/spaceToolbar.elements.ts` (élément `ia`,
-  import, en-tête), `apps/web/src/lib/businessRules.ts` (règle renommée `ai-data-sent-to-provider`),
-  `apps/web/src/lib/api.ts` (en-tête), `.env.example` et `apps/api/.env.example` (MISTRAL_API_KEY / MISTRAL_MODEL).
-- Annonce sans date : `space-ai-summary-mistral` (élément `ia`) — à dater à la MEP.
-- Tests : API space-ai + mistral + aiSpacePrompt 16/16 ; aide web 1030/1030 ; typecheck API et web OK.
-- Non vérifié : appel réel à Mistral (clé à créer par Thomas). Avant MEP : `MISTRAL_API_KEY` dans Railway (spok-api →
-  Variables) ; la variable GEMINI_API_KEY de Railway peut être retirée.
+_(aucun lot en attente)_
 
 ## EN COURS
 
+- 2026-12-05 — MEP : Résumer avec l'IA passe de Gemini à Mistral (MISTRAL_API_KEY posée par Thomas dans Railway ; GEMINI_API_KEY peut être retirée). Annonce datée. Typecheck OK, TNR 3452/3452.
 - 2026-12-05 — MEP : séances, contenus d'une note du présentateur montrés avec l'élément suivant (colonne live_session_agenda_items.noteSharedContentIds par le db push, sans perte ; annonce datée ; revue sécu : accès à la source de chaque note revérifié à l'affichage, test ajouté). Typecheck OK (copie exacte de HEAD), TNR 3452/3452. Lot Mistral toujours GARDÉ. Dev local : db push + redémarrage par la session Start.
 - 2026-12-05 — Séances : contenus d'une note du présentateur montrés avec l'élément suivant : inscrit PRÊT POUR MEP, NON COMMITÉ ; schéma modifié, db push local À FAIRE (base arrêtée — session Start).
 

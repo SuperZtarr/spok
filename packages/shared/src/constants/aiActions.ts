@@ -4,11 +4,12 @@
  * - AI_ACTION_REGISTRY : une entrée par action — libellé (bouton), description (aide), consignes du prompt (API),
  *   titre de l'élément créé quand on enregistre la réponse. Ajouter une action = une entrée ici ; route
  *   (POST /spaces/:id/ai, z.enum(AI_ACTION_IDS)), bouton et aide en dérivent.
- * - AI_PROVIDER : le service appelé (Gemini, offre gratuite de Google AI Studio) — nommé dans l'aide (données envoyées).
+ * - AI_PROVIDER : le service appelé (Mistral AI, offre gratuite « Free mode », depuis le 2026-12-04 ; Gemini abandonné,
+ *   clés Google refusées) — nommé dans l'aide (données envoyées) ; label et company s'y insèrent, jamais recopiés.
  * - AI_DAILY_LIMIT_PER_USER : demandes réussies par utilisateur et par jour (le quota gratuit est celui de la clé de
  *   SPOK, partagé par tous) ; mode admin non limité.
  * - AI_PROMPT_MAX_CHARS : taille maximale des données de l'espace envoyées ; au-delà, la liste est tronquée et signalée.
- * Ne pas mettre ici la clé ni le modèle (variables d'environnement de l'API : GEMINI_API_KEY, GEMINI_MODEL).
+ * Ne pas mettre ici la clé ni le modèle (variables d'environnement de l'API : MISTRAL_API_KEY, MISTRAL_MODEL).
  */
 
 export interface AiActionDefinition {
@@ -23,7 +24,7 @@ export interface AiActionDefinition {
   savedTitle: string;
 }
 
-export const AI_PROVIDER = { id: 'gemini', label: 'Gemini (Google)' } as const;
+export const AI_PROVIDER = { id: 'mistral', label: 'Mistral AI', company: 'Mistral AI, société française' } as const;
 
 export const AI_DAILY_LIMIT_PER_USER = 10;
 

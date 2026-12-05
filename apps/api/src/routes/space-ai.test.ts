@@ -1,6 +1,7 @@
 /* Route des actions IA (routes/space-ai.ts) : refus sans accès, IA non configurée, action inconnue, espace vide,
-   limite quotidienne par utilisateur (seules les réponses réussies comptent), quota Gemini épuisé → 429 lisible,
-   mode admin vérifié non limité. Gemini est simulé (utils/gemini.ts) ; le prompt est testé dans utils/aiSpacePrompt.test.ts. */
+   limite quotidienne par utilisateur (seules les réponses réussies comptent), limite gratuite de Mistral atteinte → 429
+   lisible, mode admin vérifié non limité. Mistral est simulé (utils/mistral.ts) ; le prompt est testé dans
+   utils/aiSpacePrompt.test.ts, la lecture de la réponse dans utils/mistral.test.ts. */
 import { describe, it, expect, beforeEach, afterEach, vi } from 'vitest'
 import Fastify, { type FastifyInstance } from 'fastify'
 import sensible from '@fastify/sensible'
@@ -9,13 +10,13 @@ import { createMockPrisma, getTestToken, type MockPrisma } from '../test/helpers
 import { jwtPlugin } from '../plugins/jwt.js'
 
 const generate = vi.fn()
-vi.mock('../utils/gemini.js', async (orig) => {
-  const actual = await orig<typeof import('../utils/gemini.js')>()
-  return { ...actual, generateWithGemini: (...args: unknown[]) => generate(...args) }
+vi.mock('../utils/mistral.js', async (orig) => {
+  const actual = await orig<typeof import('../utils/mistral.js')>()
+  return { ...actual, generateWithMistral: (...args: unknown[]) => generate(...args) }
 })
 
 import { spaceAiRoutes } from './space-ai.js'
-import { AiProviderError } from '../utils/gemini.js'
+import { AiProviderError } from '../utils/mistral.js'
 import { resetAiQuota } from '../utils/aiQuota.js'
 
 const item = {
@@ -31,7 +32,7 @@ describe('routes space-ai', () => {
     app.inject({ method: 'POST', url: '/spaces/s1/ai', headers: { ...auth, ...headers }, payload: body as any })
 
   beforeEach(async () => {
-    process.env.GEMINI_API_KEY = 'test-key'
+    process.env.MISTRAL_API_KEY = 'test-key'
     resetAiQuota()
     generate.mockReset().mockResolvedValue('## Synthèse\nTout va bien.')
     app = Fastify({ logger: false })
@@ -47,7 +48,7 @@ describe('routes space-ai', () => {
     prisma.item.findMany.mockResolvedValue([item])
   })
 
-  afterEach(() => { delete process.env.GEMINI_API_KEY })
+  afterEach(() => { delete process.env.MISTRAL_API_KEY })
 
   it('refusé sans accès à l\'espace', async () => {
     prisma.spaceMembership.findUnique.mockResolvedValue(null)
@@ -62,7 +63,7 @@ describe('routes space-ai', () => {
   })
 
   it('IA non configurée → 503', async () => {
-    delete process.env.GEMINI_API_KEY
+    delete process.env.MISTRAL_API_KEY
     expect((await post({ action: 'space-summary' })).statusCode).toBe(503)
   })
 
@@ -88,11 +89,11 @@ describe('routes space-ai', () => {
     expect(res.json().message).toContain('par jour')
   })
 
-  it('quota gratuit de Gemini épuisé → 429 avec le message de l\'IA', async () => {
-    generate.mockRejectedValue(new AiProviderError('quota', 'Le quota gratuit de l\'IA est atteint'))
+  it('limite gratuite de Mistral atteinte → 429 avec le message de l\'IA', async () => {
+    generate.mockRejectedValue(new AiProviderError('quota', 'La limite gratuite de l\'IA est atteinte'))
     const res = await post({ action: 'space-summary' })
     expect(res.statusCode).toBe(429)
-    expect(res.json().message).toContain('quota gratuit')
+    expect(res.json().message).toContain('limite gratuite')
   })
 
   it('mode admin d\'un vrai admin : non limité', async () => {

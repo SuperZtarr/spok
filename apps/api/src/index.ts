@@ -13,7 +13,7 @@
  * /items/:id/location : espace d'un élément pour son lien court (routes/item-location.ts, règle item-share-link).
  * /community-groups : groupes personnels de communautés, filtre de la sidebar (routes/community-groups.ts).
  * /spaces/:id/raw-export et /spaces/raw-import : export brut réimportable JSON/XML (routes/raw-export.ts).
- * /spaces/:id/ai : actions IA sur un espace, résumé par Gemini (routes/space-ai.ts, clé GEMINI_API_KEY).
+ * /spaces/:id/ai : actions IA sur un espace, résumé par Mistral AI (routes/space-ai.ts, clé MISTRAL_API_KEY).
  */
 import 'dotenv/config';
 import * as Sentry from '@sentry/node';
