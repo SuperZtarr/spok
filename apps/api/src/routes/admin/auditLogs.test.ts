@@ -1,4 +1,5 @@
-/* TNR du journal d'audit admin : accès réservé ADMIN, filtres globaux. */
+/* TNR du journal d'audit admin : accès réservé ADMIN, filtres globaux, restauration (unitaire, par lot —
+ * espace supprimé : éléments recréés dans leur espace avec leur hiérarchie, relance sans doublon). */
 import { describe, it, expect, beforeEach, vi } from 'vitest'
 import Fastify, { FastifyInstance } from 'fastify'
 import fp from 'fastify-plugin'
@@ -202,6 +203,43 @@ describe('Admin AuditLogs routes', () => {
       expect(res.json().entity).toBe('Item')
     })
 
+    it('élément d\'un espace supprimé puis recréé : espace repris de before.spaceId', async () => {
+      allowAdmin()
+      prisma.auditLog.findUnique.mockResolvedValue(mockAuditLog({
+        spaceId: null,
+        changes: { before: { id: 'item-1', type: 'TASK', title: 'A', createdById: ADMIN_ID, position: 0, spaceId: 'space-1' } },
+      }))
+      prisma.item.findUnique.mockResolvedValueOnce(null)
+      prisma.space.findUnique.mockResolvedValue({ id: 'space-1' })
+      prisma.user.findUnique.mockResolvedValueOnce({ id: ADMIN_ID })
+      prisma.item.create.mockResolvedValue({ id: 'item-1' })
+      prisma.auditLog.create.mockResolvedValue({})
+
+      const res = await app.inject({
+        method: 'POST', url: '/admin/audit-logs/log-1/restore',
+        headers: { authorization: `Bearer ${token}` },
+      })
+      expect(res.statusCode).toBe(200)
+      expect(prisma.item.create.mock.calls[0][0].data.spaceId).toBe('space-1')
+    })
+
+    it('élément dont l\'espace n\'existe plus : refusé', async () => {
+      allowAdmin()
+      prisma.auditLog.findUnique.mockResolvedValue(mockAuditLog({
+        spaceId: null,
+        changes: { before: { id: 'item-1', type: 'TASK', title: 'A', createdById: ADMIN_ID, position: 0, spaceId: 'gone' } },
+      }))
+      prisma.item.findUnique.mockResolvedValueOnce(null)
+      prisma.space.findUnique.mockResolvedValue(null)
+
+      const res = await app.inject({
+        method: 'POST', url: '/admin/audit-logs/log-1/restore',
+        headers: { authorization: `Bearer ${token}` },
+      })
+      expect(res.statusCode).toBe(400)
+      expect(prisma.item.create).not.toHaveBeenCalled()
+    })
+
     it('should restore a deleted Space', async () => {
       allowAdmin()
       prisma.auditLog.findUnique.mockResolvedValue(mockAuditLog({
@@ -294,6 +332,56 @@ describe('Admin AuditLogs routes', () => {
       const body = res.json()
       expect(body.success).toBe(true)
       expect(body.summary.restored).toBe(1)
+    })
+
+    // Bug 2026-12-05 : espace supprimé (entrées spaceId = null, FK SetNull) → espace recréé mais aucun élément,
+    // et enfants traités avant leur parent → hiérarchie aplatie.
+    it('espace supprimé : recrée les éléments dans leur espace, parents avant enfants, relançable sans doublon', async () => {
+      const spaceLog = mockAuditLog({
+        id: 'log-s', entity: 'Space', entityId: 'space-1', spaceId: null, batchId: 'batch-2',
+        changes: { before: { id: 'space-1', name: 'Musée', type: 'GROUP', parentId: null, communityId: null } },
+      })
+      const item = (id: string, parentId: string | null) => mockAuditLog({
+        id: `log-${id}`, entity: 'Item', entityId: id, spaceId: null, batchId: 'batch-2',
+        changes: { before: { id, type: 'TASK', title: id, createdById: ADMIN_ID, position: 0, spaceId: 'space-1', parentId } },
+      })
+      // Petit-enfant, enfant, puis parent : ordre défavorable
+      const logs = [item('grandchild', 'child'), item('child', 'root'), spaceLog, item('root', null)]
+
+      const spaces = new Set<string>()
+      const items = new Set<string>()
+      prisma.space.findUnique.mockImplementation(async ({ where }: any) => (spaces.has(where.id) ? { id: where.id } : null))
+      prisma.item.findUnique.mockImplementation(async ({ where }: any) => (items.has(where.id) ? { id: where.id } : null))
+      prisma.space.create.mockImplementation(async ({ data }: any) => { spaces.add(data.id); return data })
+      prisma.spaceMembership.create.mockResolvedValue({})
+      prisma.item.create.mockImplementation(async ({ data }: any) => { items.add(data.id); return data })
+      prisma.auditLog.create.mockResolvedValue({})
+      prisma.auditLog.findMany.mockResolvedValue(logs)
+      prisma.user.findUnique.mockImplementation(async ({ where }: any) => (
+        where.id === ADMIN_ID ? { id: ADMIN_ID, globalRole: 'ADMIN' } : null
+      ))
+
+      const res = await app.inject({
+        method: 'POST', url: '/admin/audit-logs/batch/batch-2/restore',
+        headers: { authorization: `Bearer ${token}` },
+      })
+      expect(res.statusCode).toBe(200)
+      expect(res.json().summary).toMatchObject({ restored: 4, skipped: 0, errors: 0 })
+      const created = prisma.item.create.mock.calls.map((c: any) => c[0].data)
+      expect(created.map((d: any) => d.id)).toEqual(['root', 'child', 'grandchild'])
+      expect(created.every((d: any) => d.spaceId === 'space-1')).toBe(true)
+      expect(created.map((d: any) => d.parentId)).toEqual([null, 'root', 'child'])
+
+      // Relance : tout existe déjà → rien n'est recréé
+      prisma.item.create.mockClear()
+      prisma.space.create.mockClear()
+      const again = await app.inject({
+        method: 'POST', url: '/admin/audit-logs/batch/batch-2/restore',
+        headers: { authorization: `Bearer ${token}` },
+      })
+      expect(again.json().summary).toMatchObject({ restored: 0, skipped: 4, errors: 0 })
+      expect(prisma.item.create).not.toHaveBeenCalled()
+      expect(prisma.space.create).not.toHaveBeenCalled()
     })
 
     it('should return 404 for empty batch', async () => {

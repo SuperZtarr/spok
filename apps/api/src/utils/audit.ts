@@ -4,6 +4,8 @@
  * Accepte le client Prisma ou un client de transaction ($transaction interactive).
  * createAuditLogs : écriture groupée (createMany) — à préférer en boucle sur N items dans une transaction.
  * L'audit sert aussi de sauvegarde : serialize*ForAudit doit capturer tout ce que *RestoreData recrée.
+ * Restauration : restoredItemSpaceId (espace d'un élément quand l'entrée a perdu spaceId, FK SetNull) et
+ * orderBatchForRestore (parents avant enfants dans un lot) — 2026-12-05.
  */
 import type { PrismaClient, Prisma } from '@spok/database';
 import type { AuditAction, AuditEntity } from '@spok/shared';
@@ -203,4 +205,44 @@ export function spaceRestoreData(
     coverPositionX: present<number>(before, 'coverPositionX'),
     coverZoom: present<number>(before, 'coverZoom'),
   };
+}
+
+/**
+ * Espace où recréer un élément supprimé. audit_logs.spaceId est une FK SetNull : quand l'espace a été supprimé
+ * (avec ses éléments), l'entrée l'a perdu — l'espace d'origine reste dans before.spaceId (bug 2026-12-05 :
+ * restauration du lot d'un espace supprimé → espace recréé, aucun élément).
+ */
+export function restoredItemSpaceId(logSpaceId: string | null, before: Record<string, unknown>): string | null {
+  return logSpaceId ?? (before.spaceId as string | null | undefined) ?? null;
+}
+
+/**
+ * Ordre de restauration d'un lot : communautés, espaces, éléments, relations ; à l'intérieur des espaces et des
+ * éléments, un parent présent dans le lot passe avant ses enfants (sinon l'enfant, traité d'abord, voit son parent
+ * absent et perd son parentId). Tri stable : l'ordre d'origine est gardé à profondeur égale.
+ */
+export function orderBatchForRestore<
+  T extends { entity: string; entityId: string; changes: unknown },
+>(logs: T[]): T[] {
+  const entityOrder: Record<string, number> = { Community: 0, Space: 1, Item: 2, ItemRelation: 3 };
+  const parentOf = new Map<string, string | null>();
+  for (const log of logs) {
+    const before = (log.changes as { before?: Record<string, unknown> } | null)?.before;
+    parentOf.set(`${log.entity}:${log.entityId}`, (before?.parentId as string | null | undefined) ?? null);
+  }
+  const depth = (log: T): number => {
+    let d = 0;
+    const seen = new Set<string>();
+    let parent = parentOf.get(`${log.entity}:${log.entityId}`) ?? null;
+    while (parent && parentOf.has(`${log.entity}:${parent}`) && !seen.has(parent)) {
+      seen.add(parent);
+      d += 1;
+      parent = parentOf.get(`${log.entity}:${parent}`) ?? null;
+    }
+    return d;
+  };
+  return logs
+    .map((log, index) => ({ log, index, rank: entityOrder[log.entity] ?? 99, depth: depth(log) }))
+    .sort((a, b) => a.rank - b.rank || a.depth - b.depth || a.index - b.index)
+    .map((x) => x.log);
 }

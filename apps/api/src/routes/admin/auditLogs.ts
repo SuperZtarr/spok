@@ -7,13 +7,17 @@
  * Restauration d'un élément supprimé (unitaire et par lot, 2026-11-21) : recrée aussi ses contenus et données
  * sécurisées sauvegardés dans « before » (restoreItemContents / restoreItemSecrets), fichiers sortis d'abord de la
  * corbeille du stockage (restoreDeletedItemFiles, 2026-11-26 ; perdus → lostFiles). Liste : redactAuditChanges
- * (chiffrés jamais renvoyés). */
+ * (chiffrés jamais renvoyés).
+ * Espace d'un élément recréé : restoredItemSpaceId (l'entrée perd spaceId quand l'espace est supprimé, FK SetNull) ;
+ * lot : orderBatchForRestore (parents avant enfants), relançable sans doublon (existants ignorés) — 2026-12-05. */
 import { FastifyPluginAsync } from 'fastify';
 import { z } from 'zod';
 import type { AuditAction, AuditEntity } from '@spok/shared';
 import { assignmentStamp } from '../../utils/assignment.js';
 import { isLocked, LOCKED_MESSAGE } from '../../utils/itemLock.js';
-import { communityRestoreData, restoredCommunityVisibility, spaceRestoreData } from '../../utils/audit.js';
+import {
+  communityRestoreData, orderBatchForRestore, restoredCommunityVisibility, restoredItemSpaceId, spaceRestoreData,
+} from '../../utils/audit.js';
 import { restoreItemContents, restoreDeletedItemFiles } from '../../utils/itemContentCopy.js';
 import { restoreItemSecrets, redactAuditChanges } from '../../utils/itemSecrets.js';
 
@@ -311,11 +315,12 @@ export const adminAuditLogsRoutes: FastifyPluginAsync = async (fastify) => {
           if (!parentExists) parentId = null;
         }
 
-        // Check space exists
-        const spaceExists = log.spaceId
-          ? await fastify.prisma.space.findUnique({ where: { id: log.spaceId }, select: { id: true } })
+        // Check space exists (log.spaceId perdu si l'espace a été supprimé → before.spaceId)
+        const itemSpaceId = restoredItemSpaceId(log.spaceId, before);
+        const spaceExists = itemSpaceId
+          ? await fastify.prisma.space.findUnique({ where: { id: itemSpaceId }, select: { id: true } })
           : null;
-        if (!spaceExists && log.spaceId) {
+        if (!spaceExists) {
           return reply.badRequest('Target space no longer exists. Restore the space first.');
         }
 
@@ -339,7 +344,7 @@ export const adminAuditLogsRoutes: FastifyPluginAsync = async (fastify) => {
             endDate: before.endDate ? new Date(before.endDate as string) : null,
             manualHorizon: (before.manualHorizon as string | null) ?? null,
             horizonSetAt: before.horizonSetAt ? new Date(before.horizonSetAt as string) : null,
-            spaceId: log.spaceId!,
+            spaceId: itemSpaceId!,
             createdById,
             parentId,
           } as any,
@@ -355,7 +360,7 @@ export const adminAuditLogsRoutes: FastifyPluginAsync = async (fastify) => {
             action: 'CREATE',
             entity: 'Item',
             entityId: log.entityId,
-            spaceId: log.spaceId,
+            spaceId: itemSpaceId,
             userId: request.user.userId,
             changes: { after: before, restoredFromAuditLogId: log.id } as any,
           },
@@ -545,13 +550,8 @@ export const adminAuditLogsRoutes: FastifyPluginAsync = async (fastify) => {
       return reply.notFound('No DELETE logs found for this batch');
     }
 
-    // Sort: Communities first, then Spaces (by hierarchy), then Items
-    const entityOrder: Record<string, number> = { Community: 0, Space: 1, Item: 2, ItemRelation: 3 };
-    const sortedLogs = batchLogs.sort((a, b) => {
-      const orderA = entityOrder[a.entity] ?? 99;
-      const orderB = entityOrder[b.entity] ?? 99;
-      return orderA - orderB;
-    });
+    // Communautés, espaces, éléments, relations ; parents du lot avant leurs enfants (hiérarchie conservée)
+    const sortedLogs = orderBatchForRestore(batchLogs);
 
     const results: Array<{ logId: string; entity: string; entityId: string; status: 'restored' | 'skipped' | 'error'; message?: string }> = [];
 
@@ -618,13 +618,14 @@ export const adminAuditLogsRoutes: FastifyPluginAsync = async (fastify) => {
               break;
             }
 
-            // Check space exists
-            if (log.spaceId) {
-              const spaceExists = await fastify.prisma.space.findUnique({ where: { id: log.spaceId }, select: { id: true } });
-              if (!spaceExists) {
-                results.push({ logId: log.id, entity: 'Item', entityId: log.entityId, status: 'skipped', message: 'Space does not exist' });
-                break;
-              }
+            // Check space exists (log.spaceId perdu si l'espace a été supprimé → before.spaceId)
+            const itemSpaceId = restoredItemSpaceId(log.spaceId, before);
+            const spaceExists = itemSpaceId
+              ? await fastify.prisma.space.findUnique({ where: { id: itemSpaceId }, select: { id: true } })
+              : null;
+            if (!spaceExists) {
+              results.push({ logId: log.id, entity: 'Item', entityId: log.entityId, status: 'skipped', message: 'Space does not exist' });
+              break;
             }
 
             let parentId = before.parentId as string | null;
@@ -652,7 +653,7 @@ export const adminAuditLogsRoutes: FastifyPluginAsync = async (fastify) => {
                 endDate: before.endDate ? new Date(before.endDate as string) : null,
                 manualHorizon: (before.manualHorizon as string | null) ?? null,
                 horizonSetAt: before.horizonSetAt ? new Date(before.horizonSetAt as string) : null,
-                spaceId: log.spaceId!,
+                spaceId: itemSpaceId,
                 createdById,
                 parentId,
               } as any,

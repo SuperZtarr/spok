@@ -20,6 +20,7 @@
 
 ## EN COURS
 
+- 2026-12-05 — MEP : restaurer le lot d'un espace supprimé recrée ses éléments (espace repris de before.spaceId, parents avant enfants, sans doublon). Typecheck OK (copie exacte de HEAD), TNR 3445/3446 (item-contents instable sous charge, passe seul). À faire par Thomas : relancer « Restaurer le batch » de « Scénario 1 le musée ». Lot Mistral toujours GARDÉ (MISTRAL_API_KEY absente de Railway).
 - 2026-12-05 — MEP : 5 commits (cadrage de la couverture, zoom sous 100 % ; vues en colonnes, survol du glisser-déposer ; paramètres d'espace, nom du parent repris ; séances : images au premier affichage + diffusion par ligne + note du présentateur + plusieurs versions, colonnes live_session_agenda_items shareDescription / hiddenContentIds / presenterNote par le db push, sans perte ; barre latérale, espaces de séance colorés selon l'état). 2 annonces datées. Typecheck OK (copie exacte de HEAD), TNR 3442/3443 (item-contents instable sous charge, 27/27 seul). Lot Mistral toujours GARDÉ (MISTRAL_API_KEY absente de Railway). Dev local : redémarrage par la session Start (client Prisma).
 - 2026-12-05 — Séances : versions d'un même item (« Ajouter une version », Diffuser à l'ajout, « Diffuse : … ») : inscrit PRÊT POUR MEP, NON COMMITÉ.
 
