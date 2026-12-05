@@ -5,6 +5,12 @@
  * ended (porte le compte-rendu créé à la clôture) et report (compte-rendu créé ou régénéré après coup)).
  * LiveEvent = messages SSE de GET /live-sessions/:id/stream — le client les applique sur LiveSessionState.
  * Ne pas y mettre de données d'espaces sources : un participant ne reçoit que des copies de l'espace de séance.
+ * Diffusion (2026-12-05) : chaque ligne de préparation dit ce que sa copie reprendra (shareDescription,
+ * hiddenContentIds) ; LiveAgendaSource et LivePrivateNotes (données SOURCE) ne vont qu'à l'animateur / au présentateur.
+ * depth : indentation de la préparation selon l'arbre des éléments. sharedContentKinds : résumé de ce que diffuse une
+ * ligne (plusieurs versions d'un même item, chacune avec son réglage — 2026-12-05).
+ * presenterNote (2026-12-05) : ligne « Note du présentateur » — jamais affichée ; LivePrivateNotes.notes = notes qui
+ * précèdent la ligne affichée (animateur et auteur de la note seulement).
  */
 import type { Item } from './item.js';
 
@@ -55,7 +61,30 @@ export interface LiveAgendaItem {
   presentedAt: string | null;
   /** Vignette de l'élément SOURCE (image, aperçu de schéma) : animateur/présentateurs seulement, null pour les participants. */
   thumbnailUrl: string | null;
+  /** Niveau dans l'arbre (2026-12-05) : nombre d'ancêtres de l'élément source eux-mêmes dans la préparation (0 = racine). */
+  depth: number;
+  /** Diffusion (2026-12-05) : false = description non copiée à l'affichage (réservée au présentateur). */
+  shareDescription: boolean;
+  /** Contenus de l'élément source NON copiés à l'affichage (ids de contenus source). */
+  hiddenContentIds: string[];
+  /** Note du présentateur (2026-12-05) : item d'introduction jamais affiché ni copié, réservé à l'animateur et à l'auteur. */
+  presenterNote: boolean;
+  /** Versions d'un item (2026-12-05) : sortes (IMAGE, FILE…) des contenus diffusés de l'élément source, dans l'ordre —
+   *  résumé « description · 1 image » de la ligne. Même visibilité que la vignette (vide sinon). */
+  sharedContentKinds: string[];
 }
+
+/** Note du présentateur montrée dans l'encadré réservé : celles qui précèdent la ligne affichée. */
+export interface LivePresenterNote { agendaId: string; title: string; description: string | null; contents: LiveAgendaSource['contents'] }
+
+/** Élément source d'une ligne, pour régler sa diffusion (animateur ou auteur de la ligne). */
+export interface LiveAgendaSource {
+  description: string | null;
+  contents: Array<{ id: string; kind: string; name: string | null; url: string | null; previewUrl: string | null; value: string | null }>;
+}
+
+/** Description réservée de l'élément affiché (animateur / présentateurs) : celle de la source, non diffusée. */
+export interface LivePrivateNotes { description: string | null; notes: LivePresenterNote[] }
 
 /** Item affiché dans la fenêtre en direct : la copie + ses sous-items déjà révélés. */
 export interface LiveDisplayedItem { item: Item; children: Item[] }

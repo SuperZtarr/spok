@@ -1079,6 +1079,13 @@ model LiveSessionAgendaItem {
   position      Int
   presentedAt   DateTime?
   createdAt     DateTime  @default(now())
+  // Diffusion (2026-12-05) : ce que la copie affichée reprend de la source. false = description non copiée (réservée au
+  // présentateur) ; hiddenContentIds = contenus de la source non copiés. Défaut : tout diffusé.
+  shareDescription Boolean  @default(true)
+  hiddenContentIds String[] @default([])
+  // Note du présentateur (2026-12-05) : item d'introduction gardé dans la préparation, JAMAIS affiché ni copié ; montré à
+  // l'animateur et à l'auteur de la ligne (encadré réservé quand la ligne suivante est affichée, bouton « Voir »).
+  presenterNote Boolean @default(false)
 
   session   LiveSession @relation(fields: [sessionId], references: [id], onDelete: Cascade)
   presenter User        @relation("LiveSessionAgendaPresenter", fields: [presenterId], references: [id], onDelete: Cascade)

@@ -12,6 +12,13 @@
  *   « Ajouter » → live.addToAgendaBulk(items, sourceSpaceId) : ajoutés en fin de préparation, dans l'ordre de la liste ;
  *   l'API vérifie le droit de lecture de l'espace choisi. Un invité n'a pas accès à l'espace parent : cette liste ne
  *   lui est pas proposée (l'API refuserait).
+ * Case « Ajouter comme note du présentateur » (2026-12-05, en tête, vaut pour les deux moyens) : les lignes ajoutées
+ * sont des notes (presenterNote) — jamais affichées ni copiées, montrées à l'animateur et à leur auteur (hint
+ * addAgendaPresenterNote).
+ * Versions d'un item (demande Thomas 2026-12-05 : même item, une image par version) : dans la recherche, un élément déjà
+ * dans la préparation garde un bouton « Ajouter une version » (l'API l'insère après sa dernière version) ; case
+ * « Choisir ce qui est diffusé » (cochée par défaut, sans objet pour une note) : chaque ajout par la recherche ouvre
+ * AgendaShareDialog sur la ligne créée. Hint addAgendaVersions.
  * Dans les deux cas, l'utilisateur est le présentateur des lignes ajoutées. Annuler : la liste cochée n'est pas ajoutée.
  * Props : state (séance : espace parent, préparation actuelle), live (handle useLiveSession), onClose.
  * La liste des items est relue à chaque ouverture et à chaque changement d'espace (refetchOnMount) : c'est l'intérêt
@@ -20,8 +27,8 @@
  */
 import { useEffect, useMemo, useState } from 'react';
 import { useQuery } from '@tanstack/react-query';
-import { Loader2 } from 'lucide-react';
-import type { LiveSessionState } from '@spok/shared';
+import { Loader2, Lock } from 'lucide-react';
+import type { LiveAgendaItem, LiveSessionState } from '@spok/shared';
 import { Modal } from '../ui/Modal';
 import { Button } from '../ui/Button';
 import { ItemSearchPicker } from '../ItemSearchPicker';
@@ -30,6 +37,7 @@ import { groupSpacesByCommunity, orderSpacesAsTree } from '../../lib/spaceGroupi
 import type { LiveSessionHandle } from '../../hooks/useLiveSession';
 import { PAGE_HELP } from '../../help/pageHelp';
 import { AgendaChoiceList } from './AgendaChoiceList';
+import { AgendaShareDialog } from './AgendaShareDialog';
 import { buildAgendaChoices, defaultSelection, toAgendaPayload, type AgendaSelection } from './initialAgenda';
 
 interface Props { state: LiveSessionState; live: LiveSessionHandle; onClose: () => void }
@@ -82,13 +90,24 @@ export function AddAgendaItemsDialog({ state, live, onClose }: Props) {
   useEffect(() => { setSelection(defaultSelection(choices, alreadyIds)); }, [choices]);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
+  // Les éléments ajoutés deviennent des notes du présentateur (jamais diffusées)
+  const [presenterNote, setPresenterNote] = useState(false);
+  // Versions d'un item (2026-12-05) : chaque ajout par la recherche ouvre « Diffuser » sur la ligne créée
+  const [chooseShare, setChooseShare] = useState(true);
+  const [sharing, setSharing] = useState<LiveAgendaItem | null>(null);
+  const pickFromSearch = async (hit: { id: string; spaceId: string }) => {
+    const before = new Set(state.agenda.map((a) => a.id));
+    const agenda = await live.addToAgenda(hit.id, hit.spaceId, presenterNote);
+    const added = agenda.find((a) => !before.has(a.id));
+    if (chooseShare && !presenterNote && added) setSharing(added);
+  };
   const payload = toAgendaPayload(choices, selection);
 
   const add = async () => {
     setBusy(true);
     setError(null);
     try {
-      await live.addToAgendaBulk(payload, sourceSpaceId === parentSpaceId ? undefined : sourceSpaceId);
+      await live.addToAgendaBulk(payload, sourceSpaceId === parentSpaceId ? undefined : sourceSpaceId, presenterNote);
       onClose();
     } catch (e) {
       setError(e instanceof Error ? e.message : 'Ajout impossible');
@@ -102,16 +121,37 @@ export function AddAgendaItemsDialog({ state, live, onClose }: Props) {
   return (
     <Modal isOpen onClose={onClose} title="Ajouter à la préparation" devName="AddAgendaItemsDialog">
       <p className="text-sm text-muted-foreground mb-3">{hints?.addAgendaSearch}</p>
+      {/* Note du présentateur (2026-12-05) : vaut pour les deux moyens d'ajout ci-dessous */}
+      <label data-tour="live-add-presenter-note" className="mb-3 flex items-start gap-2 rounded border border-dashed border-border bg-muted/40 p-2 text-sm">
+        <input type="checkbox" className="mt-0.5" checked={presenterNote} onChange={(e) => setPresenterNote(e.target.checked)} />
+        <span>
+          <span className="inline-flex items-center gap-1 font-medium"><Lock className="h-3.5 w-3.5" /> Ajouter comme note du présentateur</span>
+          <span className="block text-xs text-muted-foreground">{hints?.addAgendaPresenterNote}</span>
+        </span>
+      </label>
       <ItemSearchPicker
         autoFocus
         spaceId={parentSpaceId}
         communitySpaceId={state.session.spaceId}
         excludeSpaceId={state.session.spaceId}
         doneIds={alreadyIds}
+        doneActionLabel="Ajouter une version"
         defaultScope={canListParent ? 'space' : 'community'}
         actionLabel="Ajouter"
-        onPick={(hit) => live.addToAgenda(hit.id, hit.spaceId)}
+        onPick={pickFromSearch}
       />
+      {/* Versions d'un item (2026-12-05) : choisir aussitôt ce que la nouvelle ligne diffuse */}
+      <label data-tour="live-add-choose-share" className={`mt-2 flex items-start gap-2 text-sm ${presenterNote ? 'opacity-50' : ''}`}>
+        <input type="checkbox" className="mt-0.5" checked={chooseShare} disabled={presenterNote} onChange={(e) => setChooseShare(e.target.checked)} />
+        <span>
+          <span className="font-medium">Choisir ce qui est diffusé</span>
+          <span className="block text-xs text-muted-foreground">{hints?.addAgendaVersions}</span>
+        </span>
+      </label>
+      {sharing && (
+        <AgendaShareDialog sessionId={state.session.id} row={sharing}
+          onSave={(share) => live.setAgendaShare(sharing.id, share)} onClose={() => setSharing(null)} />
+      )}
       {canListParent && (
         <div className="mt-4 border-t border-border pt-3">
           <p className="text-sm text-muted-foreground mb-2">{hints?.addAgendaIntro}</p>

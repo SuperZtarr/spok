@@ -29,6 +29,15 @@ describe('copyItemToSession', () => {
     let n = 0
     prisma.item.create.mockImplementation(async ({ data }: any) => ({ id: `copy-${++n}`, ...data, tags: [] }))
     prisma.item.update.mockImplementation(async ({ where, data }: any) => ({ id: where.id, ...data, tags: [] }))
+    prisma.item.findUnique.mockImplementation(async ({ where }: any) => ({ id: where.id, tags: [], contents: [{ id: 'ct-1', kind: 'IMAGE' }] }))
+  })
+
+  it("renvoie la nouvelle copie avec ses contenus, même sans tag ni image de description à réécrire", async () => {
+    prisma.item.findFirst.mockImplementation(async ({ where }: any) =>
+      where.id === 'src-1' ? { ...source, description: null } : null)
+    const res = await copyItemToSession(prisma as any, { sourceItemId: 'src-1', sourceSpaceId: 'src-space', sessionSpaceId: 'sess', userId: 'u1' })
+    expect(prisma.item.findUnique).toHaveBeenCalledWith(expect.objectContaining({ where: { id: 'copy-1' }, include: expect.objectContaining({ contents: expect.anything() }) }))
+    expect(res.item.contents).toEqual([{ id: 'ct-1', kind: 'IMAGE' }])
   })
 
   it("copie la source seule (sous-items non révélés), verrouillée, avec trace d'origine", async () => {
@@ -97,7 +106,7 @@ describe('copyItemToSession', () => {
 
   it('réutilise la dernière copie si la source n\'a pas changé', async () => {
     prisma.item.findFirst.mockImplementation(async ({ where }: any) => {
-      if (where.sourceItemId === 'src-1') return { id: 'copy-old', lockedAt: new Date('2026-10-10T09:30:00Z'), tags: [] }
+      if (where.sourceItemId === 'src-1') return { id: 'copy-old', description: '<p>x</p>', lockedAt: new Date('2026-10-10T09:30:00Z'), tags: [] }
       return where.id === 'src-1' ? source : null
     })
     prisma.item.findMany.mockResolvedValue([])
@@ -106,6 +115,49 @@ describe('copyItemToSession', () => {
     expect(res.item.id).toBe('copy-old')
     expect(prisma.item.findMany).toHaveBeenCalledWith(expect.objectContaining({ where: { parentId: 'copy-old', spaceId: 'sess' } }))
     expect(prisma.item.create).not.toHaveBeenCalled()
+  })
+
+  describe('diffusion d\'une ligne (share)', () => {
+    const contents = [
+      { id: 'img-1', kind: 'IMAGE', url: 'https://site.fr/a.png', name: 'a', mimeType: null, size: null, xml: null, position: 0 },
+      { id: 'img-2', kind: 'IMAGE', url: 'https://site.fr/b.png', name: 'b', mimeType: null, size: null, xml: null, position: 1 },
+    ]
+    const call = (share: any) => copyItemToSession(prisma as any, { sourceItemId: 'src-1', sourceSpaceId: 'src-space', sessionSpaceId: 'sess', userId: 'u1', share })
+
+    it('description réservée : ni description ni contenu riche dans la copie', async () => {
+      prisma.item.findFirst.mockImplementation(async ({ where }: any) => where.id === 'src-1' ? { ...source, content: { blocks: 1 } } : null)
+      await call({ description: false, hiddenContentIds: [] })
+      const data = prisma.item.create.mock.calls[0][0].data
+      expect(data.description).toBeNull()
+      expect(data.content).toBeUndefined()
+    })
+
+    it('contenus non diffusés : ni recopiés ni dupliqués', async () => {
+      prisma.itemContent.findMany.mockResolvedValue(contents)
+      await call({ description: true, hiddenContentIds: ['img-2'] })
+      const copied = prisma.itemContent.create.mock.calls.map((c: any[]) => c[0].data.name)
+      expect(copied).toEqual(['a'])
+    })
+
+    it('diffusion partielle : jamais de réutilisation, même source inchangée', async () => {
+      prisma.item.findFirst.mockImplementation(async ({ where }: any) => {
+        if (where.sourceItemId === 'src-1') return { id: 'copy-old', description: '<p>x</p>', lockedAt: new Date('2026-10-10T09:30:00Z'), tags: [] }
+        return where.id === 'src-1' ? source : null
+      })
+      const res = await call({ description: false, hiddenContentIds: [] })
+      expect(res.reused).toBe(false)
+      expect(prisma.item.create).toHaveBeenCalledTimes(1)
+    })
+
+    it('diffusion complète : une copie partielle précédente ne resert pas', async () => {
+      prisma.item.findFirst.mockImplementation(async ({ where }: any) => {
+        if (where.sourceItemId === 'src-1') return { id: 'copy-partial', description: null, lockedAt: new Date('2026-10-10T09:30:00Z'), tags: [] }
+        return where.id === 'src-1' ? source : null
+      })
+      const res = await call(undefined)
+      expect(res.reused).toBe(false)
+      expect(prisma.item.create).toHaveBeenCalledTimes(1)
+    })
   })
 
   it('source introuvable → erreur NOT_FOUND', async () => {

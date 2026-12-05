@@ -83,6 +83,8 @@ import type {
   LiveDisplayedItem,
   LiveAgendaItem,
   LivePendingChild,
+  LiveAgendaSource,
+  LivePrivateNotes,
   LiveSessionOngoing,
   LiveInvitee,
   LiveInviteCandidate,
@@ -2456,18 +2458,26 @@ export const liveSessionsApi = {
   /** Suite d'une séance terminée : nouvelle séance préparée (préparation non présentée + éléments présentés recopiés). */
   createSuite: (id: string, name?: string) =>
     fetchApi<LiveSessionState>(`/live-sessions/${id}/suite`, { method: 'POST', body: JSON.stringify({ name }) }),
-  addToAgenda: (id: string, sourceItemId: string, sourceSpaceId?: string, includeChildren = false) =>
-    fetchApi<LiveAgendaItem[]>(`/live-sessions/${id}/agenda`, { method: 'POST', body: JSON.stringify({ sourceItemId, sourceSpaceId, includeChildren }) }),
+  /** presenterNote (2026-12-05) : ajouté comme note du présentateur (jamais affichée). */
+  addToAgenda: (id: string, sourceItemId: string, sourceSpaceId?: string, includeChildren = false, presenterNote = false) =>
+    fetchApi<LiveAgendaItem[]>(`/live-sessions/${id}/agenda`, { method: 'POST', body: JSON.stringify({ sourceItemId, sourceSpaceId, includeChildren, presenterNote }) }),
   /** Ajout groupé d'éléments de l'espace parent en fin de préparation (panneau Préparation → « Ajouter des éléments »). */
   /** Ajout groupé ; sourceSpaceId = espace des éléments (absent = espace parent de la séance, 2026-12-04). */
-  addToAgendaBulk: (id: string, items: Array<{ sourceItemId: string; includeChildren?: boolean }>, sourceSpaceId?: string) =>
-    fetchApi<LiveAgendaItem[]>(`/live-sessions/${id}/agenda/bulk`, { method: 'POST', body: JSON.stringify({ items, sourceSpaceId }) }),
+  addToAgendaBulk: (id: string, items: Array<{ sourceItemId: string; includeChildren?: boolean }>, sourceSpaceId?: string, presenterNote = false) =>
+    fetchApi<LiveAgendaItem[]>(`/live-sessions/${id}/agenda/bulk`, { method: 'POST', body: JSON.stringify({ items, sourceSpaceId, presenterNote }) }),
   sourceChildren: (id: string, sourceItemId: string) =>
     fetchApi<{ count: number }>(`/live-sessions/${id}/source-children?sourceItemId=${encodeURIComponent(sourceItemId)}`),
   removeFromAgenda: (id: string, agendaId: string) =>
     fetchApi<LiveAgendaItem[]>(`/live-sessions/${id}/agenda/${agendaId}`, { method: 'DELETE' }),
   reorderAgenda: (id: string, ids: string[]) =>
     fetchApi<LiveAgendaItem[]>(`/live-sessions/${id}/agenda/order`, { method: 'PUT', body: JSON.stringify({ ids }) }),
+  /** Diffusion d'une ligne (2026-12-05) : élément source (description, contenus) — auteur de la ligne ou animateur. */
+  agendaSource: (id: string, agendaId: string) => fetchApi<LiveAgendaSource>(`/live-sessions/${id}/agenda/${agendaId}/source`),
+  /** Diffusion d'une ligne : description copiée ou non, contenus non copiés à l'affichage. */
+  setAgendaShare: (id: string, agendaId: string, share: { shareDescription: boolean; hiddenContentIds: string[]; presenterNote?: boolean }) =>
+    fetchApi<LiveAgendaItem[]>(`/live-sessions/${id}/agenda/${agendaId}/share`, { method: 'PUT', body: JSON.stringify(share) }),
+  /** Description réservée (non diffusée) de l'élément affiché — animateur / présentateurs. */
+  privateNotes: (id: string) => fetchApi<LivePrivateNotes>(`/live-sessions/${id}/private-notes`),
   pendingChildren: (id: string) => fetchApi<LivePendingChild[]>(`/live-sessions/${id}/pending-children`),
   reveal: (id: string, sourceItemId: string) =>
     fetchApi<{ child: Item }>(`/live-sessions/${id}/reveal`, { method: 'POST', body: JSON.stringify({ sourceItemId }) }),

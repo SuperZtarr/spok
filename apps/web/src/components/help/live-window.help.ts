@@ -6,7 +6,12 @@
    tirés de components/live/liveLabels.ts. Pas d'annonce : mise en page et libellés.
    Ajout groupé depuis un autre espace (menus Communauté / Espace, 2026-12-04) : hint addAgendaIntro, annonce
    live-agenda-other-space sur l'élément preparation. Liste à cocher sur tous les niveaux (2026-12-04) : annonce
-   live-agenda-all-levels, même élément. */
+   live-agenda-all-levels, même élément. Diffuser (2026-12-05) : élément diffusion (œil d'une ligne, encadré
+   « Réservé au présentateur » — zone live-window:diffusion), hint agendaShare (AgendaShareDialog), annonce
+   live-agenda-share ; indentation de la préparation dite dans le même texte. Note du présentateur (2026-12-05) : hint
+   addAgendaPresenterNote (AddAgendaItemsDialog, AgendaShareDialog), dite dans l'élément diffusion et l'annonce.
+   Versions d'un item (2026-12-05) : hint addAgendaVersions (case « Choisir ce qui est diffusé »), addAgendaSearch
+   (« Ajouter une version »), élément diffusion et annonce live-agenda-share. */
 import type { HelpEntry } from '../../help/types';
 import { elementTourSteps, helpFromElements, type HelpElements } from '../../help/elements';
 import { LIVE_LABELS } from '../live/liveLabels';
@@ -44,6 +49,19 @@ const elements: HelpElements = {
       date: '2026-12-04',
     }],
   },
+  diffusion: {
+    title: 'Diffuser ou réserver',
+    short: 'Réservez la description, choisissez les contenus partagés.',
+    text: 'L\'œil d\'une ligne de la préparation (son auteur ou l\'animateur) règle ce qui sera diffusé quand elle sera affichée : la description et chaque contenu (images, fichiers, liens…). Ce qui est décoché n\'est pas copié dans l\'espace de la séance : aucun participant ne peut le lire, ni dans la fenêtre, ni dans la fiche. Œil barré = diffusion partielle. La description réservée reste sous vos yeux, dans un encadré « Réservé au présentateur ». Par défaut, tout est diffusé ; un élément affiché depuis « Rechercher » diffuse tout, comme les sous-éléments révélés. Une « note du présentateur » (cadenas, réglée à l\'ajout ou dans l\'œil) n\'est jamais affichée : son contenu vous apparaît dans cet encadré quand vous affichez l\'élément qui la suit. Un même élément peut avoir plusieurs versions (« Ajouter une version »), chacune avec sa diffusion, résumée sous son titre (« Diffuse : … »). Les lignes sont en retrait sous leur élément parent.',
+    target: '[data-tour="live-agenda-share"]',
+    side: 'left',
+    changes: [{
+      id: 'live-agenda-share',
+      kind: 'new',
+      text: 'Séances : l\'œil d\'une ligne de la préparation permet de réserver la description et de choisir les contenus diffusés ; un item peut être ajouté comme note du présentateur, jamais diffusée, ou en plusieurs versions (une image chacune, par exemple) ; la préparation est indentée selon les niveaux.',
+      date: '2026-12-05',
+    }],
+  },
   contenu: {
     title: 'L\'élément présenté',
     short: 'Cliquez pour ouvrir sa fiche.',
@@ -72,7 +90,10 @@ export const help: HelpEntry = {
     suiteIntro: 'Nouvelle séance préparée, liée à celle-ci (« Suite de … ») : elle reprend les présentateurs et les invités toujours autorisés, les éléments non présentés de la préparation, et recopie les éléments déjà présentés. Le fil et les commentaires ne sont pas repris.',
     sessionDate:'Date prévue de la séance : elle donne son nom (« Séance AAAA-MM-JJ », suivi de (2) si ce nom existe déjà). Vous pourrez renommer l\'espace de séance ensuite.',
     addAgendaItems: 'Ajouter des éléments : cherchez dans cet espace, la communauté ou tous vos espaces. Ils s\'ajoutent à la fin de la préparation, avec vous comme présentateur. Rien n\'est copié avant l\'affichage ; vous retirez vos lignes avec ×.',
-    addAgendaSearch: 'Cherchez un élément, en choisissant où chercher. « Ajouter » le place aussitôt à la fin de la préparation (sans ses sous-éléments) et vous en êtes le présentateur. Rien n\'est copié avant son affichage en séance.',
+    addAgendaSearch: 'Cherchez un élément, en choisissant où chercher. « Ajouter » le place aussitôt à la fin de la préparation (sans ses sous-éléments) et vous en êtes le présentateur ; « Ajouter une version » ajoute de nouveau un élément déjà présent, juste après lui. Rien n\'est copié avant son affichage en séance.',
+    addAgendaVersions: 'Après chaque ajout, choisissez ce que cette ligne diffusera (description, chaque image ou contenu). Pour présenter un même élément en plusieurs fois — une image, puis une autre, puis la description — ajoutez-le plusieurs fois avec « Ajouter une version » et cochez à chaque fois ce que la version montre.',
+    addAgendaPresenterNote: 'Pour un item d\'introduction qui vous guide : il reste à sa place dans la préparation mais n\'est jamais affiché ni copié. Quand vous affichez l\'élément qui le suit, son contenu apparaît pour vous dans l\'encadré « Réservé au présentateur » ; « Voir » l\'ouvre à tout moment. Seuls l\'animateur et vous le voyez.',
+    agendaShare: 'Décochez ce que les participants ne doivent pas voir : ce qui est décoché ne sera pas copié dans l\'espace de la séance à l\'affichage (ni dans la fenêtre, ni dans la fiche). La description réservée reste visible pour vous dans un encadré « Réservé au présentateur ». Le réglage vaut pour le prochain affichage de la ligne.',
     addAgendaIntro: 'Ou cochez parmi les éléments d\'un espace, à tous les niveaux (la flèche déplie les sous-éléments ; cocher un élément coche tous ses sous-éléments) : choisissez la communauté puis l\'espace (par défaut, l\'espace de la séance ; tout espace que vous pouvez lire). Ceux qui ne sont pas encore dans la préparation sont cochés ; ceux qui y sont déjà sont décochés (les recocher les ajoute une seconde fois).',
   },
   tour: [

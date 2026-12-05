@@ -5,7 +5,8 @@
  * Props clés :
  * - spaceId : espace de la portée « Cet espace » ; communitySpaceId : espace dont on lit la communauté, si celui-là n'est
  *   pas lisible (invité d'une séance : l'espace de séance). Sans communauté (espace personnel) : pas de portée Communauté.
- * - excludeIds / excludeSpaceId : éléments ou espace à ne jamais proposer ; doneIds : proposés mais grisés (déjà ajoutés)
+ * - excludeIds / excludeSpaceId : éléments ou espace à ne jamais proposer ; doneIds : proposés mais grisés (déjà ajoutés),
+ *   sauf si doneActionLabel est donné : le bouton reste actif avec ce libellé (séance : « Ajouter une version », 2026-12-05)
  * - browseItems : liste affichée tant que rien n'est saisi (relations : les éléments de l'espace, comme l'ancien menu)
  * - actionLabel / onPick : bouton de chaque ligne ; une erreur de onPick s'affiche sous le champ
  * Textes d'aide : help/itemSearch.hints.ts. Ne pas y ajouter de logique propre à la séance ou aux relations.
@@ -32,6 +33,8 @@ interface Props {
   excludeIds?: Set<string>;
   excludeSpaceId?: string;
   doneIds?: Set<string>;
+  /** Libellé du bouton d'un élément de doneIds, qui reste alors actif */
+  doneActionLabel?: string;
   browseItems?: ItemSearchHit[];
   actionLabel: string;
   onPick: (hit: ItemSearchHit) => void | Promise<void>;
@@ -40,7 +43,7 @@ interface Props {
   defaultScope?: Scope;
 }
 
-export function ItemSearchPicker({ spaceId, communitySpaceId, excludeIds, excludeSpaceId, doneIds, browseItems, actionLabel, onPick, autoFocus, defaultScope = 'space' }: Props) {
+export function ItemSearchPicker({ spaceId, communitySpaceId, excludeIds, excludeSpaceId, doneIds, doneActionLabel, browseItems, actionLabel, onPick, autoFocus, defaultScope = 'space' }: Props) {
   const [scope, setScope] = useState<Scope>(defaultScope);
   const [q, setQ] = useState('');
   const [busyId, setBusyId] = useState<string | null>(null);
@@ -126,11 +129,11 @@ export function ItemSearchPicker({ spaceId, communitySpaceId, excludeIds, exclud
                 </span>
                 <button
                   type="button"
-                  disabled={busyId === i.id || done}
+                  disabled={busyId === i.id || (done && !doneActionLabel)}
                   className="flex-shrink-0 rounded bg-orange-500 px-2 py-0.5 text-white text-xs disabled:opacity-50"
                   onClick={() => pick(i)}
                 >
-                  {done ? 'Déjà ajouté' : actionLabel}
+                  {done ? doneActionLabel ?? 'Déjà ajouté' : actionLabel}
                 </button>
               </li>
             );

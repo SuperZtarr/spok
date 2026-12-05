@@ -10,6 +10,12 @@
  * présenté. L'appelant a déjà vérifié que l'utilisateur a accès à l'espace source.
  * cloneSessionCopies : recopie les copies verrouillées d'une séance vers sa « suite ».
  * Les éléments renvoyés portent leurs contenus (LIVE_ITEM_INCLUDE, 2026-12-04) : la fenêtre en direct les affiche.
+ * Toute nouvelle copie est relue avec LIVE_ITEM_INCLUDE, même sans tag ni image à réécrire (2026-12-05 : sinon ses
+ * contenus manquaient au premier affichage).
+ * Diffusion (share, 2026-12-05 — ligne de préparation) : description:false → la copie n'a ni description ni contenu
+ * riche ; hiddenContentIds → ces contenus ne sont pas recopiés. Une copie partielle n'est jamais réutilisée et une
+ * diffusion partielle refait toujours une copie (isFullShare / isCompleteCopy). Les sous-éléments révélés, eux,
+ * sont toujours copiés en entier.
  * Question (2026-11-08) : la copie reprend options, réglage et issue (pas les votes : ceux de la séance partent de
  * zéro) ; une question Reportée qui est présentée de nouveau repart « Ouverte ». La suite recopie aussi les votes.
  */
@@ -23,7 +29,17 @@ export class SessionCopyError extends Error {
   constructor(public code: 'NOT_FOUND', message: string) { super(message); }
 }
 
-interface CopyParams { sourceItemId: string; sourceSpaceId: string; sessionSpaceId: string; userId: string }
+/** Diffusion d'une ligne de préparation : description copiée ou non, contenus source non copiés. */
+export interface CopyShare { description: boolean; hiddenContentIds: string[] }
+
+interface CopyParams { sourceItemId: string; sourceSpaceId: string; sessionSpaceId: string; userId: string; share?: CopyShare }
+
+const isFullShare = (share?: CopyShare) => !share || (share.description && share.hiddenContentIds.length === 0);
+
+/** Copie précédente complète (ni description ni contenu retirés) : seule une telle copie peut resservir pour une
+ *  diffusion complète — une copie partielle ne doit jamais resservir, ni l'inverse. */
+const isCompleteCopy = (copy: any, source: any) =>
+  (copy.contents?.length ?? 0) === (source.contents?.length ?? 0) && !!copy.description === !!source.description;
 
 const IMG_SRC = /<img[^>]+src="([^"]+)"/g;
 /**
@@ -60,7 +76,9 @@ async function sessionTagIds(prisma: any, sessionSpaceId: string, tags: Array<{ 
   return mapTagsToSpace(prisma, tags.map((t) => t.tag), sessionSpaceId);
 }
 
-async function createLockedCopy(prisma: any, src: any, params: CopyParams, parentId: string | null, lockedAt: Date) {
+async function createLockedCopy(prisma: any, source: any, params: CopyParams, parentId: string | null, lockedAt: Date) {
+  // Description non diffusée : ni description ni contenu riche dans la copie (lisible par tous les participants)
+  const src = params.share?.description === false ? { ...source, description: null, content: null } : source;
   const reopened = src.type === 'QUESTION' && src.status === QUESTION_STATUS.POSTPONED;
   const created = await prisma.item.create({
     data: {
@@ -72,11 +90,15 @@ async function createLockedCopy(prisma: any, src: any, params: CopyParams, paren
     },
   });
   if (src.type === 'QUESTION') await copyQuestionData(prisma, src.id, created.id, { withVotes: false, keepOutcome: !reopened });
-  await copyItemContents(prisma, src.id, created.id, { userId: params.userId, copyFiles: true });
+  await copyItemContents(prisma, src.id, created.id, { userId: params.userId, copyFiles: true, skipIds: params.share?.hiddenContentIds });
   const images = await copyImages(src, created.id);
   const tagIds = await sessionTagIds(prisma, params.sessionSpaceId, src.tags ?? []);
   if (tagIds.length > 0) await prisma.itemTag.createMany({ data: tagIds.map((tagId) => ({ itemId: created.id, tagId })) });
-  if (tagIds.length === 0 && images.description === src.description) return { ...created, tags: [] };
+  // Rien à réécrire : relire la copie AVEC ses contenus (renvoyer `created` les perdait : images absentes au premier
+  // affichage, visibles au second qui relit la copie — bug 2026-12-05)
+  if (tagIds.length === 0 && images.description === src.description) {
+    return prisma.item.findUnique({ where: { id: created.id }, include: TAGS_INCLUDE });
+  }
   return prisma.item.update({ where: { id: created.id }, data: images, include: TAGS_INCLUDE });
 }
 
@@ -100,7 +122,9 @@ export async function copyItemToSession(prisma: any, params: CopyParams) {
     orderBy: { lockedAt: 'desc' },
     include: TAGS_INCLUDE,
   });
-  if (previous?.lockedAt && source.updatedAt <= previous.lockedAt) {
+  // Réutilisée seulement pour une diffusion complète, si elle-même est complète ; une diffusion partielle refait
+  // toujours une copie (le réglage a pu changer entre deux affichages)
+  if (previous?.lockedAt && source.updatedAt <= previous.lockedAt && isFullShare(params.share) && isCompleteCopy(previous, source)) {
     const children = await prisma.item.findMany({ where: { parentId: previous.id, spaceId: params.sessionSpaceId }, include: TAGS_INCLUDE, orderBy: { position: 'asc' } });
     return { item: flattenTags(previous), children: children.map(flattenTags), reused: true };
   }

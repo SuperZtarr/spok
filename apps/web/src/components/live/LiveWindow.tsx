@@ -17,6 +17,8 @@
  * réduit la fenêtre en barre en bas d'écran, « Retour au direct » la rouvre ; chaque nouvel affichage la ramène au premier plan.
  * Question affichée (2026-11-08) : QuestionPanel variant="live" sous le contenu — chacun vote, l'animateur note l'issue
  * en un clic ; décompte relu à chaque événement « question » du flux (useLiveSession). Ses clics n'ouvrent pas la fiche.
+ * Description réservée (2026-12-05) : PrivateNotes, encadré « Réservé au présentateur », pour l'animateur et les
+ * présentateurs (presenter) seulement — la copie diffusée, elle, n'a pas de description.
  */
 import { useEffect, useRef, useState } from 'react';
 import { createPortal } from 'react-dom';
@@ -27,6 +29,7 @@ import { clampGeometry, loadGeometry, saveGeometry, sidePanelPlacement, SIDE_PAN
 import { AgendaPanel } from './AgendaPanel';
 import { PresenterPanel } from './PresenterPanel';
 import { PendingChildren } from './PendingChildren';
+import { PrivateNotes } from './PrivateNotes';
 import { QuestionPanel } from '../question/QuestionPanel';
 import { PageHelpButton } from '../../help/PageHelpButton';
 import { sanitizeHtml } from '../../lib/sanitizeHtml';
@@ -222,6 +225,8 @@ export function LiveWindow({ state, live, onOpenItem, onGoToSession, onLeave }: 
                 {current && (
                   <>
                     <p className="text-xs text-muted-foreground mb-2">Présenté par {current.entry.user.name}</p>
+                    {/* Description réservée (non diffusée) : animateur et présentateurs seulement */}
+                    {presenter && <PrivateNotes sessionId={state.session.id} entryId={current.entry.id} />}
                     {current.item.description && (
                       <div
                         className="prose prose-sm dark:prose-invert max-w-none text-foreground"

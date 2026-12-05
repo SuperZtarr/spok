@@ -15,10 +15,18 @@
  * Phrase d'explication en tête (hors compact) : hints.agenda de live-session.help.ts (l'explication du bouton
  * « Préparation » du bandeau est ici, pas en infobulle — décision Thomas 2026-10-28).
  * Les lignes sont des liens vers les sources : rien n'est copié avant « Afficher ».
+ * Indentation (demande Thomas 2026-12-05) : retrait selon row.depth (ancêtres présents dans la préparation, calculé
+ * par l'API), plafonné à MAX_INDENT_LEVEL niveaux.
+ * Diffuser (2026-12-05) : bouton œil (auteur de la ligne ou animateur, séance non terminée) → AgendaShareDialog ;
+ * œil barré = diffusion partielle (description réservée ou contenus non diffusés).
+ * Note du présentateur (2026-12-05, presenterNote) : cadenas + « Note du présentateur, jamais diffusée », titre en
+ * italique, PAS de bouton Afficher ; « Voir » (auteur ou animateur) → PresenterNoteDialog, pour soi seul.
+ * Versions d'un item (2026-12-05) : ligne « Diffuse : description · 1 image » quand la diffusion est partielle ou que
+ * l'item a plusieurs lignes (agendaShareSummary).
  * Libellés affichés : « préparation » (anciennement « programme », renommé 2026-10-11).
  */
 import { useState } from 'react';
-import { GripVertical, ListPlus, Play, X } from 'lucide-react';
+import { BookOpen, Eye, EyeOff, GripVertical, ListPlus, Lock, Play, X } from 'lucide-react';
 import { DndContext, PointerSensor, KeyboardSensor, closestCenter, useSensor, useSensors, type DragEndEvent } from '@dnd-kit/core';
 import { SortableContext, useSortable, verticalListSortingStrategy, sortableKeyboardCoordinates } from '@dnd-kit/sortable';
 import { CSS } from '@dnd-kit/utilities';
@@ -31,6 +39,15 @@ import { pageHint } from '../../help/pageHint';
 import { AddAgendaItemsDialog } from './AddAgendaItemsDialog';
 import { ACTION_BUTTON_CLASS } from '../../constants/actionColors';
 import { canDragRow, reorderIds } from './agendaOrder';
+import { AgendaShareDialog } from './AgendaShareDialog';
+import { PresenterNoteDialog } from './PresenterNoteDialog';
+import { agendaShareSummary, showShareSummary } from './agendaShareSummary';
+
+/** Diffusion partielle : description réservée ou au moins un contenu non diffusé. */
+export const isPartialShare = (a: LiveAgendaItem) => a.presenterNote || !a.shareDescription || a.hiddenContentIds.length > 0;
+/** Retrait par niveau (px), plafonné pour garder la place des titres dans la fenêtre en direct. */
+const INDENT_PX = 14;
+const MAX_INDENT_LEVEL = 6;
 
 const time = (iso: string) => new Date(iso).toLocaleTimeString('fr-FR', { hour: '2-digit', minute: '2-digit' });
 
@@ -40,6 +57,10 @@ export function AgendaPanel({ state, live, compact }: Props) {
   const userId = useAuthStore((s) => s.user?.id) ?? '';
   const [error, setError] = useState<string | null>(null);
   const [adding, setAdding] = useState(false);
+  // Ligne dont on règle la diffusion (AgendaShareDialog)
+  const [sharing, setSharing] = useState<LiveAgendaItem | null>(null);
+  // Note du présentateur ouverte pour soi (PresenterNoteDialog)
+  const [viewing, setViewing] = useState<LiveAgendaItem | null>(null);
   // Ordre affiché pendant l'envoi d'un déplacement (optimiste) ; null = ordre de la séance
   const [pendingOrder, setPendingOrder] = useState<string[] | null>(null);
   const isHost = state.myRole === 'HOST';
@@ -107,28 +128,41 @@ export function AgendaPanel({ state, live, compact }: Props) {
                 index={i}
                 compact={compact}
                 anyThumbnail={anyThumbnail}
+                shareSummary={showShareSummary(a, agenda) ? agendaShareSummary(a) : null}
                 draggable={canReorder && canDragRow(a, userId, isHost)}
                 canRemove={canAdd && (isHost || a.presenter.id === userId)}
                 canDisplay={canDisplay}
+                canShare={canAdd && (isHost || a.presenter.id === userId)}
                 onRemove={() => run(() => live.removeFromAgenda(a.id))}
                 onDisplay={() => run(() => live.displayAgenda(a.id))}
+                onShare={() => setSharing(a)}
+                onView={() => setViewing(a)}
               />
             ))}
           </ol>
         </SortableContext>
       </DndContext>
+      {viewing && <PresenterNoteDialog sessionId={state.session.id} row={viewing} onClose={() => setViewing(null)} />}
+      {sharing && (
+        <AgendaShareDialog sessionId={state.session.id} row={byId.get(sharing.id) ?? sharing}
+          onSave={(share) => live.setAgendaShare(sharing.id, share)} onClose={() => setSharing(null)} />
+      )}
     </div>
   );
 }
 
 interface RowProps {
   row: LiveAgendaItem; index: number; compact?: boolean; anyThumbnail: boolean;
-  draggable: boolean; canRemove: boolean; canDisplay: boolean;
-  onRemove: () => void; onDisplay: () => void;
+  /** Ce que diffuse la ligne (versions d'un item) ; null = rien à signaler */
+  shareSummary: string | null;
+  draggable: boolean; canRemove: boolean; canDisplay: boolean; canShare: boolean;
+  onRemove: () => void; onDisplay: () => void; onShare: () => void; onView: () => void;
 }
 
-/** Ligne de préparation, déplaçable par sa poignée si draggable. */
-function AgendaRow({ row: a, index, compact, anyThumbnail, draggable, canRemove, canDisplay, onRemove, onDisplay }: RowProps) {
+/** Ligne de préparation, déplaçable par sa poignée si draggable, en retrait selon son niveau (depth). */
+function AgendaRow({ row: a, index, compact, anyThumbnail, shareSummary, draggable, canRemove, canDisplay, canShare, onRemove, onDisplay, onShare, onView }: RowProps) {
+  const partial = isPartialShare(a);
+  const note = a.presenterNote;
   const { attributes, listeners, setNodeRef, setActivatorNodeRef, transform, transition, isDragging } = useSortable({ id: a.id, disabled: !draggable });
   const style = { transform: CSS.Transform.toString(transform), transition };
   return (
@@ -144,6 +178,8 @@ function AgendaRow({ row: a, index, compact, anyThumbnail, draggable, canRemove,
         <span className="w-[18px] shrink-0" />
       )}
       <span className="w-5 text-right text-muted-foreground tabular-nums">{index + 1}.</span>
+      {/* Retrait selon le niveau dans l'arbre (sous-éléments sous leur parent) */}
+      {a.depth > 0 && <span aria-hidden className="shrink-0" style={{ width: Math.min(a.depth, MAX_INDENT_LEVEL) * INDENT_PX }} />}
       {/* Vignette de l'image / du schéma source (null pour les participants : jamais d'URL source chez eux) */}
       {anyThumbnail && (
         <span className={`shrink-0 rounded border bg-muted overflow-hidden ${compact ? 'w-6 h-6' : 'w-8 h-8'}`}>
@@ -153,18 +189,36 @@ function AgendaRow({ row: a, index, compact, anyThumbnail, draggable, canRemove,
         </span>
       )}
       <span className="flex-1 min-w-0">
-        <span className="block truncate font-medium">{a.title}</span>
+        <span className={`flex items-center gap-1 truncate font-medium ${note ? 'italic text-muted-foreground' : ''}`}>
+          {note && <Lock className="h-3 w-3 shrink-0" aria-label="Note du présentateur" />}
+          <span className="truncate">{a.title}</span>
+        </span>
         <span className="block truncate text-xs text-muted-foreground">
+          {note && 'Note du présentateur, jamais diffusée · '}
           {a.sourceSpaceName ?? 'Espace indisponible'} · {a.presenter.name}
           {a.presentedAt && ` · présenté à ${time(a.presentedAt)}`}
         </span>
+        {shareSummary && <span className="block truncate text-xs text-muted-foreground">Diffuse : {shareSummary}</span>}
       </span>
+      {note && canShare && (
+        <button type="button" onClick={onView} className="inline-flex items-center gap-1 rounded border border-border px-2 py-0.5 text-xs hover:bg-accent">
+          <BookOpen className="w-3 h-3" /> Voir
+        </button>
+      )}
+      {canShare && (
+        <button type="button" onClick={onShare} data-tour="live-agenda-share"
+          aria-label={partial ? 'Diffusion partielle — régler ce qui est diffusé' : 'Diffuser : régler ce qui est diffusé'}
+          title={partial ? 'Diffusion partielle (description ou contenus réservés)' : 'Tout est diffusé — régler'}
+          className={`p-1 rounded hover:bg-accent ${partial ? 'text-foreground' : 'text-muted-foreground'}`}>
+          {partial ? <EyeOff className="w-3.5 h-3.5" /> : <Eye className="w-3.5 h-3.5" />}
+        </button>
+      )}
       {canRemove && (
         <button aria-label="Retirer de la préparation" className="p-1 rounded hover:bg-accent text-muted-foreground" onClick={onRemove}>
           <X className="w-3.5 h-3.5" />
         </button>
       )}
-      {canDisplay && (
+      {canDisplay && !note && (
         <button className="inline-flex items-center gap-1 rounded bg-orange-500 px-2 py-0.5 text-white text-xs" onClick={onDisplay}>
           <Play className="w-3 h-3" /> Afficher
         </button>
