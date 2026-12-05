@@ -10,6 +10,12 @@ _(aucun lot en attente)_
 
 ## EN COURS
 
+- 2026-12-06 — MEP : 3 lots (séances : zones confidentielles en rouge clair ; carte mentale : disposition radiale unique, épingles et « Réorganiser » retirés ; carte mentale : libellé du statut retiré des vignettes). Annonce mindmap-radial-unique datée. Typecheck OK, TNR 3440/3440. Carte mentale NON VÉRIFIÉE À L'ÉCRAN par sa session.
+- 2026-12-06 — MindMap : radial unique (carte recalculée en entier, glissement, plus de positions/épingle/Réorganiser) : inscrit PRÊT POUR MEP, NON COMMITÉ, non vérifié à l'écran.
+- 2026-12-05 — MindMap : libellé du statut retiré des vignettes : inscrit PRÊT POUR MEP, NON COMMITÉ.
+
+- 2026-12-05 — Séances : zones confidentielles en rouge clair : inscrit PRÊT POUR MEP, NON COMMITÉ.
+
 - 2026-12-05 — MEP : Résumer avec l'IA passe de Gemini à Mistral (MISTRAL_API_KEY posée par Thomas dans Railway ; GEMINI_API_KEY peut être retirée). Annonce datée. Typecheck OK, TNR 3452/3452.
 - 2026-12-05 — MEP : séances, contenus d'une note du présentateur montrés avec l'élément suivant (colonne live_session_agenda_items.noteSharedContentIds par le db push, sans perte ; annonce datée ; revue sécu : accès à la source de chaque note revérifié à l'affichage, test ajouté). Typecheck OK (copie exacte de HEAD), TNR 3452/3452. Lot Mistral toujours GARDÉ. Dev local : db push + redémarrage par la session Start.
 - 2026-12-05 — Séances : contenus d'une note du présentateur montrés avec l'élément suivant : inscrit PRÊT POUR MEP, NON COMMITÉ ; schéma modifié, db push local À FAIRE (base arrêtée — session Start).

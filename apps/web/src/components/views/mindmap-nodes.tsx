@@ -1,9 +1,12 @@
 /* Nœuds React Flow de la MindMap : item, espace, portail — rendu et poignées.
  * Intérieur d'un nœud d'item = vignette commune au format ligne (components/item/ItemVignette, lib/itemFace.ts, décision
  * Thomas 2026-11-08), dans la couleur du nœud : miniature ou icône, titre sur une ligne, info principale, pastilles.
+ * Le libellé du statut n'y figure pas : le fond le dit déjà (Thomas 2026-12-05).
  * Le nœud n'en est que le cadre (zone fragile, ne pas y toucher sans vérifier les arêtes) : fond = statut, bordure =
- * priorité, poignées, dépli, épingle, menu ⋮, largeur 90-260 px.
- * « Réorganiser les enfants » violet, « Ajouter un portail » bleu : familles de constants/actionColors (décision Thomas 2026-12-04).
+ * priorité, poignées, dépli, menu ⋮, largeur 90-260 px.
+ * Radial unique (2026-12-06) : plus d'épingle ni de « Réorganiser les enfants » — la carte place tout. La poignée de
+ * glisser sert à déposer sur un espace de la barre latérale ; lâchée ailleurs, onDragRelease remet le nœud à sa place.
+ * « Ajouter un portail » bleu : famille « ajouter » de constants/actionColors (décision Thomas 2026-12-04).
  */
 import { useRef, useContext } from 'react';
 import { Handle, Position, useReactFlow } from '@xyflow/react';
@@ -21,8 +24,7 @@ function getPriorityBorder(priority: number | null | undefined): string {
     : 'border-2';
   return `${thickness} ${color}`;
 }
-import { ChevronRight, ChevronDown, FolderOpen, RotateCcw, ExternalLink, X, Pin, PinOff, GripVertical } from 'lucide-react';
-import { ACTION_ICON_COLOR } from '../../constants/actionColors';
+import { ChevronRight, ChevronDown, FolderOpen, ExternalLink, X, GripVertical } from 'lucide-react';
 import { SidebarDropContext } from '../Layout';
 import { ItemActionMenu } from '../ui/ItemActionMenu';
 import { buildItemMenuGroups, canSplitItem, hasChildItems } from '../../lib/itemMenuGroups';
@@ -42,7 +44,6 @@ export interface MindMapNodeProps {
     onAddChild: (id: string) => void;
     onAddPortal: (id: string) => void;
     onToggleCollapse: (id: string) => void;
-    onReorganizeChildren: (id: string) => void;
     onMoveToSpace?: (id: string) => void;
     onDuplicateToSpace?: (id: string) => void;
     onConvertToSpace?: (id: string) => void;
@@ -63,16 +64,14 @@ export interface MindMapNodeProps {
     isSearchMatch: boolean;
     isDropTarget: boolean;
     canEdit: boolean;
-    isPinned: boolean;
-    onTogglePin: (id: string) => void;
-    onSavePosition?: (id: string, pos: { x: number; y: number }) => void;
+    onDragRelease?: (id: string) => void;
     isPortal: boolean;
     portalSpaceName?: string;
   };
 }
 
 export function MindMapNode({ data }: MindMapNodeProps) {
-  const { item, hexColor, textColor, onEdit, onDelete, onUpdateStatus, onAddChild, onAddPortal, onToggleCollapse, onReorganizeChildren, onMoveToSpace, onDuplicateToSpace, onConvertToSpace, onSelfAssign, onMerge, onAbsorbChildren, onSplitDescription, onOpen, onOpenInNewTab, statusOptions, isRoot, hasChildren, isCollapsed, childCount, hasPortalSupport, isHighlighted, isDimmed, isSearchMatch, isDropTarget, canEdit, isPinned, onTogglePin, onSavePosition, isPortal, portalSpaceName: _portalSpaceName } = data;
+  const { item, hexColor, textColor, onEdit, onDelete, onUpdateStatus, onAddChild, onAddPortal, onToggleCollapse, onMoveToSpace, onDuplicateToSpace, onConvertToSpace, onSelfAssign, onMerge, onAbsorbChildren, onSplitDescription, onOpen, onOpenInNewTab, statusOptions, isRoot, hasChildren, isCollapsed, childCount, hasPortalSupport, isHighlighted, isDimmed, isSearchMatch, isDropTarget, canEdit, onDragRelease, isPortal, portalSpaceName: _portalSpaceName } = data;
   const { dropTargetId: _dt } = useContext(SidebarDropContext); void _dt; // abonnement context (déclenche re-render sur highlight sidebar)
   const { setNodes, screenToFlowPosition, getNode } = useReactFlow();
   const dragStartRef = useRef<{ screenX: number; screenY: number; nodeX: number; nodeY: number } | null>(null);
@@ -141,12 +140,12 @@ export function MindMapNode({ data }: MindMapNodeProps) {
             dragStartRef.current = null;
             lastPosRef.current = null;
             if (!pos) return;
-            // Si lâché sur la sidebar → le drop HTML5 a déjà géré le déplacement, ne pas sauvegarder
+            // Lâché sur la sidebar → le drop HTML5 a géré le déplacement ; ailleurs → le nœud revient à sa place calculée
             const dragCancelled = !Number.isFinite(e.clientX) || !Number.isFinite(e.clientY) || (e.clientX === 0 && e.clientY === 0);
             const isOnSidebar = !dragCancelled &&
               document.elementsFromPoint(e.clientX, e.clientY).some(el => !!(el as HTMLElement).dataset?.sidebarSpaceId);
             if (!isOnSidebar) {
-              onSavePosition?.(item.id, pos);
+              onDragRelease?.(item.id);
             }
           }}
         >
@@ -178,36 +177,18 @@ export function MindMapNode({ data }: MindMapNodeProps) {
           </button>
         ) : null}
 
-        {/* 2. Pin button */}
-        <button
-          onClick={(e) => {
-            e.stopPropagation();
-            onTogglePin(item.id);
-          }}
-          className={`p-0.5 rounded flex-shrink-0 transition-opacity nodrag nopan ${isPinned ? 'opacity-100' : 'opacity-0 group-hover:opacity-100'}`}
-          title={isPinned ? 'Désépingler (autoriser le repositionnement)' : 'Épingler (fixer la position)'}
-        >
-          {isPinned ? (
-            <Pin className="w-3.5 h-3.5" style={{ color: textColor }} />
-          ) : (
-            <PinOff className="w-3.5 h-3.5 opacity-50" style={{ color: textColor }} />
-          )}
-        </button>
-
-        {/* 3. Vignette commune, format ligne : miniature ou icône, titre, info principale, pastilles (couleur du nœud) */}
+        {/* 2. Vignette commune, format ligne : miniature ou icône, titre, info principale, pastilles (couleur du nœud) */}
         <ItemVignette
           format="ligne"
           title={item.title}
           Icon={getTypeIcon(item.type)}
           color={textColor}
-          face={itemFace(item, 'ligne', {
-            type: item.type,
-            status: item.status && item.status !== 'undefined' ? statusOptions.find((s) => s.id === item.status)?.label ?? null : null,
-          })}
+          // Pas de libellé de statut : le fond du nœud le porte déjà (place rendue au titre, demande Thomas 2026-12-05)
+          face={itemFace(item, 'ligne', { type: item.type, status: null })}
           titleClassName="font-medium"
         />
 
-        {/* 6. Action menu */}
+        {/* 3. Action menu */}
         <div className="ml-auto flex-shrink-0 opacity-0 group-hover:opacity-100 transition-opacity nodrag nopan">
           <ItemActionMenu
             groups={buildItemMenuGroups(item.id, {
@@ -229,9 +210,6 @@ export function MindMapNode({ data }: MindMapNodeProps) {
               currentStatusId: item.status || undefined,
               extraChildren: [
                 ...(hasPortalSupport && canEdit ? [{ id: 'add-portal', label: 'Ajouter un portail', icon: ExternalLink, family: 'add' as const, onClick: () => onAddPortal(item.id) }] : []),
-              ],
-              extraOrganise: [
-                ...(hasChildren && !isCollapsed ? [{ id: 'reorganize', label: 'Réorganiser les enfants', icon: RotateCcw, family: 'reorganize' as const, onClick: () => onReorganizeChildren(item.id) }] : []),
               ],
             })}
             triggerClassName="p-0.5 rounded hover:bg-black/10 transition-colors"
@@ -285,13 +263,11 @@ interface PortalNodeProps {
     onRemove: (portalId: string) => void;
     portalId: string;
     isChildSpace?: boolean;
-    onReorganizeChildren?: (id: string) => void;
-    hasItems?: boolean;
   };
 }
 
 export function PortalNode({ data }: PortalNodeProps) {
-  const { space, onRemove, portalId, isChildSpace, onReorganizeChildren, hasItems } = data;
+  const { space, onRemove, portalId, isChildSpace } = data;
 
   const handleClick = () => {
     if (isChildSpace) {
@@ -336,18 +312,6 @@ export function PortalNode({ data }: PortalNodeProps) {
 
       {/* Action buttons on hover */}
       <div className="absolute -top-2 -right-2 flex gap-1 opacity-0 group-hover:opacity-100 transition-opacity">
-        {hasItems && onReorganizeChildren && (
-          <button
-            onClick={(e) => {
-              e.stopPropagation();
-              onReorganizeChildren(portalId);
-            }}
-            className="p-1 bg-white rounded-full shadow-md hover:bg-violet-50"
-            title="Réorganiser les enfants"
-          >
-            <RotateCcw className={`w-3 h-3 ${ACTION_ICON_COLOR.reorganize}`} />
-          </button>
-        )}
         {!isChildSpace && (
           <button
             onClick={(e) => {
