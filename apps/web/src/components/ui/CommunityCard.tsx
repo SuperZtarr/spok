@@ -4,8 +4,10 @@
    Bouton « Masquer / Afficher l'activité » (onMute) : sourdine de la communauté = retrait du fil d'activité seulement,
    jamais de la cloche — ne pas lui redonner un libellé ou une icône de notification (spec Activité).
    Bouton « Ranger dans un groupe » (2026-11-27, compte connecté, showActions) : ouvre CommunityGroupsModal centrée sur
-   cette communauté. La modale est en portail, mais ses clics remontent l'arbre React jusqu'au Link : le wrapper les arrête. */
+   cette communauté. La modale est en portail, mais ses clics remontent l'arbre React jusqu'au Link : le wrapper les arrête.
+   Couverture : CoverImage (seul rendu cadré des couvertures). */
 import { useState } from 'react';
+import { CoverImage } from './CoverImage';
 import { Link, useNavigate } from 'react-router-dom';
 import { VisibilityPill } from './VisibilityPill';
 import { useAdminMode } from '../DevDbStatus';
@@ -49,18 +51,13 @@ function CoverWithAvatar({ community, bannerHeight }: { community: Community; ba
   return (
     <>
       {community.coverUrl ? (
-        <div className={`${bannerHeight} overflow-hidden`}>
-          <img
-            src={community.coverUrl}
-            alt=""
-            className="w-full h-full object-cover"
-            style={{
-              objectPosition: `${community.coverPositionX ?? 50}% ${community.coverPosition ?? 50}%`,
-              transform: `scale(${(community.coverZoom ?? 100) / 100})`,
-              transformOrigin: `${community.coverPositionX ?? 50}% ${community.coverPosition ?? 50}%`,
-            }}
-          />
-        </div>
+        <CoverImage
+          src={community.coverUrl}
+          position={community.coverPosition}
+          positionX={community.coverPositionX}
+          zoom={community.coverZoom}
+          className={bannerHeight}
+        />
       ) : (
         <div className={`${bannerHeight} bg-gradient-to-r from-primary/20 to-primary/5`} />
       )}

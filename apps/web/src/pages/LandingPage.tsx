@@ -1,4 +1,5 @@
 /* Page d'accueil publique (/) pour visiteur non connecté : présentation + communautés publiques.
+   Couverture : CoverImage (seul rendu cadré des couvertures, components/ui/CoverImage.tsx).
    Vues présentées par catégorie, dans l'ordre de SPACE_VIEW_SECTIONS (partagé, catégories revues le 2026-11-27). */
 import { Link } from 'react-router-dom';
 import { useQuery } from '@tanstack/react-query';
@@ -11,6 +12,7 @@ import logoUrl from '../assets/logo.png';
 import { useMenuItems } from '../hooks/useMenuItems';
 import { VIEW_HELP } from '../components/views/help';
 import { SPACE_VIEW_SECTIONS } from '@spok/shared';
+import { CoverImage } from '../components/ui/CoverImage';
 
 const features = [
   {
@@ -106,7 +108,7 @@ export function LandingPage() {
                   {/* Cover + Avatar */}
                   <div className="relative">
                     {c.coverUrl ? (
-                      <div className="aspect-[3/1] overflow-hidden"><img src={c.coverUrl} alt="" className="w-full h-full object-cover" style={{ objectPosition: `${(c as any).coverPositionX ?? 50}% ${(c as any).coverPosition ?? 50}%`, transform: `scale(${((c as any).coverZoom ?? 100) / 100})`, transformOrigin: `${(c as any).coverPositionX ?? 50}% ${(c as any).coverPosition ?? 50}%` }} /></div>
+                      <CoverImage src={c.coverUrl} position={(c as any).coverPosition} positionX={(c as any).coverPositionX} zoom={(c as any).coverZoom} className="aspect-[3/1]" />
                     ) : (
                       <div className="aspect-[3/1] bg-gradient-to-r from-primary/10 to-primary/5" />
                     )}

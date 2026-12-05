@@ -785,6 +785,7 @@ export function CommunitySettingsPage() {
               {community.coverUrl && (
                 <div>
                   <label className="block text-sm font-medium mb-2">Cadrage de la couverture</label>
+                  <FieldHelp page="community-settings" field="coverCrop" className="text-xs text-muted-foreground mb-2" />
                   <CoverPositionEditor
                     coverUrl={community.coverUrl}
                     position={(community as any).coverPosition ?? 50}

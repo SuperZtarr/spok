@@ -10,6 +10,7 @@
  * isPublic/pendingPublic n'existent plus (2026-10-16) ; `isPublic` reste accepté en ENTRÉE (anciens
  * clients) et est seulement converti en visibility (true → OPEN, false → PRIVATE).
  * Images avatar/cover : formats et tailles via validateUpload('image') de @spok/shared.
+ * Cadrage de la couverture (coverZoom) : bornes COVER_ZOOM de @spok/shared — sous 100 = image plus étroite que le bandeau.
  * Suppression : utils/spaceDeletion.ts (deleteCommunityTree), en transaction — tout ou rien.
  * GET /:id/members (règle members-email-scope) : connecté avec accès → noms et rôles sans e-mail ; OWNER de la
  * communauté ou admin en mode admin → e-mails en plus.
@@ -21,7 +22,7 @@ import { FastifyPluginAsync } from 'fastify';
 import { z } from 'zod';
 import type { PrismaClient } from '@prisma/client';
 import type { CommunityRole, CommunityDeletePreview } from '@spok/shared';
-import { validateUpload, COMMUNITY_CONTEXTS } from '@spok/shared';
+import { validateUpload, COMMUNITY_CONTEXTS, COVER_ZOOM } from '@spok/shared';
 import { isR2Configured, processAvatar, processCover, uploadEntityImage, deleteFileFromR2 } from '../utils/r2.js';
 import { runDeletion, deleteCommunityTree, releaseDeletedFiles } from '../utils/spaceDeletion.js';
 import { createNotification, sendInvitationEmail } from '../utils/notifications.js';
@@ -46,7 +47,7 @@ const updateCommunitySchema = z.object({
   context: z.enum(COMMUNITY_CONTEXTS).nullable().optional(), // contexte d'usage (COMMUNITY_CONTEXTS), null = neutre
   coverPosition: z.number().int().min(0).max(100).optional(),
   coverPositionX: z.number().int().min(0).max(100).optional(),
-  coverZoom: z.number().int().min(100).max(300).optional(),
+  coverZoom: z.number().int().min(COVER_ZOOM.min).max(COVER_ZOOM.max).optional(), // bornes : COVER_ZOOM (shared)
 });
 
 const inviteSchema = z.object({

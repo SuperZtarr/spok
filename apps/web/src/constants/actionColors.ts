@@ -34,6 +34,11 @@ export const ACTION_BUTTON_CLASS: Record<ActionFamily, string> = {
  *  bouton « Administration » de l'en-tête quand le mode admin est actif (décision Thomas 2026-12-04). */
 export const ADMIN_ONLY_COLOR = 'text-red-700 dark:text-red-400';
 
+/** Bouton Enregistrer (famille orange « enregistrer / modifié non enregistré », skill spok-dev § 1 ter) : couleurs
+ *  seules, à combiner avec la forme du bouton. Mêmes valeurs que le bouton principal du pied d'ItemEditModal
+ *  (encore écrit en dur là-bas, à brancher ici). Utilisé par CoverPositionEditor. */
+export const SAVE_COLOR = 'bg-orange-500 text-white hover:bg-orange-600';
+
 export const ACTION_ICON_COLOR: Record<ActionFamily, string> = {
   add: 'text-blue-600 dark:text-blue-400',
   reorganize: 'text-violet-600 dark:text-violet-400',

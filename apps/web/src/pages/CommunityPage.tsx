@@ -1,4 +1,5 @@
 /* Page communauté (/communities/:id) : cover, espaces en arborescence, membres, activité.
+   Couverture : CoverImage (seul rendu cadré des couvertures, components/ui/CoverImage.tsx).
    Bouton « Nouvel espace » (2026-10-10) : membres (OWNER/MEMBER) et admin en mode admin, comme
    l'autorise l'API POST /spaces — ouvre CreateSpaceModal (formulaire unique depuis 2026-10-16 :
    nom + « Espace parent », ouvre l'espace créé). Pas de choix de modèle.
@@ -20,6 +21,7 @@ import { SpaceCard } from '../components/ui/SpaceCard';
 import { VisibilityPill } from '../components/ui/VisibilityPill';
 import { useAdminMode } from '../components/DevDbStatus';
 import { PageHelpButton } from '../help/PageHelpButton';
+import { CoverImage } from '../components/ui/CoverImage';
 // Types used implicitly via API responses
 
 const ROLE_CONFIG: Record<string, { label: string; icon: typeof Crown; color: string }> = {
@@ -169,7 +171,7 @@ export function CommunityPage() {
         {/* Header with cover */}
         <div className="relative mt-4 max-w-5xl">
           {community?.coverUrl ? (
-            <div className="aspect-[5/1] max-h-40 rounded-xl overflow-hidden"><img src={community.coverUrl} alt="" className="w-full h-full object-cover" style={{ objectPosition: `${(community as any).coverPositionX ?? 50}% ${(community as any).coverPosition ?? 50}%`, transform: `scale(${((community as any).coverZoom ?? 100) / 100})`, transformOrigin: `${(community as any).coverPositionX ?? 50}% ${(community as any).coverPosition ?? 50}%` }} /></div>
+            <CoverImage src={community.coverUrl} position={(community as any).coverPosition} positionX={(community as any).coverPositionX} zoom={(community as any).coverZoom} className="aspect-[5/1] max-h-40 rounded-xl" />
           ) : (
             <div className="aspect-[5/1] max-h-40 bg-gradient-to-r from-primary/20 to-primary/5 rounded-xl" />
           )}

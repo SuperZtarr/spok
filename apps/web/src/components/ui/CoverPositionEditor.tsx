@@ -1,89 +1,89 @@
-/* Réglage de la position/zoom d'une image de couverture (communauté/espace). */
+/* Réglage du cadrage d'une image de couverture (communauté / espace) : aperçu, zoom, cadre à glisser.
+ * Props : coverUrl ; position (Y), positionX, zoom — valeurs enregistrées ; onSave(position, positionX, zoom).
+ * Géométrie unique : lib/coverLayout.ts, la même que l'affichage (CoverImage) — l'aperçu EST un CoverImage.
+ * Zoom de COVER_ZOOM.min à COVER_ZOOM.max (@spok/shared) : sous 100 le cadre blanc devient plus large (ou plus haut)
+ * que l'image et peut sortir de ses bords ; la zone hors image (hachurée) sera remplie par une copie floue.
+ * Le canevas couvre l'image et toutes les positions possibles du cadre au zoom courant : il ne bouge pas pendant
+ * un glisser. « Enregistrer le cadrage » : orange SAVE_COLOR (constants/actionColors.ts). Textes d'aide : fiche des pages de réglages (zone « cadrage »). */
 import { useState, useRef, useCallback, useEffect } from 'react';
 import { Move, ZoomIn, ZoomOut, RotateCcw } from 'lucide-react';
+import { COVER_ZOOM, COVER_ASPECT } from '@spok/shared';
+import { computeCoverLayout, editorBounds, frameInImage, positionDelta } from '@/lib/coverLayout';
+import { CoverImage } from './CoverImage';
+import { SAVE_COLOR } from '@/constants/actionColors';
 
 interface CoverPositionEditorProps {
   coverUrl: string;
   position: number; // Y 0-100
   positionX: number; // X 0-100
-  zoom: number; // 100-300
+  zoom: number; // COVER_ZOOM.min - COVER_ZOOM.max
   onSave: (position: number, positionX: number, zoom: number) => void;
 }
 
-const COVER_RATIO = 5; // 5:1
+const clamp = (v: number, min: number, max: number) => Math.max(min, Math.min(max, v));
+const pct = (v: number) => `${v * 100}%`;
 
 export function CoverPositionEditor({ coverUrl, position, positionX, zoom, onSave }: CoverPositionEditorProps) {
-  const containerRef = useRef<HTMLDivElement>(null);
-  const imgRef = useRef<HTMLImageElement>(null);
+  const canvasRef = useRef<HTMLDivElement>(null);
   const [localY, setLocalY] = useState(position);
   const [localX, setLocalX] = useState(positionX);
   const [localZoom, setLocalZoom] = useState(zoom);
   const [dragging, setDragging] = useState(false);
-  const [imgNatural, setImgNatural] = useState<{ w: number; h: number } | null>(null);
+  const [imgRatio, setImgRatio] = useState<number | null>(null);
   const dragStart = useRef<{ x: number; y: number; startX: number; startY: number } | null>(null);
 
   useEffect(() => {
     setLocalY(position);
     setLocalX(positionX);
     setLocalZoom(zoom);
-    // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [position, positionX, zoom]);
 
-  const hasChanges = localY !== position || localX !== positionX || localZoom !== zoom;
-  const clamp = (v: number, min: number, max: number) => Math.max(min, Math.min(max, v));
-
-  // Wheel zoom (non-passive to preventDefault)
   useEffect(() => {
-    const el = containerRef.current;
+    const img = new Image();
+    img.onload = () => setImgRatio(img.naturalWidth / img.naturalHeight);
+    img.src = coverUrl;
+  }, [coverUrl]);
+
+  const hasChanges = localY !== position || localX !== positionX || localZoom !== zoom;
+
+  // Molette = zoom (écouteur non passif pour bloquer le défilement de la page)
+  useEffect(() => {
+    const el = canvasRef.current;
     if (!el) return;
     const onWheel = (e: WheelEvent) => {
       e.preventDefault();
-      setLocalZoom(prev => clamp(prev + (e.deltaY > 0 ? 10 : -10), 100, 300));
+      setLocalZoom(prev => clamp(prev + (e.deltaY > 0 ? COVER_ZOOM.step : -COVER_ZOOM.step), COVER_ZOOM.min, COVER_ZOOM.max));
     };
     el.addEventListener('wheel', onWheel, { passive: false });
     return () => el.removeEventListener('wheel', onWheel);
-  }, []);
+  }, [imgRatio]);
 
-  const handleImgLoad = useCallback(() => {
-    const img = imgRef.current;
-    if (img) setImgNatural({ w: img.naturalWidth, h: img.naturalHeight });
-  }, []);
-
-  // Frame size as % of container
-  // At zoom=100, the frame = full width. At zoom=200, frame = 50% width.
-  const frameWPct = 100 / (localZoom / 100);
-  // Frame height: maintain 5:1 ratio relative to frame width
-  // frameH in px = (containerW * frameWPct/100) / 5
-  // frameH as % of containerH = depends on actual dimensions
-  // We'll compute in the render using aspect ratio of the image
-  const imgRatio = imgNatural ? imgNatural.w / imgNatural.h : 16 / 9;
-  const frameHPct = (frameWPct / COVER_RATIO) * imgRatio;
-
-  // Frame position from center point, clamped
-  const halfW = frameWPct / 2;
-  const halfH = frameHPct / 2;
-  const frameLeft = clamp(localX - halfW, 0, Math.max(0, 100 - frameWPct));
-  const frameTop = clamp(localY - halfH, 0, Math.max(0, 100 - frameHPct));
-  const clampedFrameW = Math.min(frameWPct, 100);
-  const clampedFrameH = Math.min(frameHPct, 100);
+  const layout = imgRatio ? computeCoverLayout(COVER_ASPECT, imgRatio, localZoom, localX, localY) : null;
+  const bounds = layout ? editorBounds(layout) : null;
+  const frame = layout ? frameInImage(layout) : null;
+  const bw = bounds ? bounds.x1 - bounds.x0 : 1;
+  const bh = bounds ? bounds.y1 - bounds.y0 : 1;
+  // Place un rectangle en unités image dans le canevas (fractions du canevas)
+  const place = (x: number, y: number, w: number, h: number) => bounds ? {
+    left: pct((x - bounds.x0) / bw), top: pct((y - bounds.y0) / bh), width: pct(w / bw), height: pct(h / bh),
+  } : {};
 
   const handlePointerDown = useCallback((e: React.PointerEvent) => {
     e.preventDefault();
-    (e.target as HTMLElement).setPointerCapture(e.pointerId);
+    (e.currentTarget as HTMLElement).setPointerCapture(e.pointerId);
     setDragging(true);
     dragStart.current = { x: e.clientX, y: e.clientY, startX: localX, startY: localY };
   }, [localX, localY]);
 
   const handlePointerMove = useCallback((e: React.PointerEvent) => {
-    if (!dragging || !dragStart.current || !containerRef.current) return;
-    const rect = containerRef.current.getBoundingClientRect();
-    const dx = e.clientX - dragStart.current.x;
-    const dy = e.clientY - dragStart.current.y;
-    const pctX = (dx / rect.width) * 100;
-    const pctY = (dy / rect.height) * 100;
-    setLocalX(clamp(Math.round(dragStart.current.startX + pctX), 0, 100));
-    setLocalY(clamp(Math.round(dragStart.current.startY + pctY), 0, 100));
-  }, [dragging]);
+    if (!dragging || !dragStart.current || !canvasRef.current || !layout) return;
+    const rect = canvasRef.current.getBoundingClientRect();
+    // Déplacement du pointeur converti en unités image (largeur / hauteur de l'image = 1)
+    const dImgX = ((e.clientX - dragStart.current.x) / rect.width) * bw;
+    const dImgY = ((e.clientY - dragStart.current.y) / rect.height) * bh;
+    setLocalX(clamp(Math.round(dragStart.current.startX + positionDelta(dImgX, layout.width)), 0, 100));
+    setLocalY(clamp(Math.round(dragStart.current.startY + positionDelta(dImgY, layout.height)), 0, 100));
+  }, [dragging, layout, bw, bh]);
 
   const handlePointerUp = useCallback(() => {
     setDragging(false);
@@ -92,32 +92,27 @@ export function CoverPositionEditor({ coverUrl, position, positionX, zoom, onSav
 
   return (
     <div className="space-y-3 max-w-sm">
-      {/* Live preview */}
+      {/* Aperçu = rendu réel des couvertures */}
       <div className="space-y-1">
         <span className="text-xs text-muted-foreground">Aperçu</span>
-        <div className="aspect-[5/1] rounded-md overflow-hidden border border-border">
-          <img
-            src={coverUrl}
-            alt="Aperçu"
-            className="w-full h-full object-cover pointer-events-none"
-            style={{
-              objectPosition: `${localX}% ${localY}%`,
-              transform: `scale(${localZoom / 100})`,
-              transformOrigin: `${localX}% ${localY}%`,
-            }}
-            draggable={false}
-          />
-        </div>
+        <CoverImage
+          src={coverUrl}
+          position={localY}
+          positionX={localX}
+          zoom={localZoom}
+          className="aspect-[5/1] rounded-md border border-border"
+          alt="Aperçu"
+        />
       </div>
 
-      {/* Zoom slider */}
+      {/* Zoom */}
       <div className="flex items-center gap-2">
         <ZoomOut className="w-4 h-4 text-muted-foreground flex-shrink-0" />
         <input
           type="range"
-          min={100}
-          max={300}
-          step={5}
+          min={COVER_ZOOM.min}
+          max={COVER_ZOOM.max}
+          step={COVER_ZOOM.step}
           value={localZoom}
           onChange={(e) => setLocalZoom(Number(e.target.value))}
           className="flex-1 h-1.5 accent-primary"
@@ -125,7 +120,7 @@ export function CoverPositionEditor({ coverUrl, position, positionX, zoom, onSav
         <ZoomIn className="w-4 h-4 text-muted-foreground flex-shrink-0" />
         <span className="text-xs text-muted-foreground w-10 text-right">{localZoom}%</span>
         <button
-          onClick={() => { setLocalX(50); setLocalY(50); setLocalZoom(100); }}
+          onClick={() => { setLocalX(50); setLocalY(50); setLocalZoom(COVER_ZOOM.default); }}
           className="p-1.5 rounded-md border border-border hover:bg-accent transition-colors"
           title="Réinitialiser"
         >
@@ -133,55 +128,37 @@ export function CoverPositionEditor({ coverUrl, position, positionX, zoom, onSav
         </button>
       </div>
 
-      {/* Image with selection frame */}
+      {/* Canevas : image + zone hors image (hachurée) + cadre du bandeau */}
       <div
-        ref={containerRef}
-        className="relative rounded-lg overflow-hidden border border-border select-none touch-none bg-black"
-        style={{ cursor: dragging ? 'grabbing' : 'grab' }}
+        ref={canvasRef}
+        className="relative rounded-lg overflow-hidden border border-border select-none touch-none bg-muted"
+        style={{
+          aspectRatio: imgRatio ? `${bw * imgRatio} / ${bh}` : '16 / 9',
+          cursor: dragging ? 'grabbing' : 'grab',
+          backgroundImage: 'repeating-linear-gradient(45deg, transparent 0 6px, hsl(var(--border)) 6px 7px)',
+        }}
         onPointerDown={handlePointerDown}
         onPointerMove={handlePointerMove}
         onPointerUp={handlePointerUp}
         onPointerCancel={handlePointerUp}
       >
-        <img
-          ref={imgRef}
-          src={coverUrl}
-          alt="Cover"
-          className="w-full block pointer-events-none"
-          style={{ aspectRatio: imgNatural ? `${imgNatural.w}/${imgNatural.h}` : undefined }}
-          onLoad={handleImgLoad}
-          draggable={false}
-        />
-
-        {/* Dark overlay with transparent cutout */}
-        <svg className="absolute inset-0 w-full h-full pointer-events-none">
-          <defs>
-            <mask id="cover-mask">
-              <rect width="100%" height="100%" fill="white" />
-              <rect
-                x={`${frameLeft}%`}
-                y={`${frameTop}%`}
-                width={`${clampedFrameW}%`}
-                height={`${clampedFrameH}%`}
-                fill="black"
-                rx="2"
-              />
-            </mask>
-          </defs>
-          <rect width="100%" height="100%" fill="rgba(0,0,0,0.55)" mask="url(#cover-mask)" />
-          <rect
-            x={`${frameLeft}%`}
-            y={`${frameTop}%`}
-            width={`${clampedFrameW}%`}
-            height={`${clampedFrameH}%`}
-            fill="none"
-            stroke="white"
-            strokeWidth="2"
-            rx="2"
+        {bounds && (
+          <img
+            src={coverUrl}
+            alt="Couverture"
+            className="absolute max-w-none pointer-events-none"
+            style={place(0, 0, 1, 1)}
+            draggable={false}
           />
-        </svg>
+        )}
+        {frame && (
+          <div
+            className="absolute rounded-sm border-2 border-white pointer-events-none"
+            style={{ ...place(frame.left, frame.top, frame.width, frame.height), boxShadow: '0 0 0 9999px rgba(0,0,0,0.55)' }}
+          />
+        )}
 
-        {/* Drag hint */}
+        {/* Indication du geste */}
         <div className={`absolute inset-0 flex items-center justify-center transition-opacity ${dragging ? 'opacity-0' : 'opacity-0 hover:opacity-100'}`}>
           <div className="bg-black/70 text-white text-xs px-3 py-1.5 rounded-full flex items-center gap-1.5">
             <Move className="w-3.5 h-3.5" />
@@ -190,11 +167,11 @@ export function CoverPositionEditor({ coverUrl, position, positionX, zoom, onSav
         </div>
       </div>
 
-      {/* Save */}
+      {/* Enregistrer */}
       {hasChanges && (
         <button
           onClick={() => onSave(localY, localX, localZoom)}
-          className="w-full py-1.5 text-sm font-medium bg-primary text-primary-foreground rounded-md hover:bg-primary/90 transition-colors"
+          className={`w-full py-1.5 text-sm font-medium rounded-md transition-colors ${SAVE_COLOR}`}
         >
           Enregistrer le cadrage
         </button>

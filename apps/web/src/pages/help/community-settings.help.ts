@@ -8,6 +8,7 @@
 import type { HelpEntry } from '../../help/types';
 import { elementTourSteps, helpFromElements, type HelpElements } from '../../help/elements';
 import { contextsList, openingViewsSentence } from '../../lib/modeTexts';
+import { COVER_CROP_HELP } from '../../help/coverCrop';
 
 const elements: HelpElements = {
   general: {
@@ -22,7 +23,8 @@ const elements: HelpElements = {
   images: {
     title: 'Images',
     short: 'Avatar et couverture.',
-    text: 'Avatar (affiché dans la barre latérale et les cartes) et image de couverture. Glissez ou cliquez pour envoyer une image.',
+    text: 'Avatar (affiché dans la barre latérale et les cartes) et image de couverture. Glissez ou cliquez pour envoyer une image, puis cadrez la couverture : zoom, cadre à glisser, et sous 100 % une image trop haute tient entière dans le bandeau.',
+    changes: [{ id: 'cover-zoom-below-100', kind: 'evolution', text: 'Cadrage de la couverture : le zoom descend sous 100 %, le cadre peut alors dépasser l\'image pour la faire tenir entière dans le bandeau, les bords étant remplis par un flou de la même image. Aussi dans les paramètres d\'un espace.', date: '2026-12-05' }],
     target: '[data-tour="community-tab-images"]',
     noZone: true,
     side: 'bottom',
@@ -106,6 +108,7 @@ export const help: HelpEntry = {
     statusCategory: 'La catégorie dit ce que veut dire le statut, dans toutes les vues et pour tous les membres : Terminé ou Annulé ferme l’élément (il sort des listes à faire et des retards, sa date de fin se remplit, il compte comme fait) ; En cours, À valider et En retard alimentent les indicateurs du tableau de bord. Un statut que vous créez commence en À faire.',
     reservedStatus: 'Statut réservé à un type (issues d’une question, statuts d’une réunion ou d’un article) : proposé seulement pour ce type, qui n’utilise que les siens. Libellé, couleur, ordre et visibilité se modifient ; sa catégorie est fixe et il ne se supprime pas.',
     avatar: '256 × 256 px, affiché en rond. Cliquez sur l\'image pour la changer.',
+    coverCrop: COVER_CROP_HELP,
   },
   tour: elementTourSteps('community-settings', elements),
 };

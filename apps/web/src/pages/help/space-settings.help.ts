@@ -1,9 +1,11 @@
 /* Aide utilisateur des Paramètres de l'espace (/spaces/:id/settings), écrite en éléments d'aide (help/elements.ts) : un texte par onglet, repris
+   Champ coverCrop (cadrage de la couverture) : texte unique help/coverCrop.ts.
    par le « ? » (HelpButton) et le tour (usePageTourPulse) ; un onglet n'a pas de zone du mode Aide. `fields` : aide sous les champs (FieldHelp).
    Registre help/pageHelp.ts. */
 import type { HelpEntry } from '../../help/types';
 import { elementTourSteps, helpFromElements, type HelpElements } from '../../help/elements';
 import { openingViewsSentence } from '../../lib/modeTexts';
+import { COVER_CROP_HELP } from '../../help/coverCrop';
 
 const elements: HelpElements = {
   general: {
@@ -17,7 +19,7 @@ const elements: HelpElements = {
   images: {
     title: 'Images',
     short: 'Avatar et couverture.',
-    text: 'Avatar (barre latérale, cartes) et image de couverture. Glissez, collez ou choisissez une image, puis cadrez la couverture.',
+    text: 'Avatar (barre latérale, cartes) et image de couverture. Glissez, collez ou choisissez une image, puis cadrez la couverture : zoom, cadre à glisser, et sous 100 % une image trop haute tient entière dans le bandeau.',
     target: '[data-tour="space-tab-images"]',
     noZone: true,
     side: 'bottom',
@@ -59,6 +61,7 @@ export const help: HelpEntry = {
     visibility: 'Ce que peuvent faire les membres de la communauté qui ne sont pas membres de cet espace. « Héritée » suit l\'espace parent ou la communauté.',
     defaultView: 'La vue affichée à l\'ouverture de l\'espace, pour tout le monde. « Selon la communauté » suit le contexte de sa communauté : ' + openingViewsSentence() + '. Elle s\'applique quand on arrive d\'une autre communauté ; entre espaces d\'une même communauté, la vue en cours est gardée.',
     avatar: '256 × 256 px, affiché en rond. Cliquez sur l\'image pour la changer.',
+    coverCrop: COVER_CROP_HELP,
   },
   tour: elementTourSteps('space-settings', elements),
 };

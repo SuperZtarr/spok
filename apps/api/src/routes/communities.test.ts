@@ -1,11 +1,11 @@
 /*
  * TNR des routes /communities : création (workflow pendingVisibility), visibilité, membres
- * (multi-OWNER), invitations par token. Réalignés le 2026-07-11 sur les comportements actuels.
+ * (multi-OWNER), invitations par token, bornes du zoom de couverture (COVER_ZOOM). Réalignés le 2026-07-11 sur les comportements actuels.
  */
 import { describe, it, expect, beforeEach, vi } from 'vitest'
 import { buildCommunitiesTestApp, getTestToken, MockPrisma } from '../test/helpers.js'
 import type { FastifyInstance } from 'fastify'
-import { COMMUNITY_CONTEXTS } from '@spok/shared'
+import { COMMUNITY_CONTEXTS, COVER_ZOOM } from '@spok/shared'
 import { CommunityContext as PrismaCommunityContext } from '@prisma/client'
 
 // Centralisation des référentiels (2026-11-13) : les contextes du registre des modes (@spok/shared) doivent être
@@ -389,6 +389,23 @@ describe('Communities routes', () => {
 
       expect(res.statusCode).toBe(200)
       expect(prisma.community.update.mock.calls[0][0].data.context).toBe(context)
+    })
+
+    // Cadrage de la couverture (2026-12-04) : zoom borné par COVER_ZOOM (@spok/shared), sous 100 accepté
+    it('should accept a cover zoom down to COVER_ZOOM.min and reject below', async () => {
+      prisma.communityMembership.findUnique.mockResolvedValue(mockComMembership({ role: 'OWNER' }))
+      prisma.community.update.mockResolvedValue(mockCommunity({ coverZoom: COVER_ZOOM.min }))
+      const patch = (coverZoom: number) => app.inject({
+        method: 'PATCH',
+        url: `/communities/${COM_ID}`,
+        headers: { authorization: `Bearer ${token}` },
+        payload: { coverZoom },
+      })
+
+      expect((await patch(COVER_ZOOM.min)).statusCode).toBe(200)
+      expect(prisma.community.update.mock.calls[0][0].data.coverZoom).toBe(COVER_ZOOM.min)
+      expect((await patch(COVER_ZOOM.min - 1)).statusCode).toBe(400)
+      expect((await patch(COVER_ZOOM.max + 1)).statusCode).toBe(400)
     })
 
     it('should reject an unknown context', async () => {

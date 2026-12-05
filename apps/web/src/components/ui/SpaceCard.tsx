@@ -5,8 +5,10 @@
    de paramètres) : « vue par défaut » (/spaces/:id?view=<vue de l'espace, sinon du contexte de sa communauté, sinon
    list> — resolveSpaceDefaultView, lib/spaceDefaultView.ts ; force la vue au lieu de la
    dernière utilisée) et paramètres (OWNER de l'espace ou admin en mode admin, même règle que la page).
-   Boutons dans un Link : preventDefault + stopPropagation obligatoires. */
+   Boutons dans un Link : preventDefault + stopPropagation obligatoires.
+   Couverture : CoverImage (seul rendu cadré des couvertures). */
 import { Link, useNavigate } from 'react-router-dom';
+import { CoverImage } from './CoverImage';
 import { Clock, FolderOpen, Settings } from 'lucide-react';
 import type { SpaceWithRole } from '@spok/shared';
 import { VisibilityPill } from './VisibilityPill';
@@ -54,18 +56,13 @@ export function SpaceCard({ space, onClick, activityCount, to, visibility, showA
     >
       <div className="relative">
         {space.coverUrl ? (
-          <div className="h-24 overflow-hidden">
-            <img
-              src={space.coverUrl}
-              alt=""
-              className="w-full h-full object-cover"
-              style={{
-                objectPosition: `${(space as any).coverPositionX ?? 50}% ${(space as any).coverPosition ?? 50}%`,
-                transform: `scale(${((space as any).coverZoom ?? 100) / 100})`,
-                transformOrigin: `${(space as any).coverPositionX ?? 50}% ${(space as any).coverPosition ?? 50}%`,
-              }}
-            />
-          </div>
+          <CoverImage
+            src={space.coverUrl}
+            position={space.coverPosition}
+            positionX={space.coverPositionX}
+            zoom={space.coverZoom}
+            className="h-24"
+          />
         ) : (
           <div className="h-24 bg-gradient-to-r from-primary/10 to-primary/5" />
         )}

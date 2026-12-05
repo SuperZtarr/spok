@@ -1,4 +1,5 @@
-/* Présentation d'un espace (/spaces/:id) : description, stats, derniers items, accès au contenu. */
+/* Présentation d'un espace (/spaces/:id) : description, stats, derniers items, accès au contenu.
+   Couverture : CoverImage (seul rendu cadré des couvertures, components/ui/CoverImage.tsx). */
 import { useMemo } from 'react';
 import { useParams, useNavigate, Link } from 'react-router-dom';
 import { useQuery } from '@tanstack/react-query';
@@ -12,6 +13,7 @@ import { useViewModeStore, type ViewMode } from '../stores/viewMode';
 import { useMenuItems } from '../hooks/useMenuItems';
 import { VIEW_HELP } from '../components/views/help';
 import { PageHelpButton } from '../help/PageHelpButton';
+import { CoverImage } from '../components/ui/CoverImage';
 
 const ROLE_CONFIG: Record<string, { label: string; icon: typeof Crown; color: string }> = {
   OWNER: { label: 'Propriétaire', icon: Crown, color: 'text-amber-500' },
@@ -119,7 +121,7 @@ export function SpaceOverviewPage() {
         {/* Header with cover */}
         <div className="relative mt-4">
           {space?.coverUrl ? (
-            <div className="aspect-[5/1] max-h-40 max-w-5xl rounded-xl overflow-hidden"><img src={space.coverUrl} alt="" className="w-full h-full object-cover" style={{ objectPosition: `${(space as any).coverPositionX ?? 50}% ${(space as any).coverPosition ?? 50}%`, transform: `scale(${((space as any).coverZoom ?? 100) / 100})`, transformOrigin: `${(space as any).coverPositionX ?? 50}% ${(space as any).coverPosition ?? 50}%` }} /></div>
+            <CoverImage src={space.coverUrl} position={(space as any).coverPosition} positionX={(space as any).coverPositionX} zoom={(space as any).coverZoom} className="aspect-[5/1] max-h-40 max-w-5xl rounded-xl" />
           ) : (
             <div className="aspect-[5/1] max-h-40 max-w-5xl bg-gradient-to-r from-primary/20 to-primary/5 rounded-xl" />
           )}

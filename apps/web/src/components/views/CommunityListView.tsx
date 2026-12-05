@@ -1,4 +1,5 @@
 /* Liste des communautés avec leurs espaces en arborescence (accueil/communautés).
+   Couverture : CoverImage (seul rendu cadré des couvertures, components/ui/CoverImage.tsx).
    Visibilité de chaque carte : VisibilityPill sur la cover (lue sur visibility, jamais isPublic).
    Groupes de communautés (2026-11-27) : CommunityGroupSelector en tête ; chaque section ne montre que les communautés
    du groupe actif (même filtre et même groupe actif que la sidebar, lib/communityGroupFilter). */
@@ -17,6 +18,7 @@ import { CommunityGroupSelector } from '../CommunityGroupSelector';
 import { useCommunityGroups } from '../../hooks/useCommunityGroups';
 import { useCommunityGroupFilterStore } from '../../stores/communityGroupFilter';
 import { filterCommunitiesByGroup } from '../../lib/communityGroupFilter';
+import { CoverImage } from '../ui/CoverImage';
 
 type CreateStep = 'awareness' | 'form';
 
@@ -145,7 +147,7 @@ export const CommunityListView = forwardRef<CommunityListViewHandle>(function Co
       <div className="relative">
         {community.coverUrl ? (
           <div className="aspect-[3/1] overflow-hidden">
-            <img src={community.coverUrl} alt="" className="w-full h-full object-cover" style={{ objectPosition: `${community.coverPositionX ?? 50}% ${community.coverPosition ?? 50}%`, transform: `scale(${(community.coverZoom ?? 100) / 100})`, transformOrigin: `${community.coverPositionX ?? 50}% ${community.coverPosition ?? 50}%` }} />
+            <CoverImage src={community.coverUrl} position={(community as any).coverPosition} positionX={(community as any).coverPositionX} zoom={(community as any).coverZoom} className="w-full h-full" />
           </div>
         ) : (
           <div className="aspect-[3/1] bg-gradient-to-r from-primary/10 to-primary/5" />
