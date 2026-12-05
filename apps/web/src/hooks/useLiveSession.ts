@@ -11,6 +11,11 @@
  * liste renvoyée dans le cache. addToAgendaBulk(items, sourceSpaceId?) : éléments d'un autre espace que le parent (2026-12-04).
  * Préparation : complet pour l'animateur/les présentateurs, lignes déjà présentées pour les participants (filtré par l'API).
  * Question (2026-11-08) : l'événement « question » relit la question concernée (invalidateQuestion) et les items.
+ * Démarrage / fin (start, end, événements started / ended) : invalide aussi ['sidebar-spaces'] — couleur de l'espace
+ * de séance dans la barre latérale (2026-12-05).
+ * setAgendaShare (2026-12-05) : diffusion d'une ligne (description, contenus copiés à l'affichage, note du présentateur).
+ * addToAgenda / addToAgendaBulk : presenterNote = ajout comme note du présentateur (jamais affichée). addToAgenda
+ * renvoie la préparation (la fenêtre d'ajout ouvre « Diffuser » sur la ligne créée).
  * Visiteur anonyme : aucune requête (séances réservées aux membres, route authentifiée) — state reste undefined.
  */
 import { useEffect } from 'react';
@@ -76,8 +81,11 @@ export function useLiveSession(spaceId: string | undefined, options: { stream?: 
         queryClient.setQueryData<LiveSessionState>(['live-session', spaceId], (prev) => (prev ? applyLiveEvent(prev, event) : prev));
         // Changement de rôles : la préparation visible dépend du rôle (complète / déjà présentée) → état rechargé
         if (event.type === 'roles') refetch();
-        // Démarrage / fin : le bouton « séances en cours » de l'en-tête se met à jour
-        if (event.type === 'started' || event.type === 'ended') queryClient.invalidateQueries({ queryKey: ['live-sessions-ongoing'] });
+        // Démarrage / fin : le bouton « séances en cours » de l'en-tête et la couleur de l'espace dans la barre latérale
+        if (event.type === 'started' || event.type === 'ended') {
+          queryClient.invalidateQueries({ queryKey: ['live-sessions-ongoing'] });
+          queryClient.invalidateQueries({ queryKey: ['sidebar-spaces'] });
+        }
         // Compte-rendu créé (fin) ou régénéré : la Note apparaît / change dans les vues de l'espace
         if (event.type === 'ended' || event.type === 'report') queryClient.invalidateQueries({ queryKey: ['items', spaceId] });
         // Question de la séance : décompte et issue relus en direct (le statut change dans les vues)
@@ -106,10 +114,15 @@ export function useLiveSession(spaceId: string | undefined, options: { stream?: 
     },
     displayAgenda: async (agendaItemId: string) => { await liveSessionsApi.display(sessionId!, { agendaItemId }); },
     reveal: async (sourceItemId: string) => { await liveSessionsApi.reveal(sessionId!, sourceItemId); },
-    start: async () => { await liveSessionsApi.start(sessionId!); await refetch(); queryClient.invalidateQueries({ queryKey: ['live-sessions-ongoing'] }); },
+    start: async () => {
+      await liveSessionsApi.start(sessionId!); await refetch();
+      queryClient.invalidateQueries({ queryKey: ['live-sessions-ongoing'] });
+      queryClient.invalidateQueries({ queryKey: ['sidebar-spaces'] }); // couleur de l'espace de séance
+    },
     end: async () => {
       await liveSessionsApi.end(sessionId!); await refetch();
       queryClient.invalidateQueries({ queryKey: ['live-sessions-ongoing'] });
+      queryClient.invalidateQueries({ queryKey: ['sidebar-spaces'] }); // couleur de l'espace de séance
       queryClient.invalidateQueries({ queryKey: ['items', spaceId] }); // compte-rendu créé à la clôture
     },
     /** Crée ou régénère le compte-rendu (animateur, séance terminée) ; renvoie l'id de la Note. */
@@ -121,14 +134,21 @@ export function useLiveSession(spaceId: string | undefined, options: { stream?: 
       return reportItemId;
     },
     setPresenters: async (userIds: string[]) => { await liveSessionsApi.setPresenters(sessionId!, userIds); },
-    addToAgenda: async (sourceItemId: string, sourceSpaceId?: string) => {
-      setAgenda(await liveSessionsApi.addToAgenda(sessionId!, sourceItemId, sourceSpaceId));
+    /** Renvoie la préparation à jour (l'appelant y retrouve la ligne créée : version d'un item, 2026-12-05). */
+    addToAgenda: async (sourceItemId: string, sourceSpaceId?: string, presenterNote = false) => {
+      const agenda = await liveSessionsApi.addToAgenda(sessionId!, sourceItemId, sourceSpaceId, false, presenterNote);
+      setAgenda(agenda);
+      return agenda;
     },
-    addToAgendaBulk: async (items: Array<{ sourceItemId: string; includeChildren?: boolean }>, sourceSpaceId?: string) => {
-      setAgenda(await liveSessionsApi.addToAgendaBulk(sessionId!, items, sourceSpaceId));
+    addToAgendaBulk: async (items: Array<{ sourceItemId: string; includeChildren?: boolean }>, sourceSpaceId?: string, presenterNote = false) => {
+      setAgenda(await liveSessionsApi.addToAgendaBulk(sessionId!, items, sourceSpaceId, presenterNote));
     },
     removeFromAgenda: async (agendaId: string) => { setAgenda(await liveSessionsApi.removeFromAgenda(sessionId!, agendaId)); },
     reorderAgenda: async (ids: string[]) => { setAgenda(await liveSessionsApi.reorderAgenda(sessionId!, ids)); },
+    /** Diffusion d'une ligne (2026-12-05) : ce que la copie reprendra à l'affichage. */
+    setAgendaShare: async (agendaId: string, share: { shareDescription: boolean; hiddenContentIds: string[]; presenterNote?: boolean }) => {
+      setAgenda(await liveSessionsApi.setAgendaShare(sessionId!, agendaId, share));
+    },
   };
 }
 

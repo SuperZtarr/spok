@@ -10,8 +10,10 @@
  * POST / et PATCH visibility : OPEN/READONLY/PRIVATE ou null (= héritée) — POST l'applique dès la création (GROUP). GET /:id renvoie inheritedVisibility +
  * inheritedFrom ('parent' | 'community') pour l'écran des paramètres.
  * Communauté publique = visibility !== 'PRIVATE' uniquement (isPublic déprécié, jamais lu).
- * GET / : processCount (éléments Process de l'espace, utils/processCounts.ts) pour l'indicateur de la barre latérale.
+ * GET / : processCount (éléments Process de l'espace, utils/processCounts.ts) pour l'indicateur de la barre latérale,
+ * et liveSessionStatus (état de la séance d'un espace de séance, utils/liveSessionStatus.ts, 2026-12-05) pour sa couleur.
  * Images avatar/cover : formats et tailles via validateUpload('image') de @spok/shared.
+ * Cadrage de la couverture (coverZoom) : bornes COVER_ZOOM de @spok/shared — sous 100 = image plus étroite que le bandeau.
  * GET / (sidebar) : espaces non-membre filtrés sur la visibilité EFFECTIVE (keepVisibleWithRole) — jamais
  * sur la visibilité propre seule, sinon un sous-espace d'un parent privé fuit dans la liste.
  * PATCH /:id : isSpaceOwnerOrAdmin comme le reste de la gestion — un admin global hors mode admin est refusé.
@@ -33,7 +35,7 @@
 import { FastifyPluginAsync } from 'fastify';
 import { z } from 'zod';
 import type { Role, SpaceDeletePreview } from '@spok/shared';
-import { SPACE_TEMPLATES, validateUpload } from '@spok/shared';
+import { SPACE_TEMPLATES, validateUpload, COVER_ZOOM } from '@spok/shared';
 import type { SpaceTemplateItem } from '@spok/shared';
 import { itemsRoutes, getEffectiveVisibility, getEffectiveVisibilities, checkSpaceAccess, isCommunityOwnerOfSpace } from './items.js';
 import { tagsRoutes } from './tags.js';
@@ -48,6 +50,11 @@ import { createInvitation as createInvitationHelper } from './invitations.js';
 import { createItemTree } from '../utils/itemTree.js';
 import { remapOutOfScopeItemTags } from '../utils/tagScope.js';
 import { withProcessCounts } from '../utils/processCounts.js';
+import { withLiveSessionStatus } from '../utils/liveSessionStatus.js';
+
+/** Indicateurs de la barre latérale ajoutés à chaque liste GET / : processCount et état de séance (2026-12-05). */
+const withSidebarInfo = async <T extends { id: string }>(prisma: any, spaces: T[]) =>
+  withLiveSessionStatus(prisma, await withProcessCounts(prisma, spaces));
 
 const createSpaceSchema = z.object({
   name: z.string().min(1),
@@ -71,7 +78,7 @@ const updateSpaceSchema = z.object({
   defaultView: z.string().nullable().optional(),
   coverPosition: z.number().int().min(0).max(100).optional(),
   coverPositionX: z.number().int().min(0).max(100).optional(),
-  coverZoom: z.number().int().min(100).max(300).optional(),
+  coverZoom: z.number().int().min(COVER_ZOOM.min).max(COVER_ZOOM.max).optional(), // bornes : COVER_ZOOM (shared)
 });
 
 // PUT /reorder : frères d'un parent (parentId) ou de la racine d'une communauté (parentId null + communityId)
@@ -164,7 +171,7 @@ export const spacesRoutes: FastifyPluginAsync = async (fastify) => {
           orderBy: SPACE_ORDER_BY,
         });
 
-        return withProcessCounts(fastify.prisma, (await keepVisibleWithRole(spaces)).map(({ space: s, role }) => ({
+        return withSidebarInfo(fastify.prisma, (await keepVisibleWithRole(spaces)).map(({ space: s, role }) => ({
           ...s,
           role,
           memberCount: s._count.memberships,
@@ -189,7 +196,7 @@ export const spacesRoutes: FastifyPluginAsync = async (fastify) => {
         orderBy: SPACE_ORDER_BY,
       });
 
-      return withProcessCounts(fastify.prisma, (await keepVisibleWithRole(spaces)).map(({ space: s, role }) => ({
+      return withSidebarInfo(fastify.prisma, (await keepVisibleWithRole(spaces)).map(({ space: s, role }) => ({
         ...s,
         role,
         memberCount: s._count.memberships,
@@ -348,10 +355,10 @@ export const spacesRoutes: FastifyPluginAsync = async (fastify) => {
       }));
 
       // Deux requêtes fusionnées : ordre manuel global (position puis nom), voir utils/spaceOrder.ts
-      return withProcessCounts(fastify.prisma, [...memberSpaces, ...nonMemberSpaces].sort(compareSpaceOrder));
+      return withSidebarInfo(fastify.prisma, [...memberSpaces, ...nonMemberSpaces].sort(compareSpaceOrder));
     }
 
-    return withProcessCounts(fastify.prisma, memberSpaces);
+    return withSidebarInfo(fastify.prisma, memberSpaces);
   });
 
   // Create space

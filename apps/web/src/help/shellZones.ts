@@ -3,13 +3,20 @@
    doit avoir son texte ici (sauf « contenu », trop large) — contrôlé par coverage.test. Titre ≤ 4 mots, 1 à 3 phrases,
    sans lister les boutons (rôle des infobulles). Les commandes de la barre d'espace et les champs de la fiche d'élément
    reprennent le texte de leur élément d'aide (spaceToolbar.elements.ts, item-modal.help.ts) ; seules les zones qui
-   regroupent plusieurs fonctions gardent un texte ici. */
+   regroupent plusieurs fonctions gardent un texte ici.
+   Couleurs des espaces de séance (sidebar-communaute, sidebar-arbre, 2026-12-05) : phrase SESSION_COLORS générée depuis
+   LIVE_STATUS_STYLE (components/live/liveStyles.ts). */
 import { elements as I } from '../components/help/item-modal.help';
 import { SPACE_TOOLBAR_ELEMENTS as E } from './spaceToolbar.elements';
 import type { HelpElement, HelpZone } from './types';
 import { modesList } from '../lib/modeTexts';
+import { LIVE_STATUS_STYLE } from '../components/live/liveStyles';
 
 const elementZone = ({ title, text }: HelpElement): HelpZone => ({ title, text });
+
+// Couleurs des espaces de séance (2026-12-05) : générées depuis LIVE_STATUS_STYLE, jamais recopiées
+const SESSION_COLORS = 'Espaces de séance : ' + Object.values(LIVE_STATUS_STYLE)
+  .map((s) => `${s.colorName} ${s.mark} ${s.label.replace(/^Séance /, '')}`).join(', ') + '.';
 
 export const SHELL_ZONES: Record<string, HelpZone> = {
   sidebar: { title: 'Barre latérale', text: 'Vos espaces et vos communautés. Cliquez sur un espace pour y entrer.' },
@@ -19,9 +26,9 @@ export const SHELL_ZONES: Record<string, HelpZone> = {
   'sidebar-favoris': { title: 'Favoris', text: 'Les espaces marqués d\'une étoile, de toutes vos communautés, toujours en tête de la barre — même à l\'intérieur d\'une communauté.' },
   'sidebar-recents': { title: 'Récents', text: 'Les derniers espaces visités, toutes communautés confondues, pour y revenir vite.' },
   'sidebar-mes-espaces': { title: 'Mes espaces', text: 'Votre espace personnel et les espaces hors communauté dont vous êtes membre.' },
-  'sidebar-communaute': { title: 'Une communauté', text: 'Une communauté et ses espaces : cliquez pour déplier ses espaces, ou sur son nom pour ouvrir sa page. Au survol, « + » crée un espace et « ⋯ » sur un espace ouvre ses actions.' },
+  'sidebar-communaute': { title: 'Une communauté', text: 'Une communauté et ses espaces : cliquez pour déplier ses espaces, ou sur son nom pour ouvrir sa page. Au survol, « + » crée un espace et « ⋯ » sur un espace ouvre ses actions. ' + SESSION_COLORS },
   'sidebar-autres-espaces': { title: 'Autres espaces', text: 'Des espaces visibles hors de vos communautés : vous pouvez les consulter ou les rejoindre.' },
-  'sidebar-arbre': { title: 'Communauté courante', text: 'La communauté où vous êtes et l\'arbre de ses espaces. « Toutes les communautés » revient à la liste complète. Au survol d\'un espace, « ⋯ » permet de créer un sous-espace, de le déplacer, de changer son ordre ou de le supprimer.' },
+  'sidebar-arbre': { title: 'Communauté courante', text: 'La communauté où vous êtes et l\'arbre de ses espaces. « Toutes les communautés » revient à la liste complète. Au survol d\'un espace, « ⋯ » permet de créer un sous-espace, de le déplacer, de changer son ordre ou de le supprimer. ' + SESSION_COLORS },
   'sidebar-footer': { title: 'Pied de barre', text: 'La date de la dernière mise en ligne de SPOK.' },
   header: { title: 'En-tête', text: 'Où vous êtes, le mode d\'affichage (' + modesList() + '), la création rapide, les séances en direct, les notifications et votre compte.' },
   bandeau: { title: 'Navigation globale', text: 'Les pages qui couvrent toutes vos communautés (accueil, communautés, espaces, graphes, liens), puis vos pages personnelles.' },

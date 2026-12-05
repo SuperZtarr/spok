@@ -1,4 +1,4 @@
-/* Types espace : Space, memberships, rôles, visibilité, préférences. */
+/* Types espace : Space, memberships, rôles, visibilité, préférences. Cadrage de couverture : bornes COVER_ZOOM (constants/cover.ts). */
 export type SpaceType = 'PERSONAL' | 'GROUP';
 /**
  * Rôle d'accès effectif à un espace. OWNER/MEMBER = rôles stockés (enum Prisma Role) ; VIEWER n'est
@@ -18,7 +18,8 @@ export interface Space {
   avatarUrl?: string | null;
   coverUrl?: string | null;
   coverPosition?: number;
-  coverZoom?: number;
+  coverPositionX?: number;
+  coverZoom?: number; // bornes : COVER_ZOOM (constants/cover.ts)
   defaultRole?: Role | null;
   visibility?: SpaceVisibility;
   defaultView?: string | null;
@@ -42,6 +43,8 @@ export interface SpaceWithRole extends Space {
   itemCount?: number;
   /** Éléments Process de l'espace (GET /spaces, 2026-11-21) — > 0 : indicateur « process » de la barre latérale. */
   processCount?: number;
+  /** Espace de séance : état de sa séance (GET /spaces, 2026-12-05) — couleur dans la barre latérale ; null sinon. */
+  liveSessionStatus?: 'PREPARED' | 'LIVE' | 'ENDED' | null;
   isMember?: boolean;
   parent?: { id: string; name: string } | null;
   owner?: { id: string; name: string } | null;

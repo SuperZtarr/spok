@@ -20,6 +20,23 @@
 
 ## EN COURS
 
+- 2026-12-05 — MEP : 5 commits (cadrage de la couverture, zoom sous 100 % ; vues en colonnes, survol du glisser-déposer ; paramètres d'espace, nom du parent repris ; séances : images au premier affichage + diffusion par ligne + note du présentateur + plusieurs versions, colonnes live_session_agenda_items shareDescription / hiddenContentIds / presenterNote par le db push, sans perte ; barre latérale, espaces de séance colorés selon l'état). 2 annonces datées. Typecheck OK (copie exacte de HEAD), TNR 3442/3443 (item-contents instable sous charge, 27/27 seul). Lot Mistral toujours GARDÉ (MISTRAL_API_KEY absente de Railway). Dev local : redémarrage par la session Start (client Prisma).
+- 2026-12-05 — Séances : versions d'un même item (« Ajouter une version », Diffuser à l'ajout, « Diffuse : … ») : inscrit PRÊT POUR MEP, NON COMMITÉ.
+
+- 2026-12-05 — Séances : note du présentateur (item d'introduction jamais affiché, montré au présentateur dans l'encadré réservé) : inscrit PRÊT POUR MEP, NON COMMITÉ ; schéma poussé en local, API à redémarrer (Start).
+
+- 2026-12-05 — Barre latérale : espaces de séance colorés selon l'état (bleu ○ / orange ● / gris ✓) : inscrit PRÊT POUR MEP, NON COMMITÉ.
+
+- 2026-12-05 — Séances : diffusion d'une ligne (description réservée, contenus choisis, encadré présentateur) + préparation indentée : inscrit PRÊT POUR MEP, NON COMMITÉ ; schéma Prisma poussé en local, API à redémarrer (Start).
+
+- 2026-12-05 — Séances : contenus (images) d'un élément renvoyés dès le premier affichage : inscrit PRÊT POUR MEP, NON COMMITÉ.
+
+- 2026-12-04 — Paramètres d'espace : formulaire rempli de nouveau à chaque changement d'espace (le nom du parent s'écrivait sur l'enfant) : inscrit PRÊT POUR MEP, NON COMMITÉ.
+
+- 2026-12-04 — Vues en colonnes : survol décalé du glisser-déposer corrigé (colonne sous le pointeur) ; bouton des colonnes vides non reproduit : inscrit PRÊT POUR MEP, NON COMMITÉ.
+
+- 2026-12-04 — Cadrage de la couverture : cadre aligné sur l'affichage + zoom 50-300 % (cadre au-delà de l'image, bords flous), rendu unique CoverImage : inscrit PRÊT POUR MEP, NON COMMITÉ.
+
 - 2026-12-04 — MEP : séances, liste à cocher de la préparation sur tous les niveaux (annonce datée). Typecheck OK (copie exacte de HEAD), TNR ciblés 1552/1552, CI = TNR complet. Lot Mistral GARDÉ dans PRÊT POUR MEP : MISTRAL_API_KEY absente de Railway (GEMINI_API_KEY présente) — le livrer couperait « Résumer avec l'IA » (503).
 - 2026-12-04 — Séances : liste à cocher de la préparation sur tous les niveaux (+ « avec ses N sous-éléments » tous niveaux) : inscrit PRÊT POUR MEP, NON COMMITÉ.
 - 2026-12-04 — Résumer avec l'IA : Gemini remplacé par Mistral (clés Google AQ. refusées) : inscrit PRÊT POUR MEP, NON COMMITÉ. Compteur des analyses restantes (cmx7ks27o) : plan proposé, en attente de validation.

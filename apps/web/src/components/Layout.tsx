@@ -27,8 +27,12 @@
  * Groupes de communautés (2026-11-27) : en mode global, CommunityGroupSelector au-dessus des communautés et liste filtrée
  * par le groupe actif (filteredCommunityGroups). Le mode immersif et currentCommunityGroup lisent la liste complète :
  * la communauté où l'on est reste trouvée même hors du groupe affiché.
- * Séance en direct (2026-12-04) : dans l'arbre (SpaceTreeItem), l'espace de la séance active (useActiveLiveSessionStore)
- * s'affiche en orange avec « ● » tant qu'elle est LIVE — une séance seulement préparée reste normale. Aucun appel serveur.
+ * Espaces de séance (2026-12-05, remplace l'orange de la seule séance active du 2026-12-04) : dans l'arbre
+ * (SpaceTreeItem), chaque espace de séance prend la couleur et le signe de l'état de sa séance — en préparation (bleu ○),
+ * en direct (orange ●), terminée (gris ✓) — source LIVE_STATUS_STYLE (components/live/liveStyles.ts). État lu dans
+ * liveSessionStatus de GET /spaces ; la séance active du navigateur (useActiveLiveSessionStore) l'emporte pour son
+ * espace. Fraîcheur par invalidation de ['sidebar-spaces'] aux changements d'état (useLiveSession, création, suite) —
+ * jamais de polling.
  */
 import { useState, useEffect, useMemo, useCallback, useRef, createContext, useContext } from 'react';
 import logoUrl from '../assets/logo.png';
@@ -67,6 +71,7 @@ import { NewFeatureOverlay } from '../help/NewFeatureOverlay';
 import { NotificationBell } from './NotificationBell';
 import { LiveSessionsButton } from './live/LiveSessionsButton';
 import { useActiveLiveSessionStore } from '../stores/activeLiveSession';
+import { LIVE_STATUS_STYLE } from './live/liveStyles';
 import { GlobalNavBar } from './GlobalNavBar';
 import { CommunityBadge, isNonMemberRole } from './CommunityBadge';
 import { useViewModeStore, VIEW_MODES } from '../stores/viewMode';
@@ -329,8 +334,11 @@ function SpaceTreeItem({
 
   const { dropTargetId, onDragOver, onDragLeave, onDrop } = useContext(SidebarDropContext);
   const isDropTarget = dropTargetId === node.id;
-  // Espace de la séance active en direct (LIVE) : orange + « ● » — store local, aucun appel serveur
-  const isLive = useActiveLiveSessionStore((s) => s.info?.status === 'LIVE' && s.spaceId === node.id);
+  // Espace de séance : couleur selon l'état (liveSessionStatus de GET /spaces, LIVE_STATUS_STYLE — 2026-12-05) ; la
+  // séance active du navigateur, plus fraîche que la liste, l'emporte pour son propre espace
+  const activeStatus = useActiveLiveSessionStore((s) => (s.spaceId === node.id ? s.info?.status ?? null : null));
+  const sessionStatus = activeStatus ?? node.liveSessionStatus ?? null;
+  const sessionStyle = sessionStatus ? LIVE_STATUS_STYLE[sessionStatus] : null;
 
   return (
     <>
@@ -372,8 +380,8 @@ function SpaceTreeItem({
           className="flex items-center gap-2 flex-1 min-w-0"
         >
           <SpaceIcon avatarUrl={node.avatarUrl} defaultView={node.defaultView} communityId={node.communityId} />
-          <span className={`truncate ${isLive ? 'text-orange-600 dark:text-orange-400 font-medium' : ''}`}>{node.name}</span>
-          {isLive && <span className="text-orange-500 text-xs flex-shrink-0" aria-label="Séance en direct">●</span>}
+          <span className={`truncate ${sessionStyle?.text ?? ''}`} title={sessionStyle ? `${node.name} — ${sessionStyle.label}` : undefined}>{node.name}</span>
+          {sessionStyle && <span className={`${sessionStyle.markClass} text-xs flex-shrink-0`} aria-label={sessionStyle.label} title={sessionStyle.label}>{sessionStyle.mark}</span>}
         </Link>
         {onToggleFavorite && (
           <button
