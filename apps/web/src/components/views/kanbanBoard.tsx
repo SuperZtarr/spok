@@ -7,16 +7,27 @@
  *   affichées ; l'état mémorisé reste « masquer »), retenu par vue dans ce navigateur. visibleColumns() : une colonne est masquée si elle est vide dans toutes les sections (espaces portails) ;
  *   pendant un glisser-déposer toutes réapparaissent (on doit pouvoir déposer dans une colonne vide).
  *   La case est posée par chaque vue dans un conteneur data-help-zone littéral (help/coverage.test.ts).
+ * - kanbanCollision : colonne visée = celle SOUS LE POINTEUR (pointerWithin) ; pointeur entre deux colonnes → celle que
+ *   touche la carte (rectIntersection). Bug cmx9b19tx (2026-12-04) : closestCenter visait le centre de la carte
+ *   fantôme, ~90 px à droite du pointeur (poignée à gauche) → la colonne voisine s'allumait. Ne pas revenir à closestCenter.
+ * - Carte fantôme (DragOverlay) : sans largeur fixe, elle prend celle de la carte saisie et reste sous le pointeur.
  * - Cadre des cartes (contour = priorité, fond = statut) : règle commune des vignettes, dans lib/cardFrame.ts depuis le
  *   2026-12-04 (partagée avec la Loupe).
  */
 import { useCallback, useState } from 'react';
 import { Columns3 } from 'lucide-react';
+import { pointerWithin, rectIntersection, type CollisionDetection } from '@dnd-kit/core';
 import { ViewToggle } from '../ui/ViewToggle';
 
 /** Largeur d'une colonne : 16rem minimum, partage la place libre, 26rem maximum. min-w-0 : un long titre ne
  * l'élargit pas ; le rang qui les porte ne doit pas avoir min-w-min (même effet). */
 export const KANBAN_COLUMN_CLASS = 'flex-[1_0_16rem] min-w-0 max-w-[26rem]';
+
+/** Colonne visée pendant un glisser-déposer : celle sous le pointeur ; entre deux colonnes, celle que touche la carte. */
+export const kanbanCollision: CollisionDetection = (args) => {
+  const hits = pointerWithin(args);
+  return hits.length > 0 ? hits : rectIntersection(args);
+};
 
 /** Vues qui portent la case « Masquer les colonnes vides » (clé de mémorisation). */
 export type KanbanLikeView = 'kanban' | 'types' | 'members' | 'priority' | 'tags';

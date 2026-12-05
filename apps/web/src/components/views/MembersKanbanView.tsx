@@ -23,7 +23,6 @@ import {
   useSensors,
   useDroppable,
   useDraggable,
-  pointerWithin,
 } from '@dnd-kit/core';
 import { GripVertical, User, Users, UserRound, FolderKanban, GripHorizontal, EyeOff } from 'lucide-react';
 import type { Item, ItemWithRelations, SpaceReferentiels } from '@spok/shared';
@@ -38,7 +37,7 @@ import { ItemActionMenu } from '../ui/ItemActionMenu';
 import { buildItemMenuGroups, canSplitItem, hasChildItems } from '../../lib/itemMenuGroups';
 import { EmptyHelp } from '../../help/EmptyHelp';
 import { help as membersHelp } from './help/members.help';
-import { KANBAN_COLUMN_CLASS, HideEmptyColumnsToggle, useHideEmptyColumns, visibleColumns } from './kanbanBoard';
+import { KANBAN_COLUMN_CLASS, kanbanCollision, HideEmptyColumnsToggle, useHideEmptyColumns, visibleColumns } from './kanbanBoard';
 import { cardFrameClass, statusColorOf } from '../../lib/cardFrame';
 
 // ---------------------------------------------------------------------------
@@ -552,7 +551,7 @@ export function MembersKanbanView({
   return (
     <DndContext
       sensors={sensors}
-      collisionDetection={pointerWithin}
+      collisionDetection={kanbanCollision}
       onDragStart={handleDragStart}
       onDragOver={handleDragOver}
       onDragEnd={handleDragEnd}
@@ -638,7 +637,7 @@ export function MembersKanbanView({
 
       <DragOverlay>
         {draggedItem && (
-          <div className="bg-card border rounded-lg p-3 shadow-lg max-w-[250px] opacity-90">
+          <div className="bg-card border rounded-lg p-3 shadow-lg opacity-90">
             <div className="flex items-center gap-2">
               {(() => {
                 const Icon = getTypeIcon(draggedItem.type);

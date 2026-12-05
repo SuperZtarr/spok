@@ -462,7 +462,7 @@ export function TagsView({
         </div>
         <DragOverlay>
           {activeTag ? <TagBadge tag={activeTag} /> : activeItem ? (
-            <div className="bg-card border rounded-lg p-3 shadow-lg opacity-90 w-[200px] flex items-start gap-2">
+            <div className="bg-card border rounded-lg p-3 shadow-lg opacity-90 flex items-start gap-2">
               {(() => {
                 const Icon = getTypeIcon(activeItem.type);
                 return <Icon className={`w-4 h-4 flex-shrink-0 mt-0.5 ${getTypeTextColor(activeItem.type, referentiels?.typeLabels)}`} />;

@@ -18,7 +18,6 @@ import {
   useSensors,
   useDroppable,
   useDraggable,
-  closestCenter,
 } from '@dnd-kit/core';
 import { GripVertical, FolderKanban, GripHorizontal } from 'lucide-react';
 import { SpaceExportButton } from '../SpaceExportButton';
@@ -33,7 +32,7 @@ import { stripMarkup } from '../../lib/bbcode';
 import { EmptyHelp } from '../../help/EmptyHelp';
 import { coverOf } from '../../lib/itemFace';
 import { help as typesHelp } from './help/types.help';
-import { KANBAN_COLUMN_CLASS, HideEmptyColumnsToggle, useHideEmptyColumns, visibleColumns } from './kanbanBoard';
+import { KANBAN_COLUMN_CLASS, kanbanCollision, HideEmptyColumnsToggle, useHideEmptyColumns, visibleColumns } from './kanbanBoard';
 import { cardFrameClass } from '../../lib/cardFrame';
 
 interface PortalGroup {
@@ -471,7 +470,7 @@ export function TypesView({ items, currentSpaceId, portalGroups, onEdit, onDelet
       {items.length === 0 && <EmptyHelp mode="types" title="Aucun élément" banner />}
     <DndContext
       sensors={sensors}
-      collisionDetection={closestCenter}
+      collisionDetection={kanbanCollision}
       onDragStart={handleDragStart}
       onDragOver={handleDragOver}
       onDragEnd={handleDragEnd}
@@ -552,7 +551,7 @@ export function TypesView({ items, currentSpaceId, portalGroups, onEdit, onDelet
       {/* Drag overlay */}
       <DragOverlay>
         {activeItem ? (
-          <div className="bg-card border rounded-lg p-3 shadow-lg opacity-90 w-[200px]">
+          <div className="bg-card border rounded-lg p-3 shadow-lg opacity-90">
             <div className="flex items-start gap-2">
               {(() => {
                 const Icon = getTypeIcon(activeItem.type);

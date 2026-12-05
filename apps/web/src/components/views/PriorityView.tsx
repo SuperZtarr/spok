@@ -5,7 +5,7 @@ import { useState, useMemo, useCallback } from 'react';
 import { SpaceExportButton } from '../SpaceExportButton';
 import { ViewHelpButton } from '../ViewHelpButton';
 import { help as priorityHelp } from './help/priority.help';
-import { KANBAN_COLUMN_CLASS, HideEmptyColumnsToggle, useHideEmptyColumns, visibleColumns } from './kanbanBoard';
+import { KANBAN_COLUMN_CLASS, kanbanCollision, HideEmptyColumnsToggle, useHideEmptyColumns, visibleColumns } from './kanbanBoard';
 import { cardFrameClass, statusColorOf } from '../../lib/cardFrame';
 import {
   DndContext,
@@ -18,7 +18,6 @@ import {
   useSensors,
   useDroppable,
   useDraggable,
-  pointerWithin,
 } from '@dnd-kit/core';
 import { GripVertical } from 'lucide-react';
 import type { Item, SpaceReferentiels } from '@spok/shared';
@@ -432,7 +431,7 @@ export function PriorityView({
       {items.length === 0 && <EmptyHelp mode="priority" title="Aucun élément" banner />}
     <DndContext
       sensors={sensors}
-      collisionDetection={pointerWithin}
+      collisionDetection={kanbanCollision}
       onDragStart={handleDragStart}
       onDragOver={handleDragOver}
       onDragEnd={handleDragEnd}
@@ -472,7 +471,7 @@ export function PriorityView({
 
       <DragOverlay>
         {draggedItem && (
-          <div className="bg-card border rounded-lg p-3 shadow-lg max-w-[250px] opacity-90">
+          <div className="bg-card border rounded-lg p-3 shadow-lg opacity-90">
             <div className="flex items-center gap-2">
               {(() => {
                 const Icon = getTypeIcon(draggedItem.type);
