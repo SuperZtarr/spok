@@ -20,7 +20,7 @@
  * Diffuser (2026-12-05) : bouton œil (auteur de la ligne ou animateur, séance non terminée) → AgendaShareDialog ;
  * œil barré = diffusion partielle (description réservée ou contenus non diffusés).
  * Note du présentateur (2026-12-05, presenterNote) : cadenas + « Note du présentateur, jamais diffusée », titre en
- * italique, PAS de bouton Afficher ; « Voir » (auteur ou animateur) → PresenterNoteDialog, pour soi seul.
+ * italique, ligne en rouge clair (CONFIDENTIAL_STYLE, 2026-12-05), PAS de bouton Afficher ; « Voir » (auteur ou animateur) → PresenterNoteDialog, pour soi seul.
  * Versions d'un item (2026-12-05) : ligne « Diffuse : description · 1 image » quand la diffusion est partielle ou que
  * l'item a plusieurs lignes (agendaShareSummary) ; note : « Montré avec l'élément suivant : 1 image » (noteShareSummary).
  * Libellés affichés : « préparation » (anciennement « programme », renommé 2026-10-11).
@@ -42,6 +42,7 @@ import { canDragRow, reorderIds } from './agendaOrder';
 import { AgendaShareDialog } from './AgendaShareDialog';
 import { PresenterNoteDialog } from './PresenterNoteDialog';
 import { agendaShareSummary, noteShareSummary, showShareSummary } from './agendaShareSummary';
+import { CONFIDENTIAL_STYLE } from './liveStyles';
 
 /** Diffusion partielle : description réservée ou au moins un contenu non diffusé. */
 export const isPartialShare = (a: LiveAgendaItem) => a.presenterNote || !a.shareDescription || a.hiddenContentIds.length > 0;
@@ -167,7 +168,7 @@ function AgendaRow({ row: a, index, compact, anyThumbnail, shareSummary, draggab
   const style = { transform: CSS.Transform.toString(transform), transition };
   return (
     <li ref={setNodeRef} style={style}
-      className={`flex items-center gap-2 py-1.5 bg-background ${a.presentedAt ? 'opacity-60' : ''} ${isDragging ? 'relative z-10 shadow-md' : ''}`}>
+      className={`flex items-center gap-2 py-1.5 ${note ? CONFIDENTIAL_STYLE.row : 'bg-background'} ${a.presentedAt ? 'opacity-60' : ''} ${isDragging ? 'relative z-10 shadow-md' : ''}`}>
       {draggable ? (
         <button ref={setActivatorNodeRef} type="button" data-tour="live-agenda-drag" aria-label="Glisser pour déplacer"
           className="cursor-grab touch-none p-0.5 rounded text-muted-foreground hover:bg-accent active:cursor-grabbing"
@@ -189,7 +190,7 @@ function AgendaRow({ row: a, index, compact, anyThumbnail, shareSummary, draggab
         </span>
       )}
       <span className="flex-1 min-w-0">
-        <span className={`flex items-center gap-1 truncate font-medium ${note ? 'italic text-muted-foreground' : ''}`}>
+        <span className={`flex items-center gap-1 truncate font-medium ${note ? `italic ${CONFIDENTIAL_STYLE.text}` : ''}`}>
           {note && <Lock className="h-3 w-3 shrink-0" aria-label="Note du présentateur" />}
           <span className="truncate">{a.title}</span>
         </span>

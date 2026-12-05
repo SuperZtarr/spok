@@ -7,12 +7,14 @@
  * l'API le refuse aux participants et filtre ce que chacun peut lire (GET /live-sessions/:id/private-notes).
  * Props : sessionId, entryId (affichage courant : la requête est relue à chaque nouvel affichage).
  * Rien n'est rendu quand il n'y a ni description réservée ni note.
+ * Zones confidentielles en rouge clair (CONFIDENTIAL_STYLE, liveStyles.ts — 2026-12-05).
  */
 import { useQuery } from '@tanstack/react-query';
 import { Lock } from 'lucide-react';
 import { liveSessionsApi } from '../../lib/api';
 import { sanitizeHtml } from '../../lib/sanitizeHtml';
 import { SourceView } from './SourceView';
+import { CONFIDENTIAL_STYLE } from './liveStyles';
 
 export function PrivateNotes({ sessionId, entryId }: { sessionId: string; entryId: string }) {
   const { data } = useQuery({
@@ -23,7 +25,7 @@ export function PrivateNotes({ sessionId, entryId }: { sessionId: string; entryI
   const notes = data?.notes ?? [];
   if (!data?.description && notes.length === 0) return null;
   return (
-    <div data-help-zone="live-window:diffusion" className="mb-3 space-y-3 rounded border border-dashed border-border bg-muted/40 p-2 cursor-default" onClick={(e) => e.stopPropagation()}>
+    <div data-help-zone="live-window:diffusion" className={`mb-3 space-y-3 p-2 cursor-default ${CONFIDENTIAL_STYLE.box}`} onClick={(e) => e.stopPropagation()}>
       <p className="flex items-center gap-1 text-xs font-medium text-muted-foreground">
         <Lock className="h-3 w-3" /> Réservé au présentateur — non diffusé
       </p>

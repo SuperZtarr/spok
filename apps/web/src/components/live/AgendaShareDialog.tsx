@@ -12,6 +12,7 @@
  * (noteSharedContentIds, aucun par défaut — demande Thomas : garder le texte, partager une image). Sert aussi à
  * marquer après coup une ligne ajoutée depuis le menu d'un élément.
  * Texte d'aide : hints.agendaShare et addAgendaPresenterNote de live-window.help.ts.
+ * Zones confidentielles en rouge clair (CONFIDENTIAL_STYLE, liveStyles.ts — 2026-12-05).
  */
 import { useEffect, useState } from 'react';
 import { useQuery } from '@tanstack/react-query';
@@ -23,6 +24,7 @@ import { liveSessionsApi } from '../../lib/api';
 import { isSafeUrl, sanitizeHtml } from '../../lib/sanitizeHtml';
 import { KIND_LABELS } from '../contents/ItemContentsSection';
 import { PAGE_HELP } from '../../help/pageHelp';
+import { CONFIDENTIAL_STYLE } from './liveStyles';
 
 interface Props {
   sessionId: string;
@@ -97,7 +99,7 @@ export function AgendaShareDialog({ sessionId, row, onSave, onClose }: Props) {
       <p className="text-xs text-muted-foreground mb-3">{PAGE_HELP['live-window'].hints?.agendaShare}</p>
       {isLoading && <p className="text-sm text-muted-foreground">Chargement…</p>}
       {error && <p className="text-sm text-red-600">{error instanceof Error ? error.message : 'Élément source illisible'}</p>}
-      <label className="mb-3 flex items-start gap-2 rounded border border-dashed border-border bg-muted/40 p-2 text-sm">
+      <label className={`mb-3 flex items-start gap-2 p-2 text-sm ${CONFIDENTIAL_STYLE.box}`}>
         <input type="checkbox" className="mt-0.5" checked={presenterNote} onChange={(e) => setPresenterNote(e.target.checked)} aria-label="Note du présentateur" />
         <span>
           <span className="inline-flex items-center gap-1 font-medium"><Lock className="h-3.5 w-3.5" /> Note du présentateur</span>

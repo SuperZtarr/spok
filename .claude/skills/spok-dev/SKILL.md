@@ -77,6 +77,7 @@ couleur recopiée dans un composant (`bg-blue-600`, `bg-violet-600`, `text-red-7
 | Enregistrer / modifié non enregistré | orange | `SAVE_COLOR` (`constants/actionColors.ts`, ex. cadrage de la couverture) ; boutons du pied d'`ItemEditModal` (encore en dur), `CHANGED_ZONE` / `CHANGED_RING` (même fichier) |
 | Séance en direct | orange foncé | `LIVE_ACTION_CLASS` (`components/live/liveStyles.ts`) |
 | État d'une séance (espace de séance) : préparation / direct / terminée | bleu ○ / orange ● / gris ✓ | `LIVE_STATUS_STYLE` (`components/live/liveStyles.ts`, validé Thomas 2026-12-05) |
+| Confidentiel (réservé au présentateur, jamais diffusé : encadré réservé, notes du présentateur) | rouge clair | `CONFIDENTIAL_STYLE` (`components/live/liveStyles.ts`, demande Thomas 2026-12-05) |
 | Filtre ou Aperçu actif | ambre | bloc Filtre de `SpaceToolbar` (skill `spok-menu`) |
 | Zone renseignée de la fiche | bleu léger | `filledZone` (`ItemEditModal`) |
 | Supprimer, action dangereuse | rouge | variante `danger` / `destructive` (`ItemActionMenu`, `ConfirmModal`) |

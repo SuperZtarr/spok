@@ -24,6 +24,7 @@
  * La liste des items est relue à chaque ouverture et à chaque changement d'espace (refetchOnMount) : c'est l'intérêt
  * — les éléments ajoutés depuis.
  * Textes d'aide : hints addAgendaSearch et addAgendaIntro de components/help/live-window.help.ts.
+ * Zones confidentielles en rouge clair (CONFIDENTIAL_STYLE, liveStyles.ts — 2026-12-05).
  */
 import { useEffect, useMemo, useState } from 'react';
 import { useQuery } from '@tanstack/react-query';
@@ -38,6 +39,7 @@ import type { LiveSessionHandle } from '../../hooks/useLiveSession';
 import { PAGE_HELP } from '../../help/pageHelp';
 import { AgendaChoiceList } from './AgendaChoiceList';
 import { AgendaShareDialog } from './AgendaShareDialog';
+import { CONFIDENTIAL_STYLE } from './liveStyles';
 import { buildAgendaChoices, defaultSelection, toAgendaPayload, type AgendaSelection } from './initialAgenda';
 
 interface Props { state: LiveSessionState; live: LiveSessionHandle; onClose: () => void }
@@ -122,7 +124,7 @@ export function AddAgendaItemsDialog({ state, live, onClose }: Props) {
     <Modal isOpen onClose={onClose} title="Ajouter à la préparation" devName="AddAgendaItemsDialog">
       <p className="text-sm text-muted-foreground mb-3">{hints?.addAgendaSearch}</p>
       {/* Note du présentateur (2026-12-05) : vaut pour les deux moyens d'ajout ci-dessous */}
-      <label data-tour="live-add-presenter-note" className="mb-3 flex items-start gap-2 rounded border border-dashed border-border bg-muted/40 p-2 text-sm">
+      <label data-tour="live-add-presenter-note" className={`mb-3 flex items-start gap-2 p-2 text-sm ${CONFIDENTIAL_STYLE.box}`}>
         <input type="checkbox" className="mt-0.5" checked={presenterNote} onChange={(e) => setPresenterNote(e.target.checked)} />
         <span>
           <span className="inline-flex items-center gap-1 font-medium"><Lock className="h-3.5 w-3.5" /> Ajouter comme note du présentateur</span>

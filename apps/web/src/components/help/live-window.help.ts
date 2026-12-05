@@ -12,10 +12,12 @@
    addAgendaPresenterNote (AddAgendaItemsDialog, AgendaShareDialog), dite dans l'élément diffusion et l'annonce.
    Versions d'un item (2026-12-05) : hint addAgendaVersions (case « Choisir ce qui est diffusé »), addAgendaSearch
    (« Ajouter une version »), élément diffusion et annonce live-agenda-share. Contenus d'une note montrés avec
-   l'élément suivant (2026-12-05) : hint noteSharedContents (AgendaShareDialog), élément diffusion, annonce. */
+   l'élément suivant (2026-12-05) : hint noteSharedContents (AgendaShareDialog), élément diffusion, annonce.
+   Zones confidentielles en rouge clair (2026-12-05) : couleur lue dans CONFIDENTIAL_STYLE (élément diffusion), sans annonce. */
 import type { HelpEntry } from '../../help/types';
 import { elementTourSteps, helpFromElements, type HelpElements } from '../../help/elements';
 import { LIVE_LABELS } from '../live/liveLabels';
+import { CONFIDENTIAL_STYLE } from '../live/liveStyles';
 
 const elements: HelpElements = {
   barre: {
@@ -53,7 +55,8 @@ const elements: HelpElements = {
   diffusion: {
     title: 'Diffuser ou réserver',
     short: 'Réservez la description, choisissez les contenus partagés.',
-    text: 'L\'œil d\'une ligne de la préparation (son auteur ou l\'animateur) règle ce qui sera diffusé quand elle sera affichée : la description et chaque contenu (images, fichiers, liens…). Ce qui est décoché n\'est pas copié dans l\'espace de la séance : aucun participant ne peut le lire, ni dans la fenêtre, ni dans la fiche. Œil barré = diffusion partielle. La description réservée reste sous vos yeux, dans un encadré « Réservé au présentateur ». Par défaut, tout est diffusé ; un élément affiché depuis « Rechercher » diffuse tout, comme les sous-éléments révélés. Une « note du présentateur » (cadenas, réglée à l\'ajout ou dans l\'œil) n\'est jamais affichée : son contenu vous apparaît dans cet encadré quand vous affichez l\'élément qui la suit ; dans son œil, vous pouvez cocher des contenus de la note (une image) montrés aux participants avec cet élément, le texte restant pour vous. Un même élément peut avoir plusieurs versions (« Ajouter une version »), chacune avec sa diffusion, résumée sous son titre (« Diffuse : … »). Les lignes sont en retrait sous leur élément parent.',
+    text: `L'œil d'une ligne de la préparation (son auteur ou l'animateur) règle ce qui sera diffusé quand elle sera affichée : la description et chaque contenu (images, fichiers, liens…). Ce qui est décoché n'est pas copié dans l'espace de la séance : aucun participant ne peut le lire, ni dans la fenêtre, ni dans la fiche. Œil barré = diffusion partielle. Ce qui est confidentiel (réservé au présentateur) est en ${CONFIDENTIAL_STYLE.colorName}. La description réservée reste sous vos yeux, dans un encadré « Réservé au présentateur ». Par défaut, tout est diffusé ; un élément affiché depuis « Rechercher » diffuse tout, comme les sous-éléments révélés. Une « note du présentateur » (cadenas, ligne en ${CONFIDENTIAL_STYLE.colorName}, réglée à l'ajout ou dans l'œil) n'est jamais affichée :`
+      + ' son contenu vous apparaît dans cet encadré quand vous affichez l\'élément qui la suit ; dans son œil, vous pouvez cocher des contenus de la note (une image) montrés aux participants avec cet élément, le texte restant pour vous. Un même élément peut avoir plusieurs versions (« Ajouter une version »), chacune avec sa diffusion, résumée sous son titre (« Diffuse : … »). Les lignes sont en retrait sous leur élément parent.',
     target: '[data-tour="live-agenda-share"]',
     side: 'left',
     changes: [{
