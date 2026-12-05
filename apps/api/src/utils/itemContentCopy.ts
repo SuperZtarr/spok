@@ -8,17 +8,20 @@
  * Le lot 5 (copier/coller, fusion, déplacement) réutilise ce module.
  * Aperçu d'un fichier (previewUrl, excerpt — 2026-11-11) : recopié comme l'adresse, image dupliquée si copyFiles.
  * Coordonnées (value, 2026-11-25) : recopiées, sauvegardées et restaurées comme le reste.
- * skipIds (2026-12-05) : contenus à ne pas recopier (diffusion d'une ligne de séance, sessionCopy).
+ * skipIds (2026-12-05) : contenus à ne pas recopier (diffusion d'une ligne de séance, sessionCopy) ; onlyIds : ne
+ * recopier que ceux-là (contenus d'une note du présentateur ajoutés à la copie de l'élément suivant).
  */
 import { isR2Configured, isR2Url, copyR2Object } from './r2.js';
 import { itemFileUrls, restoreTrashedFiles } from './storageTrash.js';
 
 export async function copyItemContents(
-  prisma: any, fromItemId: string, toItemId: string, opts: { userId: string; copyFiles: boolean; skipIds?: string[] },
+  prisma: any, fromItemId: string, toItemId: string, opts: { userId: string; copyFiles: boolean; skipIds?: string[]; onlyIds?: string[] },
 ): Promise<number> {
   const all = await prisma.itemContent.findMany({ where: { itemId: fromItemId }, orderBy: [{ position: 'asc' }, { createdAt: 'asc' }] });
-  // skipIds : contenus non diffusés en séance (2026-12-05) — ni recopiés, ni leurs fichiers dupliqués
-  const contents = opts.skipIds?.length ? all.filter((c: any) => !opts.skipIds!.includes(c.id)) : all;
+  // skipIds : contenus non diffusés en séance (2026-12-05) — ni recopiés, ni leurs fichiers dupliqués ;
+  // onlyIds : seulement ceux-là (contenus d'une note du présentateur montrés avec l'élément suivant)
+  const kept = opts.onlyIds ? all.filter((c: any) => opts.onlyIds!.includes(c.id)) : all;
+  const contents = opts.skipIds?.length ? kept.filter((c: any) => !opts.skipIds!.includes(c.id)) : kept;
   const copyOf = async (u: string | null) =>
     (opts.copyFiles && u && isR2Configured() && isR2Url(u) ? copyR2Object(u, toItemId) : u);
   for (const c of contents) {

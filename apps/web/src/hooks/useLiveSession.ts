@@ -146,7 +146,7 @@ export function useLiveSession(spaceId: string | undefined, options: { stream?: 
     removeFromAgenda: async (agendaId: string) => { setAgenda(await liveSessionsApi.removeFromAgenda(sessionId!, agendaId)); },
     reorderAgenda: async (ids: string[]) => { setAgenda(await liveSessionsApi.reorderAgenda(sessionId!, ids)); },
     /** Diffusion d'une ligne (2026-12-05) : ce que la copie reprendra à l'affichage. */
-    setAgendaShare: async (agendaId: string, share: { shareDescription: boolean; hiddenContentIds: string[]; presenterNote?: boolean }) => {
+    setAgendaShare: async (agendaId: string, share: { shareDescription: boolean; hiddenContentIds: string[]; presenterNote?: boolean; noteSharedContentIds?: string[] }) => {
       setAgenda(await liveSessionsApi.setAgendaShare(sessionId!, agendaId, share));
     },
   };

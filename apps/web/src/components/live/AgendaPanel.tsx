@@ -22,7 +22,7 @@
  * Note du présentateur (2026-12-05, presenterNote) : cadenas + « Note du présentateur, jamais diffusée », titre en
  * italique, PAS de bouton Afficher ; « Voir » (auteur ou animateur) → PresenterNoteDialog, pour soi seul.
  * Versions d'un item (2026-12-05) : ligne « Diffuse : description · 1 image » quand la diffusion est partielle ou que
- * l'item a plusieurs lignes (agendaShareSummary).
+ * l'item a plusieurs lignes (agendaShareSummary) ; note : « Montré avec l'élément suivant : 1 image » (noteShareSummary).
  * Libellés affichés : « préparation » (anciennement « programme », renommé 2026-10-11).
  */
 import { useState } from 'react';
@@ -41,7 +41,7 @@ import { ACTION_BUTTON_CLASS } from '../../constants/actionColors';
 import { canDragRow, reorderIds } from './agendaOrder';
 import { AgendaShareDialog } from './AgendaShareDialog';
 import { PresenterNoteDialog } from './PresenterNoteDialog';
-import { agendaShareSummary, showShareSummary } from './agendaShareSummary';
+import { agendaShareSummary, noteShareSummary, showShareSummary } from './agendaShareSummary';
 
 /** Diffusion partielle : description réservée ou au moins un contenu non diffusé. */
 export const isPartialShare = (a: LiveAgendaItem) => a.presenterNote || !a.shareDescription || a.hiddenContentIds.length > 0;
@@ -128,7 +128,7 @@ export function AgendaPanel({ state, live, compact }: Props) {
                 index={i}
                 compact={compact}
                 anyThumbnail={anyThumbnail}
-                shareSummary={showShareSummary(a, agenda) ? agendaShareSummary(a) : null}
+                shareSummary={a.presenterNote ? noteShareSummary(a) : showShareSummary(a, agenda) ? `Diffuse : ${agendaShareSummary(a)}` : null}
                 draggable={canReorder && canDragRow(a, userId, isHost)}
                 canRemove={canAdd && (isHost || a.presenter.id === userId)}
                 canDisplay={canDisplay}
@@ -198,7 +198,7 @@ function AgendaRow({ row: a, index, compact, anyThumbnail, shareSummary, draggab
           {a.sourceSpaceName ?? 'Espace indisponible'} · {a.presenter.name}
           {a.presentedAt && ` · présenté à ${time(a.presentedAt)}`}
         </span>
-        {shareSummary && <span className="block truncate text-xs text-muted-foreground">Diffuse : {shareSummary}</span>}
+        {shareSummary && <span className="block truncate text-xs text-muted-foreground">{shareSummary}</span>}
       </span>
       {note && canShare && (
         <button type="button" onClick={onView} className="inline-flex items-center gap-1 rounded border border-border px-2 py-0.5 text-xs hover:bg-accent">

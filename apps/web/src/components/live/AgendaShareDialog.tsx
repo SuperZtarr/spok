@@ -7,8 +7,10 @@
  * Props : sessionId, row (ligne : réglage actuel shareDescription / hiddenContentIds), onSave (live.setAgendaShare),
  * onClose. Élément source lu par GET …/agenda/:agendaId/source (auteur de la ligne ou animateur).
  * Une ligne déjà présentée : le réglage s'appliquera au prochain affichage (nouvelle copie).
- * Case « Note du présentateur » en tête (2026-12-05) : la ligne n'est jamais affichée ni copiée ; les autres choix
- * sont alors désactivés. Sert aussi à marquer après coup une ligne ajoutée depuis le menu d'un élément.
+ * Case « Note du présentateur » en tête (2026-12-05) : la ligne n'est jamais affichée ni copiée ; sa description n'est
+ * jamais montrée (case désactivée) et les cases de contenus deviennent « montrés avec l'élément suivant »
+ * (noteSharedContentIds, aucun par défaut — demande Thomas : garder le texte, partager une image). Sert aussi à
+ * marquer après coup une ligne ajoutée depuis le menu d'un élément.
  * Texte d'aide : hints.agendaShare et addAgendaPresenterNote de live-window.help.ts.
  */
 import { useEffect, useState } from 'react';
@@ -25,7 +27,7 @@ import { PAGE_HELP } from '../../help/pageHelp';
 interface Props {
   sessionId: string;
   row: LiveAgendaItem;
-  onSave: (share: { shareDescription: boolean; hiddenContentIds: string[]; presenterNote: boolean }) => Promise<void>;
+  onSave: (share: { shareDescription: boolean; hiddenContentIds: string[]; presenterNote: boolean; noteSharedContentIds: string[] }) => Promise<void>;
   onClose: () => void;
 }
 
@@ -47,23 +49,41 @@ export function AgendaShareDialog({ sessionId, row, onSave, onClose }: Props) {
   const [hidden, setHidden] = useState<Set<string>>(() => new Set(row.hiddenContentIds));
   // Note du présentateur : rien n'est diffusé, les autres choix sont désactivés
   const [presenterNote, setPresenterNote] = useState(row.presenterNote);
+  // Note : contenus montrés avec l'élément suivant (aucun par défaut)
+  const [noteShown, setNoteShown] = useState<Set<string>>(() => new Set(row.noteSharedContentIds ?? []));
   const [busy, setBusy] = useState(false);
   const [saveError, setSaveError] = useState<string | null>(null);
-  useEffect(() => { setShareDescription(row.shareDescription); setHidden(new Set(row.hiddenContentIds)); setPresenterNote(row.presenterNote); }, [row.id]); // eslint-disable-line react-hooks/exhaustive-deps
+  useEffect(() => {
+    setShareDescription(row.shareDescription); setHidden(new Set(row.hiddenContentIds)); setPresenterNote(row.presenterNote);
+    setNoteShown(new Set(row.noteSharedContentIds ?? []));
+  }, [row.id]); // eslint-disable-line react-hooks/exhaustive-deps
 
-  const toggle = (id: string, shared: boolean) => setHidden((prev) => {
-    const next = new Set(prev);
-    if (shared) next.delete(id); else next.add(id);
-    return next;
-  });
   const contents = source?.contents ?? [];
+  // Une case de contenu = « diffusé » (ligne normale) ou « montré avec l'élément suivant » (note)
+  const isShared = (id: string) => (presenterNote ? noteShown.has(id) : !hidden.has(id));
+  const toggle = (id: string, shared: boolean) => {
+    if (presenterNote) {
+      setNoteShown((prev) => { const next = new Set(prev); if (shared) next.add(id); else next.delete(id); return next; });
+    } else {
+      setHidden((prev) => { const next = new Set(prev); if (shared) next.delete(id); else next.add(id); return next; });
+    }
+  };
+  const setAll = (shared: boolean) => {
+    const all = new Set(contents.map((c) => c.id));
+    if (presenterNote) setNoteShown(shared ? all : new Set());
+    else setHidden(shared ? new Set() : all);
+  };
+  const sharedCount = contents.filter((c) => isShared(c.id)).length;
   const save = async () => {
     setBusy(true);
     setSaveError(null);
     try {
       // Ne garder que les contenus qui existent encore dans la source
       const existing = new Set(contents.map((c) => c.id));
-      await onSave({ shareDescription, hiddenContentIds: [...hidden].filter((id) => existing.has(id)), presenterNote });
+      await onSave({
+        shareDescription, hiddenContentIds: [...hidden].filter((id) => existing.has(id)), presenterNote,
+        noteSharedContentIds: [...noteShown].filter((id) => existing.has(id)),
+      });
       onClose();
     } catch (e) {
       setSaveError(e instanceof Error ? e.message : 'Enregistrement impossible');
@@ -85,14 +105,15 @@ export function AgendaShareDialog({ sessionId, row, onSave, onClose }: Props) {
         </span>
       </label>
       {source && (
-        <fieldset disabled={presenterNote} className={`space-y-4 ${presenterNote ? 'opacity-50' : ''}`}>
-          <label className="flex items-start gap-2 text-sm">
-            <input type="checkbox" className="mt-1" checked={shareDescription} disabled={!source.description}
+        <div className="space-y-4">
+          <label className={`flex items-start gap-2 text-sm ${presenterNote ? 'opacity-60' : ''}`}>
+            <input type="checkbox" className="mt-1" checked={!presenterNote && shareDescription} disabled={presenterNote || !source.description}
               onChange={(e) => setShareDescription(e.target.checked)} aria-label="Diffuser la description" />
             <span className="min-w-0 flex-1">
               <span className="font-medium">Description</span>
               {!source.description && <span className="text-muted-foreground"> — aucune</span>}
-              {source.description && !shareDescription && <span className="ml-1 text-xs text-muted-foreground">(réservée au présentateur)</span>}
+              {source.description && presenterNote && <span className="ml-1 text-xs text-muted-foreground">(note : jamais montrée, pour vous seul)</span>}
+              {source.description && !presenterNote && !shareDescription && <span className="ml-1 text-xs text-muted-foreground">(réservée au présentateur)</span>}
               {source.description && (
                 <span className="mt-1 block max-h-24 overflow-hidden rounded border bg-muted/30 p-2 text-xs prose prose-xs dark:prose-invert max-w-none"
                   dangerouslySetInnerHTML={{ __html: sanitizeHtml(source.description) }} />
@@ -100,18 +121,22 @@ export function AgendaShareDialog({ sessionId, row, onSave, onClose }: Props) {
             </span>
           </label>
           <div className="space-y-1.5">
-            <p className="text-sm font-medium">Contenus {contents.length > 0 && <span className="text-muted-foreground font-normal">({contents.length - contents.filter((c) => hidden.has(c.id)).length}/{contents.length} diffusés)</span>}</p>
+            <p className="text-sm font-medium">
+              {presenterNote ? 'Contenus montrés avec l\'élément suivant' : 'Contenus'}
+              {contents.length > 0 && <span className="text-muted-foreground font-normal"> ({sharedCount}/{contents.length} {presenterNote ? 'montrés' : 'diffusés'})</span>}
+            </p>
+            {presenterNote && contents.length > 0 && <p className="text-xs text-muted-foreground">{PAGE_HELP['live-window'].hints?.noteSharedContents}</p>}
             {contents.length === 0 && <p className="text-xs text-muted-foreground">Aucun contenu.</p>}
             {contents.length > 1 && (
               <div className="flex gap-3 text-xs">
-                <button type="button" className="text-primary hover:underline" onClick={() => setHidden(new Set())}>Tout diffuser</button>
-                <button type="button" className="text-primary hover:underline" onClick={() => setHidden(new Set(contents.map((c) => c.id)))}>Ne rien diffuser</button>
+                <button type="button" className="text-primary hover:underline" onClick={() => setAll(true)}>{presenterNote ? 'Tout montrer' : 'Tout diffuser'}</button>
+                <button type="button" className="text-primary hover:underline" onClick={() => setAll(false)}>{presenterNote ? 'Ne rien montrer' : 'Ne rien diffuser'}</button>
               </div>
             )}
             <ul className="flex flex-wrap gap-2">
               {contents.map((c) => {
                 const thumb = thumbOf(c);
-                const shared = !hidden.has(c.id);
+                const shared = isShared(c.id);
                 return (
                   <li key={c.id}>
                     <label className={`flex w-28 cursor-pointer flex-col overflow-hidden rounded border text-xs ${shared ? 'border-primary' : 'opacity-50'}`}>
@@ -119,7 +144,7 @@ export function AgendaShareDialog({ sessionId, row, onSave, onClose }: Props) {
                         {thumb ? <img src={thumb} alt="" className="h-full w-full object-cover" /> : <span className="text-muted-foreground">{KIND_LABELS[c.kind as keyof typeof KIND_LABELS] ?? c.kind}</span>}
                       </span>
                       <span className="flex items-center gap-1 px-1.5 py-1">
-                        <input type="checkbox" checked={shared} onChange={(e) => toggle(c.id, e.target.checked)} aria-label={`Diffuser ${labelOf(c)}`} />
+                        <input type="checkbox" checked={shared} onChange={(e) => toggle(c.id, e.target.checked)} aria-label={`${presenterNote ? 'Montrer' : 'Diffuser'} ${labelOf(c)}`} />
                         <span className="truncate" title={labelOf(c) ?? ''}>{labelOf(c)}</span>
                       </span>
                     </label>
@@ -128,7 +153,7 @@ export function AgendaShareDialog({ sessionId, row, onSave, onClose }: Props) {
               })}
             </ul>
           </div>
-        </fieldset>
+        </div>
       )}
       {saveError && <p className="mt-2 text-xs text-red-600">{saveError}</p>}
       <div className="mt-4 flex justify-end gap-2">

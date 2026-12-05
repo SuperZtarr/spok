@@ -53,6 +53,9 @@
  *   ou PUT …/share) mais JAMAIS affiché (/display → 409) ni copié. /private-notes renvoie aussi `notes` : les notes
  *   consécutives juste avant la ligne de l'élément affiché, à l'animateur (toutes) et à leur auteur (les siennes).
  *   La suite reprend le marquage ; les participants ne voient pas ces lignes (jamais présentées).
+ *   Contenus montrés avec l'élément suivant (noteSharedContentIds, PUT …/share, aucun par défaut) : à l'affichage de
+ *   la ligne qui suit des notes consécutives, ces contenus sont copiés dans sa copie (noteContentsBefore,
+ *   share.extraContents) ; le texte de la note, lui, n'est jamais copié.
  * Indentation (2026-12-05) : depth de chaque ligne = ancêtres présents dans la préparation (depthIn).
  * Versions d'un item (2026-12-05, demande Thomas : même item, une image par version) : POST /:id/agenda d'un item déjà
  *   présent insère la ligne juste après sa dernière version (suivantes décalées) ; chaque ligne garde son propre réglage
@@ -98,7 +101,10 @@ const agendaBulkSchema = z.object({
   presenterNote: z.boolean().optional(),
 });
 const agendaOrderSchema = z.object({ ids: z.array(z.string()) });
-const agendaShareSchema = z.object({ shareDescription: z.boolean(), hiddenContentIds: z.array(z.string()).max(200), presenterNote: z.boolean().optional() });
+const agendaShareSchema = z.object({
+  shareDescription: z.boolean(), hiddenContentIds: z.array(z.string()).max(200), presenterNote: z.boolean().optional(),
+  noteSharedContentIds: z.array(z.string()).max(200).optional(),
+});
 const revealSchema = z.object({ sourceItemId: z.string() });
 const suiteSchema = z.object({ name: z.string().trim().min(1).max(120).optional() });
 const inviteesSchema = z.object({ userIds: z.array(z.string()).min(1).max(200) });
@@ -227,7 +233,12 @@ async function loadAgenda(prisma: any, sessionId: string): Promise<LiveAgendaIte
   const sourceById = new Map<string, SourceThumb & { parentId?: string | null }>((sources ?? []).map((it: any) => [it.id, it]));
   return rows.map((r: any) => {
     const hidden: string[] = r.hiddenContentIds ?? [];
-    const shared = withoutHidden(sourceById.get(r.sourceItemId), hidden);
+    const source = sourceById.get(r.sourceItemId);
+    const noteShown: string[] = r.noteSharedContentIds ?? [];
+    // Note du présentateur : seuls comptent les contenus montrés avec l'élément suivant
+    const shared = r.presenterNote
+      ? (source && { ...source, contents: source.contents.filter((c) => c.id && noteShown.includes(c.id)) })
+      : withoutHidden(source, hidden);
     return {
       id: r.id, presenter: r.presenter, sourceItemId: r.sourceItemId, sourceSpaceId: r.sourceSpaceId,
       sourceSpaceName: names.get(r.sourceSpaceId) ?? null, title: r.title, position: r.position,
@@ -238,6 +249,7 @@ async function loadAgenda(prisma: any, sessionId: string): Promise<LiveAgendaIte
       shareDescription: r.shareDescription ?? true,
       hiddenContentIds: hidden,
       presenterNote: r.presenterNote ?? false,
+      noteSharedContentIds: noteShown,
       // Résumé de diffusion (versions d'un item, 2026-12-05)
       sharedContentKinds: (shared?.contents ?? []).map((c) => c.kind),
     };
@@ -570,6 +582,22 @@ export const liveSessionsRoutes: FastifyPluginAsync = async (fastify) => {
     return { roles };
   });
 
+  /** Notes du présentateur consécutives juste avant une ligne : leurs contenus « montrés avec l'élément suivant ». */
+  /** Accès revérifié comme notesBefore : source lisible par l'appelant, sinon par l'auteur de la note ; note
+   *  dont la source ne se résout plus → ignorée. */
+  async function noteContentsBefore(sessionId: string, rowId: string, request: FastifyRequest) {
+    const rows: any[] = (await prisma.liveSessionAgendaItem.findMany({ where: { sessionId }, orderBy: { position: 'asc' } })) ?? [];
+    const extras: Array<{ itemId: string; contentIds: string[] }> = [];
+    for (let i = rows.findIndex((r) => r.id === rowId) - 1; i >= 0 && rows[i].presenterNote; i--) {
+      const ids: string[] = rows[i].noteSharedContentIds ?? [];
+      if (!ids.length) continue;
+      const src = await resolveSource(prisma, request.user.userId, rows[i].sourceItemId, rows[i].sourceSpaceId, request.isAdminMode)
+        ?? await resolveSource(prisma, rows[i].presenterId, rows[i].sourceItemId, rows[i].sourceSpaceId);
+      if (src) extras.unshift({ itemId: src.id, contentIds: ids });
+    }
+    return extras;
+  }
+
   // Afficher un élément (host/présentateur) — copie verrouillée + diffusion
   fastify.post<{ Params: { id: string } }>('/:id/display', { preHandler: [fastify.authenticate] }, async (request, reply) => {
     const userId = request.user.userId;
@@ -599,12 +627,16 @@ export const liveSessionsRoutes: FastifyPluginAsync = async (fastify) => {
       ??(agendaRow ? await resolveSource(prisma, agendaRow.presenterId, sourceItemId, sourceSpaceId) : null);
     if (!src) return reply.notFound('Élément source introuvable');
 
+    // Contenus choisis des notes du présentateur juste avant la ligne : montrés avec elle (2026-12-05)
+    const extraContents = agendaRow ? await noteContentsBefore(s.id, agendaRow.id, request) : [];
     let displayed;
     try {
       // Ligne de préparation : sa diffusion décide de ce que la copie reprend ; affichage libre (Rechercher) : tout
       displayed = await copyItemToSession(prisma, {
         sourceItemId: src.id, sourceSpaceId: src.spaceId, sessionSpaceId: s.spaceId, userId,
-        share: agendaRow ? { description: agendaRow.shareDescription ?? true, hiddenContentIds: agendaRow.hiddenContentIds ?? [] } : undefined,
+        share: agendaRow
+          ? { description: agendaRow.shareDescription ?? true, hiddenContentIds: agendaRow.hiddenContentIds ?? [], ...(extraContents.length && { extraContents }) }
+          : undefined,
       });
     } catch (err) {
       if (err instanceof SessionCopyError) return reply.notFound(err.message);
@@ -765,6 +797,7 @@ export const liveSessionsRoutes: FastifyPluginAsync = async (fastify) => {
       data: {
         shareDescription: body.shareDescription, hiddenContentIds: [...new Set(body.hiddenContentIds)],
         ...(body.presenterNote !== undefined && { presenterNote: body.presenterNote }),
+        ...(body.noteSharedContentIds !== undefined && { noteSharedContentIds: [...new Set(body.noteSharedContentIds)] }),
       },
     });
     return broadcastAgenda(s, request);
@@ -922,6 +955,7 @@ export const liveSessionsRoutes: FastifyPluginAsync = async (fastify) => {
           sessionId: next.id, presenterId: a.presenterId, sourceItemId: a.sourceItemId, sourceSpaceId: a.sourceSpaceId, title: a.title, position,
           // Diffusion réglée : reprise dans la suite (2026-12-05)
           shareDescription: a.shareDescription ?? true, hiddenContentIds: a.hiddenContentIds ?? [], presenterNote: a.presenterNote ?? false,
+          noteSharedContentIds: a.noteSharedContentIds ?? [],
         })),
       });
     }

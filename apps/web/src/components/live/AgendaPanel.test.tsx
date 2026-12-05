@@ -16,7 +16,7 @@ vi.mock('../../lib/api', () => ({
 const ME = 'me';
 const row = (id: string, extra: Partial<LiveAgendaItem> = {}): LiveAgendaItem => ({
   id, presenter: { id: ME, name: 'Moi' }, sourceItemId: `src-${id}`, sourceSpaceId: 's', sourceSpaceName: 'Espace',
-  title: `Ligne ${id}`, position: 0, presentedAt: null, thumbnailUrl: null, depth: 0, shareDescription: true, hiddenContentIds: [], presenterNote: false, sharedContentKinds: [],
+  title: `Ligne ${id}`, position: 0, presentedAt: null, thumbnailUrl: null, depth: 0, shareDescription: true, hiddenContentIds: [], presenterNote: false, noteSharedContentIds: [], sharedContentKinds: [],
   ...extra,
 });
 
@@ -73,6 +73,19 @@ describe('AgendaPanel — indentation et diffusion', () => {
     ]));
     expect(screen.getByText('Diffuse : sans description · 1 image')).toBeTruthy();
     expect(screen.getByText('Diffuse : description · aucun contenu')).toBeTruthy();
+  });
+
+  it('note : fenêtre « Diffuser » — description jamais montrée, contenus montrés avec l\'élément suivant', async () => {
+    const { liveSessionsApi } = await import('../../lib/api');
+    (liveSessionsApi.agendaSource as any).mockResolvedValueOnce({ description: '<p>texte</p>', contents: [{ id: 'c1', kind: 'IMAGE', name: 'photo', url: null, previewUrl: null, value: null }] });
+    renderPanel(stateWith([row('n', { presenterNote: true, sharedContentKinds: ['IMAGE'], noteSharedContentIds: ['c1'] }), row('a')]));
+    expect(screen.getByText('Montré avec l\'élément suivant : 1 image')).toBeTruthy();
+    fireEvent.click(screen.getAllByRole('button', { name: /^Diffusion partielle/ })[0]);
+    const desc = await screen.findByRole('checkbox', { name: 'Diffuser la description' }) as HTMLInputElement;
+    expect(desc.disabled).toBe(true);
+    const img = screen.getByRole('checkbox', { name: 'Montrer photo' }) as HTMLInputElement;
+    expect(img.checked).toBe(true);
+    expect(img.disabled).toBe(false);
   });
 
   it('ouvre la fenêtre « Diffuser » au clic', async () => {

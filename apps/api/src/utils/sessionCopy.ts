@@ -15,7 +15,8 @@
  * Diffusion (share, 2026-12-05 — ligne de préparation) : description:false → la copie n'a ni description ni contenu
  * riche ; hiddenContentIds → ces contenus ne sont pas recopiés. Une copie partielle n'est jamais réutilisée et une
  * diffusion partielle refait toujours une copie (isFullShare / isCompleteCopy). Les sous-éléments révélés, eux,
- * sont toujours copiés en entier.
+ * sont toujours copiés en entier. extraContents (2026-12-05) : contenus choisis des notes du présentateur qui précèdent
+ * la ligne, ajoutés à sa copie (jamais leur texte) — une telle copie n'est jamais réutilisée.
  * Question (2026-11-08) : la copie reprend options, réglage et issue (pas les votes : ceux de la séance partent de
  * zéro) ; une question Reportée qui est présentée de nouveau repart « Ouverte ». La suite recopie aussi les votes.
  */
@@ -29,12 +30,18 @@ export class SessionCopyError extends Error {
   constructor(public code: 'NOT_FOUND', message: string) { super(message); }
 }
 
-/** Diffusion d'une ligne de préparation : description copiée ou non, contenus source non copiés. */
-export interface CopyShare { description: boolean; hiddenContentIds: string[] }
+/** Diffusion d'une ligne de préparation : description copiée ou non, contenus source non copiés ; extraContents =
+ *  contenus des notes du présentateur qui la précèdent, montrés avec elle (ajoutés à la copie). */
+export interface CopyShare {
+  description: boolean;
+  hiddenContentIds: string[];
+  extraContents?: Array<{ itemId: string; contentIds: string[] }>;
+}
 
 interface CopyParams { sourceItemId: string; sourceSpaceId: string; sessionSpaceId: string; userId: string; share?: CopyShare }
 
-const isFullShare = (share?: CopyShare) => !share || (share.description && share.hiddenContentIds.length === 0);
+const isFullShare = (share?: CopyShare) =>
+  !share || (share.description && share.hiddenContentIds.length === 0 && !share.extraContents?.length);
 
 /** Copie précédente complète (ni description ni contenu retirés) : seule une telle copie peut resservir pour une
  *  diffusion complète — une copie partielle ne doit jamais resservir, ni l'inverse. */
@@ -91,6 +98,10 @@ async function createLockedCopy(prisma: any, source: any, params: CopyParams, pa
   });
   if (src.type === 'QUESTION') await copyQuestionData(prisma, src.id, created.id, { withVotes: false, keepOutcome: !reopened });
   await copyItemContents(prisma, src.id, created.id, { userId: params.userId, copyFiles: true, skipIds: params.share?.hiddenContentIds });
+  // Contenus choisis des notes du présentateur qui précèdent la ligne : montrés avec elle (2026-12-05)
+  for (const extra of params.share?.extraContents ?? []) {
+    if (extra.contentIds.length) await copyItemContents(prisma, extra.itemId, created.id, { userId: params.userId, copyFiles: true, onlyIds: extra.contentIds });
+  }
   const images = await copyImages(src, created.id);
   const tagIds = await sessionTagIds(prisma, params.sessionSpaceId, src.tags ?? []);
   if (tagIds.length > 0) await prisma.itemTag.createMany({ data: tagIds.map((tagId) => ({ itemId: created.id, tagId })) });

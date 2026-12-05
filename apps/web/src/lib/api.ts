@@ -2474,7 +2474,7 @@ export const liveSessionsApi = {
   /** Diffusion d'une ligne (2026-12-05) : élément source (description, contenus) — auteur de la ligne ou animateur. */
   agendaSource: (id: string, agendaId: string) => fetchApi<LiveAgendaSource>(`/live-sessions/${id}/agenda/${agendaId}/source`),
   /** Diffusion d'une ligne : description copiée ou non, contenus non copiés à l'affichage. */
-  setAgendaShare: (id: string, agendaId: string, share: { shareDescription: boolean; hiddenContentIds: string[]; presenterNote?: boolean }) =>
+  setAgendaShare: (id: string, agendaId: string, share: { shareDescription: boolean; hiddenContentIds: string[]; presenterNote?: boolean; noteSharedContentIds?: string[] }) =>
     fetchApi<LiveAgendaItem[]>(`/live-sessions/${id}/agenda/${agendaId}/share`, { method: 'PUT', body: JSON.stringify(share) }),
   /** Description réservée (non diffusée) de l'élément affiché — animateur / présentateurs. */
   privateNotes: (id: string) => fetchApi<LivePrivateNotes>(`/live-sessions/${id}/private-notes`),

@@ -11,7 +11,8 @@
    live-agenda-share ; indentation de la préparation dite dans le même texte. Note du présentateur (2026-12-05) : hint
    addAgendaPresenterNote (AddAgendaItemsDialog, AgendaShareDialog), dite dans l'élément diffusion et l'annonce.
    Versions d'un item (2026-12-05) : hint addAgendaVersions (case « Choisir ce qui est diffusé »), addAgendaSearch
-   (« Ajouter une version »), élément diffusion et annonce live-agenda-share. */
+   (« Ajouter une version »), élément diffusion et annonce live-agenda-share. Contenus d'une note montrés avec
+   l'élément suivant (2026-12-05) : hint noteSharedContents (AgendaShareDialog), élément diffusion, annonce. */
 import type { HelpEntry } from '../../help/types';
 import { elementTourSteps, helpFromElements, type HelpElements } from '../../help/elements';
 import { LIVE_LABELS } from '../live/liveLabels';
@@ -52,13 +53,18 @@ const elements: HelpElements = {
   diffusion: {
     title: 'Diffuser ou réserver',
     short: 'Réservez la description, choisissez les contenus partagés.',
-    text: 'L\'œil d\'une ligne de la préparation (son auteur ou l\'animateur) règle ce qui sera diffusé quand elle sera affichée : la description et chaque contenu (images, fichiers, liens…). Ce qui est décoché n\'est pas copié dans l\'espace de la séance : aucun participant ne peut le lire, ni dans la fenêtre, ni dans la fiche. Œil barré = diffusion partielle. La description réservée reste sous vos yeux, dans un encadré « Réservé au présentateur ». Par défaut, tout est diffusé ; un élément affiché depuis « Rechercher » diffuse tout, comme les sous-éléments révélés. Une « note du présentateur » (cadenas, réglée à l\'ajout ou dans l\'œil) n\'est jamais affichée : son contenu vous apparaît dans cet encadré quand vous affichez l\'élément qui la suit. Un même élément peut avoir plusieurs versions (« Ajouter une version »), chacune avec sa diffusion, résumée sous son titre (« Diffuse : … »). Les lignes sont en retrait sous leur élément parent.',
+    text: 'L\'œil d\'une ligne de la préparation (son auteur ou l\'animateur) règle ce qui sera diffusé quand elle sera affichée : la description et chaque contenu (images, fichiers, liens…). Ce qui est décoché n\'est pas copié dans l\'espace de la séance : aucun participant ne peut le lire, ni dans la fenêtre, ni dans la fiche. Œil barré = diffusion partielle. La description réservée reste sous vos yeux, dans un encadré « Réservé au présentateur ». Par défaut, tout est diffusé ; un élément affiché depuis « Rechercher » diffuse tout, comme les sous-éléments révélés. Une « note du présentateur » (cadenas, réglée à l\'ajout ou dans l\'œil) n\'est jamais affichée : son contenu vous apparaît dans cet encadré quand vous affichez l\'élément qui la suit ; dans son œil, vous pouvez cocher des contenus de la note (une image) montrés aux participants avec cet élément, le texte restant pour vous. Un même élément peut avoir plusieurs versions (« Ajouter une version »), chacune avec sa diffusion, résumée sous son titre (« Diffuse : … »). Les lignes sont en retrait sous leur élément parent.',
     target: '[data-tour="live-agenda-share"]',
     side: 'left',
     changes: [{
       id: 'live-agenda-share',
       kind: 'new',
       text: 'Séances : l\'œil d\'une ligne de la préparation permet de réserver la description et de choisir les contenus diffusés ; un item peut être ajouté comme note du présentateur, jamais diffusée, ou en plusieurs versions (une image chacune, par exemple) ; la préparation est indentée selon les niveaux.',
+      date: '2026-12-05',
+    }, {
+      id: 'live-note-shared-contents',
+      kind: 'evolution',
+      text: 'Séances : une note du présentateur peut montrer certaines de ses images avec l\'élément qui la suit, son texte restant réservé au présentateur.',
       date: '2026-12-05',
     }],
   },
@@ -93,7 +99,8 @@ export const help: HelpEntry = {
     addAgendaSearch: 'Cherchez un élément, en choisissant où chercher. « Ajouter » le place aussitôt à la fin de la préparation (sans ses sous-éléments) et vous en êtes le présentateur ; « Ajouter une version » ajoute de nouveau un élément déjà présent, juste après lui. Rien n\'est copié avant son affichage en séance.',
     addAgendaVersions: 'Après chaque ajout, choisissez ce que cette ligne diffusera (description, chaque image ou contenu). Pour présenter un même élément en plusieurs fois — une image, puis une autre, puis la description — ajoutez-le plusieurs fois avec « Ajouter une version » et cochez à chaque fois ce que la version montre.',
     addAgendaPresenterNote: 'Pour un item d\'introduction qui vous guide : il reste à sa place dans la préparation mais n\'est jamais affiché ni copié. Quand vous affichez l\'élément qui le suit, son contenu apparaît pour vous dans l\'encadré « Réservé au présentateur » ; « Voir » l\'ouvre à tout moment. Seuls l\'animateur et vous le voyez.',
-    agendaShare: 'Décochez ce que les participants ne doivent pas voir : ce qui est décoché ne sera pas copié dans l\'espace de la séance à l\'affichage (ni dans la fenêtre, ni dans la fiche). La description réservée reste visible pour vous dans un encadré « Réservé au présentateur ». Le réglage vaut pour le prochain affichage de la ligne.',
+    noteSharedContents: 'Cochez les contenus (une image, par exemple) que les participants verront avec l\'élément qui suit la note, quand vous l\'afficherez. Le texte de la note reste pour vous seul. Aucun par défaut.',
+    agendaShare:'Décochez ce que les participants ne doivent pas voir : ce qui est décoché ne sera pas copié dans l\'espace de la séance à l\'affichage (ni dans la fenêtre, ni dans la fiche). La description réservée reste visible pour vous dans un encadré « Réservé au présentateur ». Le réglage vaut pour le prochain affichage de la ligne.',
     addAgendaIntro: 'Ou cochez parmi les éléments d\'un espace, à tous les niveaux (la flèche déplie les sous-éléments ; cocher un élément coche tous ses sous-éléments) : choisissez la communauté puis l\'espace (par défaut, l\'espace de la séance ; tout espace que vous pouvez lire). Ceux qui ne sont pas encore dans la préparation sont cochés ; ceux qui y sont déjà sont décochés (les recocher les ajoute une seconde fois).',
   },
   tour: [

@@ -1,6 +1,6 @@
 /* Tests d'agendaShareSummary (2026-12-05) : résumé de diffusion d'une ligne et cas où il s'affiche (versions d'un item). */
 import { describe, it, expect } from 'vitest';
-import { agendaShareSummary, showShareSummary } from './agendaShareSummary';
+import { agendaShareSummary, noteShareSummary, showShareSummary } from './agendaShareSummary';
 
 const row = (extra = {}) => ({ sourceItemId: 'i1', shareDescription: true, hiddenContentIds: [] as string[], sharedContentKinds: ['IMAGE', 'IMAGE'], presenterNote: false, ...extra });
 
@@ -14,6 +14,10 @@ describe('agendaShareSummary', () => {
   });
   it('description seule', () => {
     expect(agendaShareSummary(row({ hiddenContentIds: ['a', 'b'], sharedContentKinds: [] }))).toBe('description · aucun contenu');
+  });
+  it('note du présentateur : contenus montrés avec l\'élément suivant', () => {
+    expect(noteShareSummary(row({ presenterNote: true, sharedContentKinds: ['IMAGE'] }))).toBe('Montré avec l\'élément suivant : 1 image');
+    expect(noteShareSummary(row({ presenterNote: true, sharedContentKinds: [] }))).toBeNull();
   });
   it('affiché si partiel ou si l\'item a plusieurs lignes, jamais pour une note', () => {
     expect(showShareSummary(row(), [row()])).toBe(false);

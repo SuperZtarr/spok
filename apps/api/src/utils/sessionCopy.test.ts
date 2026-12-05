@@ -139,6 +139,26 @@ describe('copyItemToSession', () => {
       expect(copied).toEqual(['a'])
     })
 
+    it('contenus d\'une note du présentateur montrés avec l\'élément : seuls ceux choisis, ajoutés à la copie', async () => {
+      const noteContents = [
+        { id: 'n-img', kind: 'IMAGE', url: 'https://site.fr/n.png', name: 'note-img', mimeType: null, size: null, xml: null, position: 0 },
+        { id: 'n-file', kind: 'FILE', url: 'https://site.fr/n.pdf', name: 'note-file', mimeType: null, size: null, xml: null, position: 1 },
+      ]
+      prisma.itemContent.findMany.mockImplementation(async ({ where }: any) => (where.itemId === 'note-1' ? noteContents : contents))
+      await call({ description: true, hiddenContentIds: [], extraContents: [{ itemId: 'note-1', contentIds: ['n-img'] }] })
+      const copied = prisma.itemContent.create.mock.calls.map((c: any[]) => c[0].data.name)
+      expect(copied).toEqual(['a', 'b', 'note-img'])
+    })
+
+    it('avec contenus d\'une note : jamais de réutilisation', async () => {
+      prisma.item.findFirst.mockImplementation(async ({ where }: any) => {
+        if (where.sourceItemId === 'src-1') return { id: 'copy-old', description: source.description, contents: [], lockedAt: new Date('2026-10-10T09:30:00Z'), tags: [] }
+        return where.id === 'src-1' ? { ...source, contents: [] } : null
+      })
+      const res = await call({ description: true, hiddenContentIds: [], extraContents: [{ itemId: 'note-1', contentIds: ['n-img'] }] })
+      expect(res.reused).toBe(false)
+    })
+
     it('diffusion partielle : jamais de réutilisation, même source inchangée', async () => {
       prisma.item.findFirst.mockImplementation(async ({ where }: any) => {
         if (where.sourceItemId === 'src-1') return { id: 'copy-old', description: '<p>x</p>', lockedAt: new Date('2026-10-10T09:30:00Z'), tags: [] }

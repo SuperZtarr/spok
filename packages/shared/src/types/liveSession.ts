@@ -69,7 +69,10 @@ export interface LiveAgendaItem {
   hiddenContentIds: string[];
   /** Note du présentateur (2026-12-05) : item d'introduction jamais affiché ni copié, réservé à l'animateur et à l'auteur. */
   presenterNote: boolean;
-  /** Versions d'un item (2026-12-05) : sortes (IMAGE, FILE…) des contenus diffusés de l'élément source, dans l'ordre —
+  /** Note du présentateur : contenus de l'item source montrés avec l'élément suivant (copiés dans sa copie). Aucun par défaut. */
+  noteSharedContentIds: string[];
+  /** Versions d'un item (2026-12-05) : sortes (IMAGE, FILE…) des contenus diffusés de l'élément source (pour une note :
+   *  ceux montrés avec l'élément suivant), dans l'ordre —
    *  résumé « description · 1 image » de la ligne. Même visibilité que la vignette (vide sinon). */
   sharedContentKinds: string[];
 }

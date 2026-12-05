@@ -1086,6 +1086,9 @@ model LiveSessionAgendaItem {
   // Note du présentateur (2026-12-05) : item d'introduction gardé dans la préparation, JAMAIS affiché ni copié ; montré à
   // l'animateur et à l'auteur de la ligne (encadré réservé quand la ligne suivante est affichée, bouton « Voir »).
   presenterNote Boolean @default(false)
+  // Contenus d'une note du présentateur montrés AVEC l'élément suivant (2026-12-05) : copiés dans la copie de la ligne
+  // qui suit la note quand elle est affichée. Aucun par défaut (le texte de la note reste toujours réservé).
+  noteSharedContentIds String[] @default([])
 
   session   LiveSession @relation(fields: [sessionId], references: [id], onDelete: Cascade)
   presenter User        @relation("LiveSessionAgendaPresenter", fields: [presenterId], references: [id], onDelete: Cascade)
