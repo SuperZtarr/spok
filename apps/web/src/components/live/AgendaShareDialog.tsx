@@ -13,18 +13,22 @@
  * marquer après coup une ligne ajoutée depuis le menu d'un élément.
  * Texte d'aide : hints.agendaShare et addAgendaPresenterNote de live-window.help.ts.
  * Zones confidentielles en rouge clair (CONFIDENTIAL_STYLE, liveStyles.ts — 2026-12-05).
+ * Ligne « Tout verrouiller » (2026-12-06) : hiddenContentIds = [ALL_CONTENTS_HIDDEN] — tous les contenus apparaissent
+ * réservés ; le marqueur est gardé tant qu'aucun contenu n'est coché (il couvre aussi les contenus ajoutés plus tard),
+ * remplacé par la liste explicite dès qu'on en diffuse un.
  */
 import { useEffect, useState } from 'react';
 import { useQuery } from '@tanstack/react-query';
 import { Lock } from 'lucide-react';
-import type { LiveAgendaItem, LiveAgendaSource } from '@spok/shared';
+import { ALL_CONTENTS_HIDDEN, isContentHidden, type LiveAgendaItem } from '@spok/shared';
 import { Modal } from '../ui/Modal';
 import { Button } from '../ui/Button';
 import { liveSessionsApi } from '../../lib/api';
-import { isSafeUrl, sanitizeHtml } from '../../lib/sanitizeHtml';
+import { sanitizeHtml } from '../../lib/sanitizeHtml';
 import { KIND_LABELS } from '../contents/ItemContentsSection';
 import { PAGE_HELP } from '../../help/pageHelp';
 import { CONFIDENTIAL_STYLE } from './liveStyles';
+import { contentLabel as labelOf, contentThumb as thumbOf } from './sourceContent';
 
 interface Props {
   sessionId: string;
@@ -32,15 +36,6 @@ interface Props {
   onSave: (share: { shareDescription: boolean; hiddenContentIds: string[]; presenterNote: boolean; noteSharedContentIds: string[] }) => Promise<void>;
   onClose: () => void;
 }
-
-type SourceContent = LiveAgendaSource['contents'][number];
-
-/** Vignette d'un contenu source : l'image, l'aperçu d'un schéma, d'un fichier ou d'un lien. */
-const thumbOf = (c: SourceContent) => {
-  const u = c.kind === 'IMAGE' || c.kind === 'DIAGRAM' ? c.url ?? c.previewUrl : c.previewUrl;
-  return u && isSafeUrl(u) ? u : null;
-};
-const labelOf = (c: SourceContent) => c.name?.trim() || c.value || (c.kind === 'LINK' ? c.url : null) || KIND_LABELS[c.kind as keyof typeof KIND_LABELS] || c.kind;
 
 export function AgendaShareDialog({ sessionId, row, onSave, onClose }: Props) {
   const { data: source, isLoading, error } = useQuery({
@@ -62,18 +57,23 @@ export function AgendaShareDialog({ sessionId, row, onSave, onClose }: Props) {
 
   const contents = source?.contents ?? [];
   // Une case de contenu = « diffusé » (ligne normale) ou « montré avec l'élément suivant » (note)
-  const isShared = (id: string) => (presenterNote ? noteShown.has(id) : !hidden.has(id));
+  const isShared = (id: string) => (presenterNote ? noteShown.has(id) : !isContentHidden([...hidden], id));
   const toggle = (id: string, shared: boolean) => {
     if (presenterNote) {
       setNoteShown((prev) => { const next = new Set(prev); if (shared) next.add(id); else next.delete(id); return next; });
     } else {
-      setHidden((prev) => { const next = new Set(prev); if (shared) next.delete(id); else next.add(id); return next; });
+      setHidden((prev) => {
+        // « * » (tout verrouillé) : diffuser un contenu = liste explicite de tous les autres
+        const next = prev.has(ALL_CONTENTS_HIDDEN) ? new Set(contents.map((c) => c.id)) : new Set(prev);
+        if (shared) next.delete(id); else next.add(id);
+        return next;
+      });
     }
   };
   const setAll = (shared: boolean) => {
     const all = new Set(contents.map((c) => c.id));
     if (presenterNote) setNoteShown(shared ? all : new Set());
-    else setHidden(shared ? new Set() : all);
+    else setHidden(shared ? new Set() : new Set([ALL_CONTENTS_HIDDEN]));
   };
   const sharedCount = contents.filter((c) => isShared(c.id)).length;
   const save = async () => {
@@ -83,7 +83,8 @@ export function AgendaShareDialog({ sessionId, row, onSave, onClose }: Props) {
       // Ne garder que les contenus qui existent encore dans la source
       const existing = new Set(contents.map((c) => c.id));
       await onSave({
-        shareDescription, hiddenContentIds: [...hidden].filter((id) => existing.has(id)), presenterNote,
+        shareDescription, presenterNote,
+        hiddenContentIds: hidden.has(ALL_CONTENTS_HIDDEN) ? [ALL_CONTENTS_HIDDEN] : [...hidden].filter((id) => existing.has(id)),
         noteSharedContentIds: [...noteShown].filter((id) => existing.has(id)),
       });
       onClose();

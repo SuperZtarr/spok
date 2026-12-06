@@ -86,8 +86,18 @@ export interface LiveAgendaSource {
   contents: Array<{ id: string; kind: string; name: string | null; url: string | null; previewUrl: string | null; value: string | null }>;
 }
 
-/** Description réservée de l'élément affiché (animateur / présentateurs) : celle de la source, non diffusée. */
-export interface LivePrivateNotes { description: string | null; notes: LivePresenterNote[] }
+/**
+ * Marqueur de hiddenContentIds (2026-12-06, « Tout verrouiller ») : TOUS les contenus de la source sont réservés,
+ * y compris ceux ajoutés après coup. Une ligne verrouillée = shareDescription:false + hiddenContentIds [ALL_CONTENTS_HIDDEN].
+ * Toujours tester avec isContentHidden, jamais avec includes(id) seul.
+ */
+export const ALL_CONTENTS_HIDDEN = '*';
+export const isContentHidden = (hiddenContentIds: readonly string[], contentId: string) =>
+  hiddenContentIds.includes(ALL_CONTENTS_HIDDEN) || hiddenContentIds.includes(contentId);
+
+/** Ce qui est réservé de l'élément affiché (animateur / présentateurs) : description et contenus de la source non
+ *  diffusés (2026-12-06 : chacun publiable en direct), et notes du présentateur qui le précèdent. */
+export interface LivePrivateNotes { description: string | null; contents: LiveAgendaSource['contents']; notes: LivePresenterNote[] }
 
 /** Item affiché dans la fenêtre en direct : la copie + ses sous-items déjà révélés. */
 export interface LiveDisplayedItem { item: Item; children: Item[] }

@@ -12,6 +12,8 @@
  * Bouton orange plein (LIVE_ACTION_CLASS, liveStyles.ts — décision Thomas 2026-10-28).
  * Aide : infobulle HelpHint (SPACE_TOOLBAR_HINTS.sessions) et repère de tour data-tour="toolbar-sessions"
  * (étape commune des tours de vues, help/commonTourSteps.ts) — pas de `title` natif.
+ * Création : la préférence « Tout verrouiller » (case de NewSessionDialog, lockAll.ts) est transmise (lockAll) —
+ * 2026-12-06.
  */
 import { useState } from 'react';
 import { useNavigate } from 'react-router-dom';
@@ -21,6 +23,7 @@ import { liveSessionsApi } from '../../lib/api';
 import { useActiveLiveSessionStore } from '../../stores/activeLiveSession';
 import { NewSessionDialog } from './NewSessionDialog';
 import { LIVE_ACTION_CLASS } from './liveStyles';
+import { lockAllOnAdd } from './lockAll';
 import { HelpHint } from '../../help/HelpHint';
 import { SPACE_TOOLBAR_HINTS } from '../../help/spaceToolbar.hints';
 
@@ -60,7 +63,7 @@ export function ParentSessionsButton({ spaceId, canCreate }: { spaceId: string; 
   });
   const create = async (agenda: Array<{ sourceItemId: string; includeChildren?: boolean }>, invitees: string[], name: string) => {
     setCreating(true);
-    await run(async () => (await liveSessionsApi.create(spaceId, name, agenda, invitees)).session.spaceId);
+    await run(async () => (await liveSessionsApi.create(spaceId, name, agenda, invitees, lockAllOnAdd())).session.spaceId);
     setCreating(false);
   };
 

@@ -15,7 +15,8 @@
  * de séance dans la barre latérale (2026-12-05).
  * setAgendaShare (2026-12-05) : diffusion d'une ligne (description, contenus copiés à l'affichage, note du présentateur).
  * addToAgenda / addToAgendaBulk : presenterNote = ajout comme note du présentateur (jamais affichée). addToAgenda
- * renvoie la préparation (la fenêtre d'ajout ouvre « Diffuser » sur la ligne créée).
+ * renvoie la préparation (la fenêtre d'ajout ouvre « Diffuser » sur la ligne créée). Ligne verrouillée dès l'ajout (ni
+ * description ni contenu diffusés) si la préférence « Tout verrouiller » est cochée (lockAll.ts, 2026-12-06).
  * Visiteur anonyme : aucune requête (séances réservées aux membres, route authentifiée) — state reste undefined.
  */
 import { useEffect } from 'react';
@@ -24,6 +25,7 @@ import type { LiveAgendaItem, LiveEvent, LiveSessionState } from '@spok/shared';
 import { liveSessionsApi } from '../lib/api';
 import { openLiveStream } from '../lib/liveStream';
 import { invalidateQuestion } from './useQuestion';
+import { lockAllOnAdd } from '../components/live/lockAll';
 import { useAuthStore } from '../stores/auth';
 
 export function applyLiveEvent(state: LiveSessionState, event: LiveEvent): LiveSessionState {
@@ -136,12 +138,12 @@ export function useLiveSession(spaceId: string | undefined, options: { stream?: 
     setPresenters: async (userIds: string[]) => { await liveSessionsApi.setPresenters(sessionId!, userIds); },
     /** Renvoie la préparation à jour (l'appelant y retrouve la ligne créée : version d'un item, 2026-12-05). */
     addToAgenda: async (sourceItemId: string, sourceSpaceId?: string, presenterNote = false) => {
-      const agenda = await liveSessionsApi.addToAgenda(sessionId!, sourceItemId, sourceSpaceId, false, presenterNote);
+      const agenda = await liveSessionsApi.addToAgenda(sessionId!, sourceItemId, sourceSpaceId, false, presenterNote, lockAllOnAdd());
       setAgenda(agenda);
       return agenda;
     },
     addToAgendaBulk: async (items: Array<{ sourceItemId: string; includeChildren?: boolean }>, sourceSpaceId?: string, presenterNote = false) => {
-      setAgenda(await liveSessionsApi.addToAgendaBulk(sessionId!, items, sourceSpaceId, presenterNote));
+      setAgenda(await liveSessionsApi.addToAgendaBulk(sessionId!, items, sourceSpaceId, presenterNote, lockAllOnAdd()));
     },
     removeFromAgenda: async (agendaId: string) => { setAgenda(await liveSessionsApi.removeFromAgenda(sessionId!, agendaId)); },
     reorderAgenda: async (ids: string[]) => { setAgenda(await liveSessionsApi.reorderAgenda(sessionId!, ids)); },

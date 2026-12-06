@@ -180,6 +180,20 @@ describe('copyItemToSession', () => {
     })
   })
 
+  it('publishReserved : description (et contenu riche) et contenus choisis recopiés dans la copie, sous-éléments renvoyés', async () => {
+    const { publishReserved } = await import('./sessionCopy')
+    prisma.item.update.mockResolvedValue({ id: 'copy-1', description: '<p>x</p>', tags: [] })
+    prisma.item.findMany.mockResolvedValue([])
+    prisma.itemContent.findMany.mockResolvedValue([{ id: 'c1', kind: 'LINK', name: 'un', url: 'https://a' }, { id: 'c2', kind: 'LINK', name: 'deux', url: 'https://b' }])
+    const res = await publishReserved(prisma as any, {
+      copyId: 'copy-1', sessionSpaceId: 'sess', sourceItemId: 'src-1', userId: 'u1',
+      description: { description: '<p>x</p>', content: { blocks: 1 } }, contentIds: ['c2'],
+    })
+    expect(prisma.item.update.mock.calls[0][0]).toMatchObject({ where: { id: 'copy-1' }, data: { description: '<p>x</p>', content: { blocks: 1 } } })
+    expect(prisma.itemContent.create.mock.calls.map((c: any[]) => c[0].data.name)).toEqual(['deux'])
+    expect(res).toEqual({ item: { id: 'copy-1', description: '<p>x</p>', tags: [] }, children: [] })
+  })
+
   it('source introuvable → erreur NOT_FOUND', async () => {
     await expect(copyItemToSession(prisma as any, { sourceItemId: 'nope', sourceSpaceId: 'src-space', sessionSpaceId: 'sess', userId: 'u1' }))
       .rejects.toMatchObject({ code: 'NOT_FOUND' })

@@ -1,5 +1,5 @@
 /* Tests de buildLiveItemActions / requestAddToAgenda : actions « Séance » selon séance active, statut et rôle ;
- * question « avec les sous-éléments ? » seulement si l'élément en a. */
+ * question « avec les sous-éléments ? » seulement si l'élément en a ; préférence « Tout verrouiller » transmise. */
 import { describe, it, expect, vi } from 'vitest'
 
 const api = vi.hoisted(() => ({ addToAgenda: vi.fn(async () => []), display: vi.fn(), sourceChildren: vi.fn() }))
@@ -34,7 +34,8 @@ describe('buildLiveItemActions', () => {
   it('requestAddToAgenda : sans sous-élément, ajoute directement', async () => {
     api.sourceChildren.mockResolvedValue({ count: 0 })
     await requestAddToAgenda('i', info('PREPARED'), 'sp')
-    expect(api.addToAgenda).toHaveBeenCalledWith('s', 'i', undefined, false)
+    // Dernier argument : lockAll (préférence « Tout verrouiller » décochée par défaut)
+    expect(api.addToAgenda).toHaveBeenCalledWith('s', 'i', undefined, false, false, false)
     expect(useActiveLiveSessionStore.getState().pendingAdd).toBeNull()
   })
 

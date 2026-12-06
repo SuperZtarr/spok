@@ -8,6 +8,8 @@
  * « Date de la séance » (SessionDateField, aujourd'hui par défaut) : date PRÉVUE, qui donne le nom passé à onCreate.
  * Section « Invités » (InviteePicker) : membres de la communauté sans accès à l'espace (liste fournie par l'API) ;
  *   ils verront la séance, jamais l'espace. Liste vide → NoInviteCandidates (pourquoi + lien vers les membres).
+ * Case « Tout verrouiller » (LockAllToggle, 2026-12-06) : préférence mémorisée, appliquée par l'appelant à la
+ *   création (lockAll).
  * Props : spaceId (espace parent), onCreate(agenda, invitees, name) — l'appelant crée la séance et gère erreur/navigation ;
  * busy / error affichés tels quels ; onClose ferme sans rien créer.
  */
@@ -22,6 +24,7 @@ import { NoInviteCandidates } from './NoInviteCandidates';
 import { AgendaChoiceList } from './AgendaChoiceList';
 import { pageHint } from '../../help/pageHint';
 import { SessionDateField } from './SessionDateField';
+import { LockAllToggle } from './LockAllToggle';
 import { sessionNameFor, todayLocal } from './sessionName';
 import { buildAgendaChoices, defaultSelection, toAgendaPayload, type AgendaSelection } from './initialAgenda';
 
@@ -52,6 +55,7 @@ export function NewSessionDialog({ spaceId, onCreate, onClose, busy, error }: {
     <Modal isOpen onClose={onClose} title="Préparer la séance" devName="NewSessionDialog">
       <SessionDateField value={date} onChange={setDate} />
       <p className="text-sm text-muted-foreground mb-3">{pageHint('live-session', 'newSessionIntro')}</p>
+      <LockAllToggle />
       {isLoading ? (
         <div className="flex items-center gap-2 p-4 text-sm text-muted-foreground"><Loader2 className="w-4 h-4 animate-spin" /> Chargement…</div>
       ) : choices.length === 0 ? (

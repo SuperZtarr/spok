@@ -17,6 +17,8 @@
  * diffusion partielle refait toujours une copie (isFullShare / isCompleteCopy). Les sous-éléments révélés, eux,
  * sont toujours copiés en entier. extraContents (2026-12-05) : contenus choisis des notes du présentateur qui précèdent
  * la ligne, ajoutés à sa copie (jamais leur texte) — une telle copie n'est jamais réutilisée.
+ * publishReserved (2026-12-06) : publie après coup, en direct, la description et/ou des contenus réservés dans la copie
+ * affichée. hiddenContentIds peut valoir [ALL_CONTENTS_HIDDEN] (« Tout verrouiller ») : aucun contenu copié.
  * Question (2026-11-08) : la copie reprend options, réglage et issue (pas les votes : ceux de la séance partent de
  * zéro) ; une question Reportée qui est présentée de nouveau repart « Ouverte ». La suite recopie aussi les votes.
  */
@@ -147,6 +149,33 @@ export async function copyItemToSession(prisma: any, params: CopyParams) {
     : null;
   const copy = await createLockedCopy(prisma, source, params, parentCopy?.id ?? null, new Date());
   return { item: flattenTags(copy), children: [], reused: false };
+}
+
+interface PublishParams {
+  copyId: string; sessionSpaceId: string; sourceItemId: string; userId: string;
+  /** Description réservée à publier (avec son contenu riche) ; absent = description inchangée */
+  description?: { description: string | null; content?: unknown };
+  /** Contenus réservés de la source à publier */
+  contentIds: string[];
+}
+
+/**
+ * Diffuser en direct ce qui était réservé (demande Thomas 2026-12-06 : tout verrouiller, puis choisir en direct) :
+ * la description (images R2 dupliquées, contenu riche compris) et/ou des contenus de la source sont recopiés dans la
+ * copie affichée, qui reste verrouillée. Renvoie la copie et ses sous-éléments révélés, comme copyItemToSession
+ * (événement display). L'appelant a vérifié le rôle, l'accès à l'espace source et que ces pièces étaient réservées.
+ */
+export async function publishReserved(prisma: any, p: PublishParams) {
+  if (p.contentIds.length) {
+    await copyItemContents(prisma, p.sourceItemId, p.copyId, { userId: p.userId, copyFiles: true, onlyIds: p.contentIds });
+  }
+  const data = p.description
+    ? { description: (await copyImages({ description: p.description.description }, p.copyId)).description, ...(p.description.content != null && { content: p.description.content }) }
+    : {};
+  const item = await prisma.item.update({ where: { id: p.copyId }, data, include: TAGS_INCLUDE });
+  const { sessionSpaceId, copyId } = p;
+  const children = await prisma.item.findMany({ where: { parentId: copyId, spaceId: sessionSpaceId }, include: TAGS_INCLUDE, orderBy: { position: 'asc' } });
+  return { item: flattenTags(item), children: children.map(flattenTags) };
 }
 
 interface RevealParams { parentCopyId: string; sourceChildId: string; sourceSpaceId: string; sessionSpaceId: string; userId: string }

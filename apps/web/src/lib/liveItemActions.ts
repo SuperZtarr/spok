@@ -12,6 +12,7 @@
  * préparation de … » (2026-10-28).
  * Séance préparée (2026-12-04) : « Ajouter à la préparation de … (séance pas démarrée) », pour qu'on ne le prenne pas
  * pour une présentation.
+ * Préférence « Tout verrouiller » (2026-12-06, lockAll.ts) appliquée à l'ajout.
  * Vocabulaire : « préparation » partout (anciennement « programme », renommé le 2026-10-11, décision Thomas) ;
  * seul l'identifiant technique `agenda` (routes, champs, types) est conservé.
  */
@@ -21,12 +22,13 @@ import type { ItemAction } from '../components/ui/ItemActionMenu';
 import { useActiveLiveSessionStore, type ActiveLiveInfo } from '../stores/activeLiveSession';
 import { liveSessionsApi } from './api';
 import { queryClient } from './queryClient';
+import { lockAllOnAdd } from '../components/live/lockAll';
 
 const report = (e: unknown) => window.alert(e instanceof Error ? e.message : 'Action impossible');
 
 /** Ajoute à la préparation et pose la liste renvoyée dans le cache de la séance. */
 export async function addToAgenda(info: ActiveLiveInfo, liveSpaceId: string | null, itemId: string, includeChildren: boolean) {
-  const agenda = await liveSessionsApi.addToAgenda(info.sessionId, itemId, undefined, includeChildren);
+  const agenda = await liveSessionsApi.addToAgenda(info.sessionId, itemId, undefined, includeChildren, false, lockAllOnAdd());
   queryClient.setQueryData<LiveSessionState>(['live-session', liveSpaceId], (prev) => (prev ? { ...prev, agenda } : prev));
 }
 

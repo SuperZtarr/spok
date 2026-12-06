@@ -13,6 +13,8 @@
    Versions d'un item (2026-12-05) : hint addAgendaVersions (case « Choisir ce qui est diffusé »), addAgendaSearch
    (« Ajouter une version »), élément diffusion et annonce live-agenda-share. Contenus d'une note montrés avec
    l'élément suivant (2026-12-05) : hint noteSharedContents (AgendaShareDialog), élément diffusion, annonce.
+   « Tout verrouiller » à l'ajout et diffusion pièce par pièce en direct (2026-12-06) : hints lockAll (LockAllToggle),
+   publishPiece et publishAll (PrivateNotes), élément diffusion, annonce sans date live-lock-all.
    Zones confidentielles en rouge clair (2026-12-05) : couleur lue dans CONFIDENTIAL_STYLE (élément diffusion), sans annonce. */
 import type { HelpEntry } from '../../help/types';
 import { elementTourSteps, helpFromElements, type HelpElements } from '../../help/elements';
@@ -55,7 +57,7 @@ const elements: HelpElements = {
   diffusion: {
     title: 'Diffuser ou réserver',
     short: 'Réservez la description, choisissez les contenus partagés.',
-    text: `L'œil d'une ligne de la préparation (son auteur ou l'animateur) règle ce qui sera diffusé quand elle sera affichée : la description et chaque contenu (images, fichiers, liens…). Ce qui est décoché n'est pas copié dans l'espace de la séance : aucun participant ne peut le lire, ni dans la fenêtre, ni dans la fiche. Œil barré = diffusion partielle. Ce qui est confidentiel (réservé au présentateur) est en ${CONFIDENTIAL_STYLE.colorName}. La description réservée reste sous vos yeux, dans un encadré « Réservé au présentateur ». Par défaut, tout est diffusé ; un élément affiché depuis « Rechercher » diffuse tout, comme les sous-éléments révélés. Une « note du présentateur » (cadenas, ligne en ${CONFIDENTIAL_STYLE.colorName}, réglée à l'ajout ou dans l'œil) n'est jamais affichée :`
+    text: `L'œil d'une ligne de la préparation (son auteur ou l'animateur) règle ce qui sera diffusé quand elle sera affichée : la description et chaque contenu (images, fichiers, liens…). Ce qui est décoché n'est pas copié dans l'espace de la séance : aucun participant ne peut le lire, ni dans la fenêtre, ni dans la fiche. Œil barré = diffusion partielle. Ce qui est confidentiel (réservé au présentateur) est en ${CONFIDENTIAL_STYLE.colorName}. Ce qui est réservé de l'élément affiché reste sous vos yeux, dans un encadré « Réservé au présentateur » : la description et chaque contenu ont leur bouton « Diffuser », qui les publie aussitôt à tous, et « Tout diffuser » publie le reste. Par défaut, tout est diffusé — sauf si « Tout verrouiller » est coché dans la fenêtre d'ajout (réglage mémorisé) : les éléments ajoutés n'en diffusent alors rien tant que vous ne publiez pas en direct ; un élément affiché depuis « Rechercher » diffuse tout, comme les sous-éléments révélés. Une « note du présentateur » (cadenas, ligne en ${CONFIDENTIAL_STYLE.colorName}, réglée à l'ajout ou dans l'œil) n'est jamais affichée :`
       + ' son contenu vous apparaît dans cet encadré quand vous affichez l\'élément qui la suit ; dans son œil, vous pouvez cocher des contenus de la note (une image) montrés aux participants avec cet élément, le texte restant pour vous. Un même élément peut avoir plusieurs versions (« Ajouter une version »), chacune avec sa diffusion, résumée sous son titre (« Diffuse : … »). Les lignes sont en retrait sous leur élément parent.',
     target: '[data-tour="live-agenda-share"]',
     side: 'left',
@@ -64,6 +66,11 @@ const elements: HelpElements = {
       kind: 'new',
       text: 'Séances : l\'œil d\'une ligne de la préparation permet de réserver la description et de choisir les contenus diffusés ; un item peut être ajouté comme note du présentateur, jamais diffusée, ou en plusieurs versions (une image chacune, par exemple) ; la préparation est indentée selon les niveaux.',
       date: '2026-12-05',
+    }, {
+      id: 'live-lock-all',
+      kind: 'evolution',
+      text: 'Séances : « Tout verrouiller » ajoute les éléments à la préparation sans rien en diffuser ; en direct, vous publiez au fil de la présentation leur description et chacune de leurs images ou contenus.',
+      date: '2026-12-06',
     }, {
       id: 'live-note-shared-contents',
       kind: 'evolution',
@@ -102,7 +109,10 @@ export const help: HelpEntry = {
     addAgendaSearch: 'Cherchez un élément, en choisissant où chercher. « Ajouter » le place aussitôt à la fin de la préparation (sans ses sous-éléments) et vous en êtes le présentateur ; « Ajouter une version » ajoute de nouveau un élément déjà présent, juste après lui. Rien n\'est copié avant son affichage en séance.',
     addAgendaVersions: 'Après chaque ajout, choisissez ce que cette ligne diffusera (description, chaque image ou contenu). Pour présenter un même élément en plusieurs fois — une image, puis une autre, puis la description — ajoutez-le plusieurs fois avec « Ajouter une version » et cochez à chaque fois ce que la version montre.',
     addAgendaPresenterNote: 'Pour un item d\'introduction qui vous guide : il reste à sa place dans la préparation mais n\'est jamais affiché ni copié. Quand vous affichez l\'élément qui le suit, son contenu apparaît pour vous dans l\'encadré « Réservé au présentateur » ; « Voir » l\'ouvre à tout moment. Seuls l\'animateur et vous le voyez.',
-    noteSharedContents: 'Cochez les contenus (une image, par exemple) que les participants verront avec l\'élément qui suit la note, quand vous l\'afficherez. Le texte de la note reste pour vous seul. Aucun par défaut.',
+    publishPiece: 'Publier maintenant : ajouté à l\'élément affiché, tous les participants le voient aussitôt.',
+    publishAll: 'Publier tout ce qui reste réservé de l\'élément affiché (description et contenus) ; une confirmation est demandée.',
+    lockAll:'Cochée, chaque élément ajouté à la préparation arrive verrouillé : ni sa description ni ses images ou autres contenus ne sont diffusés. En direct, l\'encadré « Réservé au présentateur » vous les montre, chacun avec « Diffuser » pour le publier quand vous le décidez. L\'œil d\'une ligne règle encore sa diffusion à l\'avance. Réglage mémorisé.',
+    noteSharedContents:'Cochez les contenus (une image, par exemple) que les participants verront avec l\'élément qui suit la note, quand vous l\'afficherez. Le texte de la note reste pour vous seul. Aucun par défaut.',
     agendaShare:'Décochez ce que les participants ne doivent pas voir : ce qui est décoché ne sera pas copié dans l\'espace de la séance à l\'affichage (ni dans la fenêtre, ni dans la fiche). La description réservée reste visible pour vous dans un encadré « Réservé au présentateur ». Le réglage vaut pour le prochain affichage de la ligne.',
     addAgendaIntro: 'Ou cochez parmi les éléments d\'un espace, à tous les niveaux (la flèche déplie les sous-éléments ; cocher un élément coche tous ses sous-éléments) : choisissez la communauté puis l\'espace (par défaut, l\'espace de la séance ; tout espace que vous pouvez lire). Ceux qui ne sont pas encore dans la préparation sont cochés ; ceux qui y sont déjà sont décochés (les recocher les ajoute une seconde fois).',
   },

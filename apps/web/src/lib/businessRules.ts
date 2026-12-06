@@ -793,6 +793,13 @@ export const PAGE_BUSINESS_RULES: PageBusinessRule[] = [
     location: 'apps/api/src/utils/liveSessionStatus.ts, apps/api/src/routes/spaces.ts (withSidebarInfo), apps/web/src/components/Layout.tsx (SpaceTreeItem), apps/web/src/components/live/liveStyles.ts, apps/web/src/hooks/useLiveSession.ts',
   },
   {
+    id: 'live-session-lock-all',
+    page: 'Séances live (« Préparer la séance », « Ajouter à la préparation », menu d\'un élément, fenêtre en direct)',
+    trigger: 'Case « Tout verrouiller » cochée (mémorisée par navigateur) ; en direct, « Diffuser » / « Tout diffuser » dans l\'encadré réservé',
+    effect: 'Case cochée : toute ligne ajoutée à une préparation (création, ajout unitaire ou groupé, menu d\'un élément) arrive verrouillée — description réservée (shareDescription:false) et tous les contenus réservés, y compris ceux ajoutés plus tard à la source (hiddenContentIds [« * »]) ; l\'œil règle encore la diffusion à l\'avance. En direct, l\'animateur ou un présentateur (lisant l\'espace source) voit dans l\'encadré réservé la description et chaque contenu non diffusés de l\'élément affiché : « Diffuser » publie une pièce aussitôt, « Tout diffuser » le reste après confirmation. La pièce est recopiée dans la copie (fichiers dupliqués), l\'élément réaffiché à tous, et la ligne de préparation mise à jour (diffusée aux affichages suivants). Un affichage libre (« Rechercher ») ne réserve rien.',
+    location: 'apps/web/src/components/live/lockAll.ts, LockAllToggle.tsx, PrivateNotes.tsx, AgendaShareDialog.tsx ; packages/shared/src/types/liveSession.ts (ALL_CONTENTS_HIDDEN, isContentHidden) ; apps/api/src/routes/live-sessions.ts (lockAll à la création / l\'ajout, GET /:id/private-notes, POST /:id/publish), utils/sessionCopy.ts (publishReserved), utils/itemContentCopy.ts',
+  },
+  {
     id: 'live-session-agenda-versions',
     page: 'Séances live (fenêtre « Ajouter à la préparation », préparation)',
     trigger: 'Ajout par la recherche d\'un item déjà présent dans la préparation (« Ajouter une version »)',

@@ -10,6 +10,9 @@ _(aucun lot en attente)_
 
 ## EN COURS
 
+- 2026-12-06 — MEP : 2 lots (Sentry : toutes les réponses 5xx de l'API remontées ; séances : « Tout verrouiller » à l'ajout + diffusion pièce par pièce en direct, annonce datée). Pas de schéma. Typecheck OK, TNR 3453/3453. À constater : arrivée d'un événement dans Sentry.
+- 2026-12-06 — Séances : « Tout verrouiller » + diffusion pièce par pièce en direct (remplace « Réserver les descriptions ») : inscrit PRÊT POUR MEP, NON COMMITÉ.
+
 - 2026-12-06 — MEP : carte mentale, déplacement à la main gardé jusqu'à « Remettre en place » (annonce datée). Typecheck OK, TNR 3442/3443 (item-contents instable sous charge, 27/27 seul). NON VÉRIFIÉ À L'ÉCRAN (ni ce lot ni le radial unique).
 - 2026-12-06 — MindMap : déplacement à la main gardé jusqu'à « Remettre en place » : inscrit PRÊT POUR MEP, NON COMMITÉ, non vérifié à l'écran.
 

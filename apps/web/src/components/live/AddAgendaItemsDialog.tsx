@@ -19,6 +19,8 @@
  * dans la préparation garde un bouton « Ajouter une version » (l'API l'insère après sa dernière version) ; case
  * « Choisir ce qui est diffusé » (cochée par défaut, sans objet pour une note) : chaque ajout par la recherche ouvre
  * AgendaShareDialog sur la ligne créée. Hint addAgendaVersions.
+ * Case « Tout verrouiller » (LockAllToggle, 2026-12-06, mémorisée) : lignes ajoutées sans description ni contenu
+ * diffusés, à publier en direct pièce par pièce (appliqué dans useLiveSession).
  * Dans les deux cas, l'utilisateur est le présentateur des lignes ajoutées. Annuler : la liste cochée n'est pas ajoutée.
  * Props : state (séance : espace parent, préparation actuelle), live (handle useLiveSession), onClose.
  * La liste des items est relue à chaque ouverture et à chaque changement d'espace (refetchOnMount) : c'est l'intérêt
@@ -39,6 +41,7 @@ import type { LiveSessionHandle } from '../../hooks/useLiveSession';
 import { PAGE_HELP } from '../../help/pageHelp';
 import { AgendaChoiceList } from './AgendaChoiceList';
 import { AgendaShareDialog } from './AgendaShareDialog';
+import { LockAllToggle } from './LockAllToggle';
 import { CONFIDENTIAL_STYLE } from './liveStyles';
 import { buildAgendaChoices, defaultSelection, toAgendaPayload, type AgendaSelection } from './initialAgenda';
 
@@ -123,6 +126,8 @@ export function AddAgendaItemsDialog({ state, live, onClose }: Props) {
   return (
     <Modal isOpen onClose={onClose} title="Ajouter à la préparation" devName="AddAgendaItemsDialog">
       <p className="text-sm text-muted-foreground mb-3">{hints?.addAgendaSearch}</p>
+      {/* Descriptions réservées dès l'ajout (2026-12-06) : préférence mémorisée, vaut pour tous les ajouts */}
+      <LockAllToggle />
       {/* Note du présentateur (2026-12-05) : vaut pour les deux moyens d'ajout ci-dessous */}
       <label data-tour="live-add-presenter-note" className={`mb-3 flex items-start gap-2 p-2 text-sm ${CONFIDENTIAL_STYLE.box}`}>
         <input type="checkbox" className="mt-0.5" checked={presenterNote} onChange={(e) => setPresenterNote(e.target.checked)} />
