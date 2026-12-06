@@ -6,6 +6,9 @@
    sous-sous-espace est une branche de son espace parent, après ses éléments). La première branche part du haut, sens horaire.
    - mindmapLayoutTree : arbre unique (éléments + nœuds child-space-<id>), branches repliées sans enfants
    - computeMindmapPositions : centres des nœuds (radialLayout, cercle complet)
+   - applyManualOffsets : décalages donnés à la main (demande Thomas 2026-12-06, pour réfléchir aux relations) — un nœud
+     lâché hors d'une cible garde son décalage par rapport à sa place calculée, et sa branche le suit ; gardés dans le
+     navigateur par la vue jusqu'à « Remettre en place ». Seule exception à la règle unique, toujours relative au calcul.
    - calculateLayout / buildPortalNodesAndEdges : nœuds et arêtes React Flow aux positions données
    - radialLayout est aussi utilisé par la Loupe (loupe-scene.ts) : ne pas changer sa signature. */
 import { matchesCriteria, matchesStatus, matchesType } from '../../lib/itemHighlight';
@@ -157,6 +160,31 @@ export function computeMindmapPositions(roots: LayoutNode[]): Map<string, { x: n
   return radialLayout(roots, n => n.children, { x: 0, y: 0 }, Math.PI / 2, 2 * Math.PI);
 }
 
+/** Décalage donné à la main à un nœud, par rapport à sa place calculée. */
+export type ManualOffsets = Record<string, { dx: number; dy: number }>;
+
+/**
+ * Applique les décalages manuels : un nœud décalé l'est avec toute sa branche (les décalages d'un parent et de ses
+ * enfants s'additionnent). Un décalage d'un nœud absent (masqué, supprimé) est sans effet.
+ */
+export function applyManualOffsets(
+  roots: LayoutNode[],
+  positions: Map<string, { x: number; y: number }>,
+  offsets: ManualOffsets | undefined,
+): Map<string, { x: number; y: number }> {
+  if (!offsets || Object.keys(offsets).length === 0) return positions;
+  const out = new Map(positions);
+  const walk = (node: LayoutNode, inherited: { dx: number; dy: number }) => {
+    const own = offsets[node.id];
+    const d = own ? { dx: inherited.dx + own.dx, dy: inherited.dy + own.dy } : inherited;
+    const p = positions.get(node.id);
+    if (p && (d.dx !== 0 || d.dy !== 0)) out.set(node.id, { x: p.x + d.dx, y: p.y + d.dy });
+    node.children.forEach(child => walk(child, d));
+  };
+  roots.forEach(root => walk(root, { dx: 0, dy: 0 }));
+  return out;
+}
+
 const topLeft = (center: { x: number; y: number }) => ({ x: center.x - NODE_HALF.x, y: center.y - NODE_HALF.y });
 
 // Helper: get best edge handles from dx/dy between two positions
@@ -189,8 +217,8 @@ export interface MindMapCallbacks {
   onAbsorbChildren?: (id: string) => void;
   onSplitDescription?: (id: string) => void;
   onOpenInNewTab?: (id: string) => void;
-  /** Fin d'un glisser par la poignée hors de la barre latérale : le nœud revient à sa place calculée. */
-  onDragRelease?: (id: string) => void;
+  /** Fin d'un glisser par la poignée hors de la barre latérale : le nœud garde ce déplacement (delta en coordonnées de la carte). */
+  onDragRelease?: (id: string, delta: { dx: number; dy: number }) => void;
 }
 
 const NODE_CALLBACK_KEYS = [
@@ -535,6 +563,8 @@ export interface MindmapGraphInput {
   portalSpaceNames: Map<string, string>;
   portals: PortalState[];
   removePortal: (id: string) => void;
+  /** Décalages donnés à la main (applyManualOffsets) ; absent = carte calculée seule. */
+  offsets?: ManualOffsets;
 }
 
 /**
@@ -542,10 +572,11 @@ export interface MindmapGraphInput {
  * Fonction pure : la vue l'appelle à chaque changement de structure, de repli ou d'affichage.
  */
 export function buildMindmapGraph(input: MindmapGraphInput): { nodes: Node[]; treeEdges: Edge[]; relationEdges: Edge[] } {
-  const { tree, items, statuses, collapsedIds, spaceName, totalItemCount, callbacks, options, childSpaces, portalItemsBySpace, communitySpaces, portalSpaceNames, portals, removePortal } = input;
+  const { tree, items, statuses, collapsedIds, spaceName, totalItemCount, callbacks, options, childSpaces, portalItemsBySpace, communitySpaces, portalSpaceNames, portals, removePortal, offsets } = input;
   const spaces = displayedSpaceList(childSpaces, portalItemsBySpace, communitySpaces);
   const portalTrees = new Map(spaces.map(s => [s.id, buildTree(portalItemsBySpace.get(s.id) ?? [])]));
-  const positions = computeMindmapPositions(mindmapLayoutTree(tree, collapsedIds, spaces, portalTrees));
+  const layoutRoots = mindmapLayoutTree(tree, collapsedIds, spaces, portalTrees);
+  const positions = applyManualOffsets(layoutRoots, computeMindmapPositions(layoutRoots), offsets);
 
   const { nodes, edges, relationEdges } = calculateLayout(tree, items, statuses, collapsedIds, spaceName, totalItemCount, callbacks, options, positions);
   const { portalNodes, portalEdges, portalRelationEdges } = buildPortalNodesAndEdges({

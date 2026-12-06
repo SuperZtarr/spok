@@ -10,6 +10,9 @@ _(aucun lot en attente)_
 
 ## EN COURS
 
+- 2026-12-06 — MEP : carte mentale, déplacement à la main gardé jusqu'à « Remettre en place » (annonce datée). Typecheck OK, TNR 3442/3443 (item-contents instable sous charge, 27/27 seul). NON VÉRIFIÉ À L'ÉCRAN (ni ce lot ni le radial unique).
+- 2026-12-06 — MindMap : déplacement à la main gardé jusqu'à « Remettre en place » : inscrit PRÊT POUR MEP, NON COMMITÉ, non vérifié à l'écran.
+
 - 2026-12-06 — MEP : 3 lots (séances : zones confidentielles en rouge clair ; carte mentale : disposition radiale unique, épingles et « Réorganiser » retirés ; carte mentale : libellé du statut retiré des vignettes). Annonce mindmap-radial-unique datée. Typecheck OK, TNR 3440/3440. Carte mentale NON VÉRIFIÉE À L'ÉCRAN par sa session.
 - 2026-12-06 — MindMap : radial unique (carte recalculée en entier, glissement, plus de positions/épingle/Réorganiser) : inscrit PRÊT POUR MEP, NON COMMITÉ, non vérifié à l'écran.
 - 2026-12-05 — MindMap : libellé du statut retiré des vignettes : inscrit PRÊT POUR MEP, NON COMMITÉ.

@@ -5,7 +5,7 @@
  * Le nœud n'en est que le cadre (zone fragile, ne pas y toucher sans vérifier les arêtes) : fond = statut, bordure =
  * priorité, poignées, dépli, menu ⋮, largeur 90-260 px.
  * Radial unique (2026-12-06) : plus d'épingle ni de « Réorganiser les enfants » — la carte place tout. La poignée de
- * glisser sert à déposer sur un espace de la barre latérale ; lâchée ailleurs, onDragRelease remet le nœud à sa place.
+ * glisser sert à déposer sur un espace de la barre latérale ; lâchée ailleurs, onDragRelease garde le déplacement (décalage).
  * « Ajouter un portail » bleu : famille « ajouter » de constants/actionColors (décision Thomas 2026-12-04).
  */
 import { useRef, useContext } from 'react';
@@ -64,7 +64,7 @@ export interface MindMapNodeProps {
     isSearchMatch: boolean;
     isDropTarget: boolean;
     canEdit: boolean;
-    onDragRelease?: (id: string) => void;
+    onDragRelease?: (id: string, delta: { dx: number; dy: number }) => void;
     isPortal: boolean;
     portalSpaceName?: string;
   };
@@ -137,15 +137,16 @@ export function MindMapNode({ data }: MindMapNodeProps) {
           }}
           onDragEnd={(e) => {
             const pos = lastPosRef.current;
+            const start = dragStartRef.current;
             dragStartRef.current = null;
             lastPosRef.current = null;
             if (!pos) return;
-            // Lâché sur la sidebar → le drop HTML5 a géré le déplacement ; ailleurs → le nœud revient à sa place calculée
+            // Lâché sur la sidebar → le drop HTML5 a géré le déplacement ; ailleurs → le nœud garde ce déplacement
             const dragCancelled = !Number.isFinite(e.clientX) || !Number.isFinite(e.clientY) || (e.clientX === 0 && e.clientY === 0);
             const isOnSidebar = !dragCancelled &&
               document.elementsFromPoint(e.clientX, e.clientY).some(el => !!(el as HTMLElement).dataset?.sidebarSpaceId);
-            if (!isOnSidebar) {
-              onDragRelease?.(item.id);
+            if (!isOnSidebar && start) {
+              onDragRelease?.(item.id, { dx: pos.x - start.nodeX, dy: pos.y - start.nodeY });
             }
           }}
         >

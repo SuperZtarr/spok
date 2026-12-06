@@ -111,6 +111,42 @@ describe('calcul unique de la carte', () => {
   });
 });
 
+describe('déplacements faits à la main (applyManualOffsets)', () => {
+  const items = [item('a', null, 0), item('a1', 'a', 0), item('a2', 'a', 1), item('b', null, 1)];
+  const withOffsets = (offsets: Record<string, { dx: number; dy: number }>) => {
+    const own = items.filter(i => i.spaceId === 's');
+    return buildMindmapGraph({
+      tree: buildTree(own), items, statuses: DEFAULT_REFERENTIELS.statuses, collapsedIds: new Set(),
+      spaceName: 'E', totalItemCount: items.length, callbacks: makeCallbacks(noop),
+      options: { hasPortalSupport: false, statusOptions: [], currentSpaceId: 's' },
+      childSpaces: [], portalItemsBySpace: new Map(), communitySpaces: [], portalSpaceNames: new Map(),
+      portals: [], removePortal: noop, offsets,
+    });
+  };
+  const base = graph(items);
+
+  it('un nœud déplacé garde son écart, sa branche le suit, le reste ne bouge pas', () => {
+    const g = withOffsets({ a: { dx: 100, dy: -50 } });
+    for (const id of ['a', 'a1', 'a2']) {
+      expect(posOf(g, id).x).toBeCloseTo(posOf(base, id).x + 100);
+      expect(posOf(g, id).y).toBeCloseTo(posOf(base, id).y - 50);
+    }
+    expect(posOf(g, 'b')).toEqual(posOf(base, 'b'));
+  });
+
+  it('les écarts d\'un parent et d\'un enfant s\'additionnent', () => {
+    const g = withOffsets({ a: { dx: 100, dy: 0 }, a1: { dx: 0, dy: 30 } });
+    expect(posOf(g, 'a1').x).toBeCloseTo(posOf(base, 'a1').x + 100);
+    expect(posOf(g, 'a1').y).toBeCloseTo(posOf(base, 'a1').y + 30);
+    expect(posOf(g, 'a2').y).toBeCloseTo(posOf(base, 'a2').y);
+  });
+
+  it('écart d\'un élément absent (supprimé, masqué) : sans effet', () => {
+    const g = withOffsets({ disparu: { dx: 500, dy: 500 } });
+    expect(g.nodes.map(n => n.position)).toEqual(base.nodes.map(n => n.position));
+  });
+});
+
 describe('withCurrentCallbacks', () => {
   it('remplace une action périmée (bug : onDelete comptait les enfants sur une liste ancienne)', () => {
     const oldDelete = () => {};

@@ -7,8 +7,11 @@
  * de focus, de sous-espaces ou de portails ; les nœuds glissent de leur ancienne place vers la nouvelle (applyGraph,
  * ANIM_MS, sans animation si l'utilisateur réduit les animations). Aucune position n'est enregistrée : les anciennes clés
  * localStorage (positions, épingles) sont effacées à l'ouverture. Plus de « Réorganiser », d'épingle ni de place libre.
- * Glisser un nœud sert à le déposer (sur un nœud, un sous-espace, l'espace central ou la barre latérale) ; lâché ailleurs,
- * il change seulement son ordre parmi ses frères (selon l'angle) puis revient à sa place calculée (relayout).
+ * Glisser un nœud : déposé sur une cible (nœud, sous-espace, espace central, barre latérale) il y est rangé ; lâché ailleurs,
+ * il garde ce déplacement avec sa branche (demande Thomas 2026-12-06 : poser des éléments à part pour réfléchir aux
+ * relations). Décalage par rapport à la place calculée (manualOffsets, applyManualOffsets), gardé dans ce navigateur
+ * (mindmap-offsets-<espace>) jusqu'à « Remettre en place » (bouton visible seulement s'il y a un décalage). L'espace
+ * central et les portails manuels reviennent toujours à leur place.
  * Changement de contenu seul : data patchées en place ; relations seules : arêtes seules (diffRelations).
  * Espaces affichés (2026-11-11) : tous les sous-espaces descendants de l'espace courant, à toute profondeur (childSpaces),
  * chacun relié au nœud de son parent. Bouton « Sous-espaces » (2026-12-03, cmx7c9fnw006b6tl9wi8oe0nz) : les masque avec
@@ -60,7 +63,8 @@ import '@xyflow/react/dist/style.css';
 import type { ItemWithRelations, SpaceReferentiels, SpaceWithRole } from '@spok/shared';
 import { SidebarDropContext } from '../Layout';
 import { DEFAULT_REFERENTIELS } from '@spok/shared';
-import { ChevronRight, FolderOpen, FolderTree, ExternalLink, Link2, Maximize2, Share2 } from 'lucide-react';
+import { ChevronRight, FolderOpen, FolderTree, ExternalLink, Link2, Maximize2, RotateCcw, Share2 } from 'lucide-react';
+import { ACTION_BUTTON_CLASS } from '../../constants/actionColors';
 import { ViewToggle } from '../ui/ViewToggle';
 import { FitViewButton } from '../ui/FitViewButton';
 import { ViewHelpButton } from '../ViewHelpButton';
@@ -85,7 +89,7 @@ import {
   getContrastTextColor,
 } from './mindmap-utils';
 import { nodeTypes } from './mindmap-nodes';
-import { SPACE_NODE_ID, buildMindmapGraph, buildRelationEdge, withCurrentCallbacks, type MindMapCallbacks, type MindMapLayoutOptions } from './mindmap-layout';
+import { SPACE_NODE_ID, buildMindmapGraph, buildRelationEdge, withCurrentCallbacks, type ManualOffsets, type MindMapCallbacks, type MindMapLayoutOptions } from './mindmap-layout';
 
 const OPENING_FIT_MS = 5000; // durée après l'ouverture pendant laquelle l'arrivée de nœuds recadre la carte
 const ANIM_MS = 300; // durée du glissement des nœuds vers leur nouvelle place
@@ -173,7 +177,6 @@ function MindMapViewInner({
   onAbsorbChildren,
   onSplitDescription,
   onOpen, onOpenInNewTab,
-  onReorder,
   referentiels,
   canEdit,
   canEditItem,
@@ -264,6 +267,39 @@ function MindMapViewInner({
       localStorage.removeItem(`mindmap-pinned-${spaceId}`);
     } catch { /* ignore */ }
   }, [spaceId]);
+
+  // Décalages donnés à la main (lâcher hors d'une cible), par espace, jusqu'à « Remettre en place ».
+  // Ref lue par buildGraph au moment du calcul ; hasOffsets ne sert qu'à afficher le bouton.
+  const offsetsStorageKey = spaceId ? `mindmap-offsets-${spaceId}` : null;
+  const offsetsRef = useRef<ManualOffsets>({});
+  const [hasOffsets, setHasOffsets] = useState(false);
+  useEffect(() => {
+    let loaded: ManualOffsets = {};
+    try { if (offsetsStorageKey) loaded = JSON.parse(localStorage.getItem(offsetsStorageKey) || '{}'); } catch { loaded = {}; }
+    offsetsRef.current = loaded;
+    setHasOffsets(Object.keys(loaded).length > 0);
+  }, [offsetsStorageKey]);
+  const storeOffsets = useCallback((next: ManualOffsets) => {
+    offsetsRef.current = next;
+    setHasOffsets(Object.keys(next).length > 0);
+    if (!offsetsStorageKey) return;
+    try {
+      if (Object.keys(next).length === 0) localStorage.removeItem(offsetsStorageKey);
+      else localStorage.setItem(offsetsStorageKey, JSON.stringify(next));
+    } catch { /* ignore */ }
+  }, [offsetsStorageKey]);
+  /** Ajoute un déplacement au décalage d'un nœud (sa branche suit). */
+  const addOffset = useCallback((id: string, delta: { dx: number; dy: number }) => {
+    if (Math.abs(delta.dx) < 1 && Math.abs(delta.dy) < 1) return;
+    const prev = offsetsRef.current[id] ?? { dx: 0, dy: 0 };
+    storeOffsets({ ...offsetsRef.current, [id]: { dx: prev.dx + delta.dx, dy: prev.dy + delta.dy } });
+  }, [storeOffsets]);
+  /** Oublie le décalage d'un nœud rangé ailleurs (dépôt sur une cible). */
+  const dropOffset = useCallback((id: string) => {
+    if (!offsetsRef.current[id]) return;
+    const { [id]: _removed, ...rest } = offsetsRef.current;
+    storeOffsets(rest);
+  }, [storeOffsets]);
 
   // Portals state
   const [portals, setPortals] = useState<PortalState[]>([]);
@@ -400,9 +436,14 @@ function MindMapViewInner({
   }, []);
 
   const dragDescendants = useRef<{ ids: string[]; offsets: Map<string, { dx: number; dy: number }>; startPos: { x: number; y: number } } | null>(null);
-  // Remet la carte à ses places calculées (fin d'un glisser) — closure courante, comme exigé par les callbacks des nœuds
+  const dragStartPos = useRef<{ x: number; y: number } | null>(null);
+  // Recalcule et pose la carte (fin d'un glisser, Remettre en place) — closure courante, comme exigé par les callbacks des nœuds
   const relayoutRef = useRef<() => void>(() => {});
-  const handleDragRelease = useCallback(() => relayoutRef.current(), []);
+  // Poignée lâchée hors de la barre latérale : le nœud garde ce déplacement
+  const handleDragRelease = useCallback((id: string, delta: { dx: number; dy: number }) => {
+    addOffset(id, delta);
+    relayoutRef.current();
+  }, [addOffset]);
 
   // Build callbacks and options objects for layout functions
   const layoutCallbacks: MindMapCallbacks = useMemo(() => ({
@@ -430,6 +471,7 @@ function MindMapViewInner({
     childSpaces: focusedProjectId ? [] : childSpaces,
     portalItemsBySpace: focusedProjectId ? emptyPortalItems : portalItemsBySpace,
     communitySpaces, portalSpaceNames, portals, removePortal,
+    offsets: focusedProjectId ? undefined : offsetsRef.current,
   }), [tree, items, statuses, collapsedIds, displayName, layoutCallbacks, layoutOptions, focusedProjectId, childSpaces, emptyPortalItems, portalItemsBySpace, communitySpaces, portalSpaceNames, portals, removePortal]);
 
   const [nodes, setNodes, onNodesChangeBase] = useNodesState<Node>([]);
@@ -479,6 +521,12 @@ function MindMapViewInner({
   useEffect(() => () => { if (animFrameRef.current !== null) cancelAnimationFrame(animFrameRef.current); }, []);
 
   relayoutRef.current = () => applyGraph(buildGraph(), true);
+
+  // « Remettre en place » : oublie tous les décalages, la carte reprend sa disposition calculée
+  const resetOffsets = useCallback(() => {
+    storeOffsets({});
+    relayoutRef.current();
+  }, [storeOffsets]);
 
   // Actions des nœuds toujours à jour : les nœuds existants ne sont plus reconstruits (layout
   // incrémental) et gardaient les callbacks de leur construction — ex. onDelete comptant les enfants
@@ -704,6 +752,8 @@ function MindMapViewInner({
   // Handle node drag start
   const onNodeDragStart = useCallback(
     (_event: React.MouseEvent, draggedNode: Node) => {
+      // Place au début du glisser : le déplacement gardé au lâcher est mesuré depuis elle
+      dragStartPos.current = getAbsolutePositions(getNodes()).get(draggedNode.id) ?? null;
       if (draggedNode.id === '__space__') return;
 
       // Portal child-space node: drag all its portal items along
@@ -815,6 +865,8 @@ function MindMapViewInner({
           if (sourceSpaceId !== targetSidebarSpaceId) {
             onMoveToSpaceDirect?.(draggedNode.id, sourceSpaceId, targetSidebarSpaceId);
           }
+          dropOffset(draggedNode.id);
+          dragStartPos.current = null;
           dragDescendants.current = null;
           setDropTargetId(null);
           relayoutRef.current();
@@ -822,7 +874,22 @@ function MindMapViewInner({
         }
       }
 
-      // Espace central ou nœud de sous-espace : aucune position n'est gardée, il revient à sa place
+      // Déplacement depuis le début du glisser (nœud et branche gardent ce décalage s'il est lâché hors d'une cible)
+      const startPos = dragStartPos.current;
+      dragStartPos.current = null;
+      const endPos = getAbsolutePositions(getNodes()).get(draggedNode.id);
+      const moved = startPos && endPos ? { dx: endPos.x - startPos.x, dy: endPos.y - startPos.y } : null;
+
+      // Nœud de sous-espace lâché : il garde son déplacement avec ses éléments (pas de dépôt pour lui)
+      if (draggedNode.id.startsWith('child-space-')) {
+        if (moved) addOffset(draggedNode.id, moved);
+        dragDescendants.current = null;
+        setDropTargetId(null);
+        relayoutRef.current();
+        return;
+      }
+
+      // Espace central ou portail manuel : aucune position n'est gardée, il revient à sa place
       if (draggedNode.id === '__space__' || draggedNode.type === 'portal') {
         dragDescendants.current = null;
         setDropTargetId(null);
@@ -848,6 +915,7 @@ function MindMapViewInner({
           } else {
             onMoveToSpaceDirect(draggedNode.id, sourceSpaceId, targetSpaceId);
           }
+          dropOffset(draggedNode.id);
           dragDescendants.current = null;
           setDropTargetId(null);
           relayoutRef.current();
@@ -856,9 +924,10 @@ function MindMapViewInner({
       }
 
       // Reparentage : le nœud revient d'abord à sa place (dépôt refusé ou confirmation annulée), puis la carte entière se
-      // recalcule quand les éléments reviennent du serveur.
+      // recalcule quand les éléments reviennent du serveur. Son décalage manuel est oublié : il est rangé ailleurs.
       const target = intersecting.find(n => n.type !== 'portal' && n.id !== draggedNode.id);
       if (target && onMove && canEdit !== false) {
+        dropOffset(draggedNode.id);
         if (target.id === '__space__') {
           const draggedItem = items.find(i => i.id === draggedNode.id);
           // Élément d'un sous-espace : il part à la racine de l'espace courant (comme un dépôt sur un nœud de sous-espace)
@@ -881,35 +950,15 @@ function MindMapViewInner({
             else onMove(draggedNode.id, target.id, 0);
           }
         }
-      } else if (onReorder && canEdit !== false) {
-        // Lâché ailleurs : nouvel ordre parmi ses frères du même espace, lu sur l'anneau — angle autour du centre de la
-        // carte, compté depuis le haut dans le sens horaire (sens du placement, mindmap-layout). La carte recalculée
-        // le pose ensuite à sa nouvelle place.
-        const absPositions = getAbsolutePositions(getNodes());
-        const draggedItem = items.find(i => i.id === draggedNode.id);
-        if (draggedItem) {
-          const parentId = draggedItem.parentId || null;
-          const siblings = items.filter(i => (i.parentId || null) === parentId && i.spaceId === draggedItem.spaceId);
-          if (siblings.length >= 2) {
-            const ringAngle = (id: string) => {
-              const p = absPositions.get(id);
-              if (!p) return Infinity;
-              const a = Math.atan2(p.y + 20, p.x + 75) + Math.PI / 2; // centre du nœud ; 0 = haut
-              return ((a % (2 * Math.PI)) + 2 * Math.PI) % (2 * Math.PI);
-            };
-            const currentOrder = [...siblings].sort((a, b) => (a.position ?? 0) - (b.position ?? 0)).map(s => s.id);
-            const newOrder = [...currentOrder].sort((a, b) => ringAngle(a) - ringAngle(b));
-            if (newOrder.some((id, i) => id !== currentOrder[i])) {
-              onReorder(draggedItem.spaceId, [{ parentId, itemIds: newOrder }]);
-            }
-          }
-        }
+      } else if (moved) {
+        // Lâché hors d'une cible : il garde ce déplacement avec sa branche, jusqu'à « Remettre en place »
+        addOffset(draggedNode.id, moved);
       }
       dragDescendants.current = null;
       setDropTargetId(null);
       relayoutRef.current();
     },
-    [getIntersectingNodes, getNodes, onMove, onMoveToSpaceDirect, onMoveUnderItem, items, spaceId, portals, canEdit, onReorder, getSidebarSpaceAtPoint, setSidebarDropTargetId]
+    [getIntersectingNodes, getNodes, onMove, onMoveToSpaceDirect, onMoveUnderItem, items, spaceId, portals, canEdit, getSidebarSpaceAtPoint, setSidebarDropTargetId, addOffset, dropOffset]
   );
 
   // Get all node IDs that have children
@@ -1020,6 +1069,20 @@ function MindMapViewInner({
           isCollapsed={collapsedIds.size > 0}
           onToggle={() => collapsedIds.size > 0 ? expandAll() : collapseAll()}
         />
+        {hasOffsets && (
+          <HelpHint text={MH.remettre}>
+            <button
+              type="button"
+              onClick={resetOffsets}
+              data-tour="mindmap-remettre"
+              aria-label="Remettre en place"
+              className={ACTION_BUTTON_CLASS.reorganize}
+            >
+              <RotateCcw className="w-3.5 h-3.5" />
+              <span className="hidden sm:inline vh-label">Remettre en place</span>
+            </button>
+          </HelpHint>
+        )}
         <ViewToggle
           checked={showRelations}
           onChange={setShowRelations}
