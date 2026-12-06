@@ -222,6 +222,16 @@ async function buildApp() {
   app.setErrorHandler((error, request, reply) => {
     app.log.error(error);
 
+    // Toute réponse 5xx part à Sentry, quelle que soit la branche (Prisma connue, statusCode posé, inconnue).
+    // Les 4xx attendues (validation, droits, introuvable) n'y vont pas. Avant le 2026-12-06, seules les erreurs
+    // « inconnues » étaient envoyées : une 500 Prisma ou une erreur portant statusCode 500 passait inaperçue.
+    const reportServerError = (statusCode: number) => {
+      if (statusCode < 500 || !process.env.SENTRY_DSN) return;
+      Sentry.captureException(error, {
+        extra: { method: request.method, url: request.url, statusCode, userId: (request as any).user?.userId },
+      });
+    };
+
     // Erreurs de validation Zod
     if (error instanceof ZodError) {
       const formatted = formatZodError(error);
@@ -238,6 +248,7 @@ async function buildApp() {
     // Erreurs Prisma connues
     if (error instanceof Prisma.PrismaClientKnownRequestError) {
       const formatted = formatPrismaError(error);
+      reportServerError(formatted.statusCode);
       return reply.status(formatted.statusCode).send({
         statusCode: formatted.statusCode,
         error: 'Database Error',
@@ -258,6 +269,7 @@ async function buildApp() {
 
     // Erreurs Fastify (via @fastify/sensible)
     if ('statusCode' in error && typeof error.statusCode === 'number') {
+      reportServerError(error.statusCode);
       return reply.status(error.statusCode).send({
         statusCode: error.statusCode,
         error: error.name || 'Error',
@@ -266,12 +278,8 @@ async function buildApp() {
       });
     }
 
-    // Erreur inconnue → remontée à Sentry (les 4xx attendues ci-dessus n'y vont pas)
-    if (process.env.SENTRY_DSN) {
-      Sentry.captureException(error, {
-        extra: { method: request.method, url: request.url, userId: (request as any).user?.userId },
-      });
-    }
+    // Erreur inconnue → 500, remontée à Sentry
+    reportServerError(500);
     const statusCode = 500;
     const message =
       process.env.NODE_ENV === 'development'
