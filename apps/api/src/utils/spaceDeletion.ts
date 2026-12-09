@@ -14,9 +14,14 @@
  * - Éléments supprimés (2026-11-26) : leurs contenus et données sécurisées sont sauvegardés dans l'audit (restauration
  *   complète, comme la suppression d'un élément seul) ; leurs fichiers sont relevés dans ctx.released et la route les
  *   confie à la corbeille du stockage APRÈS la transaction (releaseDeletedFiles, utils/storageTrash.ts).
+ * - Liens sauvegardés aussi (bug cmxax2ua500ngdrrwpyde9o2u, 2026-12-09) : chaque relation a sa propre entrée DELETE
+ *   dans le lot ; tags, réf. externes, contributions, Question, blocs d'Article et canevas dans before.links de
+ *   l'élément ; membres et tags propres dans before de l'espace (utils/itemLinksBackup.ts). Recréés par
+ *   « Restaurer le batch » (routes/admin/auditLogs.ts).
  */
 import type { PrismaClient, Prisma } from '@spok/database';
-import { createAuditLog, createAuditLogs, serializeItemForAudit, serializeSpaceForAudit, serializeCommunityForAudit } from './audit.js';
+import { createAuditLog, createAuditLogs, serializeItemForAudit, serializeRelationForAudit, serializeSpaceForAudit, serializeCommunityForAudit } from './audit.js';
+import { snapshotItemLinks, snapshotSpaceExtras } from './itemLinksBackup.js';
 import { snapshotItemContents } from './itemContentCopy.js';
 import { snapshotItemSecrets } from './itemSecrets.js';
 import { itemFileUrls, trashUnusedFiles, type ReleasedFiles } from './storageTrash.js';
@@ -61,11 +66,25 @@ async function deleteItemsOfSpaces(db: Db, spaceIds: string[], ctx: DeletionCont
   const items = await db.item.findMany({ where: { spaceId: { in: spaceIds } } });
   if (items.length === 0) return;
   const itemIds = items.map((i) => i.id);
+  // Contenus, données sécurisées et liens (tags, réf. externes, contributions, Question, blocs, canevas) sauvegardés
+  // dans l'audit AVANT toute suppression : un élément restauré après la suppression de son espace revient complet
+  // (2026-11-26 ; liens : bug cmxax2ua500ngdrrwpyde9o2u, 2026-12-09)
+  const relations = await db.itemRelation.findMany({ where: { OR: [{ fromItemId: { in: itemIds } }, { toItemId: { in: itemIds } }] } });
+  const [contents, secrets, links] = await Promise.all([
+    snapshotItemContents(db, itemIds), snapshotItemSecrets(db, itemIds), snapshotItemLinks(db, items as unknown as Record<string, unknown>[]),
+  ]);
   await db.contribution.deleteMany({ where: { itemId: { in: itemIds } } });
   await db.itemRelation.deleteMany({ where: { OR: [{ fromItemId: { in: itemIds } }, { toItemId: { in: itemIds } }] } });
-  // Contenus et données sécurisées sauvegardés dans l'audit avant la cascade, comme pour un élément seul (2026-11-26) :
-  // un élément restauré après la suppression de son espace revient complet
-  const [contents, secrets] = await Promise.all([snapshotItemContents(db, itemIds), snapshotItemSecrets(db, itemIds)]);
+  const spaceOfItem = new Map(items.map((i) => [i.id, i.spaceId]));
+  await createAuditLogs(db, relations.map((rel) => ({
+    action: 'DELETE' as const,
+    entity: 'ItemRelation' as const,
+    entityId: rel.id,
+    userId: ctx.userId,
+    spaceId: spaceOfItem.get(rel.fromItemId) ?? spaceOfItem.get(rel.toItemId) ?? null,
+    batchId: ctx.batchId,
+    changes: { before: serializeRelationForAudit(rel as unknown as Record<string, unknown>) },
+  })));
   await createAuditLogs(db, items.map((item) => ({
     action: 'DELETE' as const,
     entity: 'Item' as const,
@@ -78,6 +97,7 @@ async function deleteItemsOfSpaces(db: Db, spaceIds: string[], ctx: DeletionCont
         ...serializeItemForAudit(item as unknown as Record<string, unknown>),
         contents: contents.get(item.id) ?? [],
         secrets: secrets.get(item.id) ?? [],
+        links: links.get(item.id),
       },
     },
   })));
@@ -90,6 +110,8 @@ async function deleteItemsOfSpaces(db: Db, spaceIds: string[], ctx: DeletionCont
 
 /** Membres, audit puis suppression d'un espace (ses items doivent déjà être supprimés). */
 async function deleteSpaceRow(db: Db, space: { id: string } & Record<string, unknown>, ctx: DeletionContext): Promise<void> {
+  // Membres et tags propres de l'espace sauvegardés avant la cascade (bug cmxax2ua500ngdrrwpyde9o2u)
+  const extras = await snapshotSpaceExtras(db, space.id);
   await db.spaceMembership.deleteMany({ where: { spaceId: space.id } });
   await createAuditLog(db, {
     action: 'DELETE',
@@ -98,7 +120,7 @@ async function deleteSpaceRow(db: Db, space: { id: string } & Record<string, unk
     userId: ctx.userId,
     spaceId: space.id,
     batchId: ctx.batchId,
-    changes: { before: serializeSpaceForAudit(space) },
+    changes: { before: { ...serializeSpaceForAudit(space), ...extras } },
   });
   await db.space.delete({ where: { id: space.id } });
 }

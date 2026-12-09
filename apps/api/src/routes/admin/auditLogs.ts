@@ -9,7 +9,11 @@
  * corbeille du stockage (restoreDeletedItemFiles, 2026-11-26 ; perdus → lostFiles). Liste : redactAuditChanges
  * (chiffrés jamais renvoyés).
  * Espace d'un élément recréé : restoredItemSpaceId (l'entrée perd spaceId quand l'espace est supprimé, FK SetNull) ;
- * lot : orderBatchForRestore (parents avant enfants), relançable sans doublon (existants ignorés) — 2026-12-05. */
+ * lot : orderBatchForRestore (parents avant enfants), relançable sans doublon (existants ignorés) — 2026-12-05.
+ * Lot d'un espace supprimé (bug cmxax2ua500ngdrrwpyde9o2u, 2026-12-09) : membres et tags propres de l'espace
+ * (restoreSpaceExtras), relations avec leur commentaire, puis — une fois TOUS les éléments recréés — leurs liens
+ * (restoreItemLinks : tags, réf. externes, contributions, Question, blocs d'Article, canevas, url / assignation).
+ * Ce qui renvoie à une chose disparue est sauté et signalé dans le message du résultat. */
 import { FastifyPluginAsync } from 'fastify';
 import { z } from 'zod';
 import type { AuditAction, AuditEntity } from '@spok/shared';
@@ -20,6 +24,7 @@ import {
 } from '../../utils/audit.js';
 import { restoreItemContents, restoreDeletedItemFiles } from '../../utils/itemContentCopy.js';
 import { restoreItemSecrets, redactAuditChanges } from '../../utils/itemSecrets.js';
+import { restoreItemLinks, restoreSpaceExtras } from '../../utils/itemLinksBackup.js';
 
 const querySchema = z.object({
   entity: z.enum(['Item', 'ItemRelation', 'Space', 'Community', 'Tag']).optional(),
@@ -554,6 +559,7 @@ export const adminAuditLogsRoutes: FastifyPluginAsync = async (fastify) => {
     const sortedLogs = orderBatchForRestore(batchLogs);
 
     const results: Array<{ logId: string; entity: string; entityId: string; status: 'restored' | 'skipped' | 'error'; message?: string }> = [];
+    const pendingLinks: Array<{ resultIndex: number; itemId: string; links: unknown }> = [];
 
     for (const log of sortedLogs) {
       const changes = log.changes as { before?: Record<string, unknown> } | null;
@@ -607,7 +613,12 @@ export const adminAuditLogsRoutes: FastifyPluginAsync = async (fastify) => {
             await fastify.prisma.spaceMembership.create({
               data: { userId: request.user.userId, spaceId: log.entityId, role: 'OWNER' },
             });
-            results.push({ logId: log.id, entity: 'Space', entityId: log.entityId, status: 'restored' });
+            // Membres et tags propres sauvegardés à la suppression (bug cmxax2ua500ngdrrwpyde9o2u) ; tags avant les éléments
+            const extras = await restoreSpaceExtras(fastify.prisma, log.entityId, before);
+            results.push({
+              logId: log.id, entity: 'Space', entityId: log.entityId, status: 'restored',
+              ...(extras.skipped ? { message: `${extras.skipped} membre(s) disparu(s) non recréé(s)` } : {}),
+            });
             break;
           }
 
@@ -661,6 +672,7 @@ export const adminAuditLogsRoutes: FastifyPluginAsync = async (fastify) => {
             const lostFiles = await restoreDeletedItemFiles(fastify.prisma, before);
             await restoreItemContents(fastify.prisma, before.id as string, before.contents, lostFiles);
             await restoreItemSecrets(fastify.prisma, before.id as string, before.secrets);
+            if (before.links) pendingLinks.push({ resultIndex: results.length, itemId: before.id as string, links: before.links });
             results.push({
               logId: log.id, entity: 'Item', entityId: log.entityId, status: 'restored',
               ...(lostFiles.size ? { message: `${lostFiles.size} fichier(s) effacé(s) définitivement` } : {}),
@@ -691,6 +703,7 @@ export const adminAuditLogsRoutes: FastifyPluginAsync = async (fastify) => {
                 fromItemId: before.fromItemId as string,
                 toItemId: before.toItemId as string,
                 type: before.type as string,
+                label: (before.label as string | null | undefined) ?? null,
               } as any,
             });
             results.push({ logId: log.id, entity: 'ItemRelation', entityId: log.entityId, status: 'restored' });
@@ -702,6 +715,18 @@ export const adminAuditLogsRoutes: FastifyPluginAsync = async (fastify) => {
         }
       } catch (err: any) {
         results.push({ logId: log.id, entity: log.entity, entityId: log.entityId, status: 'error', message: err.message });
+      }
+    }
+
+    // Liens des éléments (tags, contributions, Question, blocs, canevas…) APRÈS la recréation de tout le lot : un bloc
+    // ou une place peut renvoyer à un autre élément du lot (bug cmxax2ua500ngdrrwpyde9o2u)
+    for (const p of pendingLinks) {
+      const r = results[p.resultIndex];
+      try {
+        const { skipped } = await restoreItemLinks(fastify.prisma, p.itemId, p.links);
+        if (skipped) r.message = [r.message, `${skipped} lien(s) vers un élément, tag ou utilisateur disparu non recréé(s)`].filter(Boolean).join(' ; ');
+      } catch (err: any) {
+        r.message = [r.message, `liens non restaurés : ${err.message}`].filter(Boolean).join(' ; ');
       }
     }
 

@@ -90,6 +90,7 @@ export function serializeRelationForAudit(relation: Record<string, unknown>): Re
     fromItemId: relation.fromItemId,
     toItemId: relation.toItemId,
     type: relation.type,
+    label: relation.label ?? null,
   };
 }
 
