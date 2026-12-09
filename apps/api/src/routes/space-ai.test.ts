@@ -1,6 +1,6 @@
 /* Route des actions IA (routes/space-ai.ts) : refus sans accès, IA non configurée, action inconnue, espace vide,
    limite quotidienne par utilisateur (seules les réponses réussies comptent), limite gratuite de Mistral atteinte → 429
-   lisible, mode admin vérifié non limité. Mistral est simulé (utils/mistral.ts) ; le prompt est testé dans
+   lisible, mode admin vérifié non limité ; GET /:id/ai/quota (compteur, ne consomme rien). Mistral est simulé (utils/mistral.ts) ; le prompt est testé dans
    utils/aiSpacePrompt.test.ts, la lecture de la réponse dans utils/mistral.test.ts. */
 import { describe, it, expect, beforeEach, afterEach, vi } from 'vitest'
 import Fastify, { type FastifyInstance } from 'fastify'
@@ -107,5 +107,29 @@ describe('routes space-ai', () => {
     prisma.user.findUnique.mockResolvedValue({ globalRole: 'USER' })
     const res = await post({ action: 'space-summary' }, { 'x-admin-mode': 'true' })
     expect(res.json().remaining).toBe(AI_DAILY_LIMIT_PER_USER - 1)
+  })
+
+  describe('GET /:id/ai/quota', () => {
+    const quota = (headers: Record<string, string> = {}) =>
+      app.inject({ method: 'GET', url: '/spaces/s1/ai/quota', headers: { ...auth, ...headers } })
+
+    it('refusé sans accès à l\'espace', async () => {
+      prisma.spaceMembership.findUnique.mockResolvedValue(null)
+      prisma.space.findUnique.mockResolvedValue(null)
+      expect((await quota()).statusCode).toBe(404)
+    })
+
+    it('reste du jour, sans rien consommer, puis décompte après une analyse', async () => {
+      expect((await quota()).json()).toEqual({ remaining: AI_DAILY_LIMIT_PER_USER, limit: AI_DAILY_LIMIT_PER_USER })
+      expect((await quota()).json().remaining).toBe(AI_DAILY_LIMIT_PER_USER)
+      await post({ action: 'space-summary' })
+      expect((await quota()).json().remaining).toBe(AI_DAILY_LIMIT_PER_USER - 1)
+      expect(generate).toHaveBeenCalledTimes(1)
+    })
+
+    it('mode admin d\'un vrai admin : non limité (null)', async () => {
+      prisma.user.findUnique.mockResolvedValue({ globalRole: 'ADMIN' })
+      expect((await quota({ 'x-admin-mode': 'true' })).json().remaining).toBeNull()
+    })
   })
 })

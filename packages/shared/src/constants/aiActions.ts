@@ -56,6 +56,14 @@ export function getAiAction(id: AiActionId): AiActionDefinition {
   return AI_ACTION_REGISTRY.find((a) => a.id === id)!;
 }
 
+/** Réponse de GET /spaces/:id/ai/quota (compteur affiché avant de lancer) */
+export interface AiQuotaStatus {
+  /** Analyses restantes aujourd'hui pour l'appelant (null : non limité, mode admin) */
+  remaining: number | null;
+  /** AI_DAILY_LIMIT_PER_USER */
+  limit: number;
+}
+
 /** Réponse de POST /spaces/:id/ai */
 export interface AiActionResult {
   action: AiActionId;

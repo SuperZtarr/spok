@@ -778,6 +778,9 @@ export const reviewQueueApi = {
 export const spaceAiApi = {
   run: (spaceId: string, action: import('@spok/shared').AiActionId) =>
     fetchApi<import('@spok/shared').AiActionResult>(`/spaces/${encodeURIComponent(spaceId)}/ai`, { method: 'POST', body: JSON.stringify({ action }) }),
+  /** Analyses restantes aujourd'hui (compteur affiché avant de lancer ; ne consomme rien) */
+  quota: (spaceId: string) =>
+    fetchApi<import('@spok/shared').AiQuotaStatus>(`/spaces/${encodeURIComponent(spaceId)}/ai/quota`),
 };
 
 // Spaces

@@ -6,12 +6,14 @@
  * l'analyse » (POST /spaces/:id/ai, spaceAiApi) → réponse Markdown convertie (lib/simpleMarkdown) et aseptisée
  * (sanitizeHtml) → Copier (texte Markdown), Relancer, ou Enregistrer comme élément (UNDEFINED, description = HTML de la
  * réponse, titre = savedTitle du registre + date). Rien n'est envoyé à l'IA tant qu'on n'a pas cliqué.
+ * Compteur (signalement cmx7ks27o, 2026-12-09) : analyses restantes aujourd'hui lues à l'ouverture (GET …/ai/quota,
+ * spaceAiApi.quota), mises à jour après chaque analyse ; à 0, « Lancer » est grisé. Mode admin : « non limité ».
  * Libellés et limites : registre shared aiActions.ts ; textes d'aide : components/help/ai-summary.help.ts.
  */
 import { useEffect, useState } from 'react';
 import { useQueryClient } from '@tanstack/react-query';
 import { Check, Copy, Loader2, RefreshCw, Sparkles } from 'lucide-react';
-import { getAiAction, type AiActionResult } from '@spok/shared';
+import { getAiAction, type AiActionResult, type AiQuotaStatus } from '@spok/shared';
 import { Modal } from './ui/Modal';
 import { Button } from './ui/Button';
 import { PageHelpButton } from '../help/PageHelpButton';
@@ -32,17 +34,24 @@ export function AiSummaryButton({ spaceId, canEdit }: { spaceId: string; canEdit
   const [result, setResult] = useState<AiActionResult | null>(null);
   const [copied, setCopied] = useState(false);
   const [saved, setSaved] = useState(false);
+  const [quota, setQuota] = useState<AiQuotaStatus | null>(null);
+
+  // Compteur relu à chaque ouverture (la limite est par jour) ; un échec de lecture masque simplement le compteur
+  const loadQuota = () => { spaceAiApi.quota(spaceId).then(setQuota).catch(() => setQuota(null)); };
 
   useEffect(() => {
-    if (open) { setError(null); setCopied(false); setSaved(false); }
-  }, [open]);
+    if (open) { setError(null); setCopied(false); setSaved(false); loadQuota(); }
+  }, [open]); // eslint-disable-line react-hooks/exhaustive-deps
 
   const run = async () => {
     setBusy(true); setError(null); setCopied(false); setSaved(false);
     try {
-      setResult(await spaceAiApi.run(spaceId, 'space-summary'));
+      const r = await spaceAiApi.run(spaceId, 'space-summary');
+      setResult(r);
+      if (quota) setQuota({ ...quota, remaining: r.remaining });
     } catch (e) {
       setError((e as Error).message || 'L\'analyse a échoué');
+      loadQuota();
     } finally {
       setBusy(false);
     }
@@ -110,12 +119,21 @@ export function AiSummaryButton({ spaceId, canEdit }: { spaceId: string; canEdit
                 className="prose prose-sm dark:prose-invert max-w-none max-h-[55vh] overflow-y-auto rounded border bg-muted/30 p-3"
                 dangerouslySetInnerHTML={{ __html: sanitizeHtml(markdownToHtml(result.text)) }}
               />
-              {result.remaining !== null && (
-                <p className="text-xs text-muted-foreground">Analyses restantes aujourd'hui : {result.remaining}</p>
-              )}
             </div>
           )}
           <div className="flex items-center justify-end gap-2">
+            {quota && (
+              <HelpHint text={pageHint('ai-summary', 'compteur')}>
+                <span data-tour="ai-summary-quota" data-help-zone="ai-summary:compteur"
+                  className={`mr-auto text-xs ${quota.remaining === 0 ? 'text-red-600 font-medium' : 'text-muted-foreground'}`}>
+                  {quota.remaining === null
+                    ? 'Analyses : non limité (mode admin)'
+                    : quota.remaining === 0
+                      ? 'Limite du jour atteinte : réessayez demain.'
+                      : `Analyses restantes aujourd'hui : ${quota.remaining} sur ${quota.limit}`}
+                </span>
+              </HelpHint>
+            )}
             {result && (
               <>
                 <Button size="sm" variant="bordered" onClick={copy} disabled={busy}>
@@ -132,7 +150,7 @@ export function AiSummaryButton({ spaceId, canEdit }: { spaceId: string; canEdit
               </>
             )}
             <HelpHint text={pageHint('ai-summary', 'lancer')}>
-              <Button size="sm" data-tour="ai-summary-run" onClick={run} disabled={busy}>
+              <Button size="sm" data-tour="ai-summary-run" onClick={run} disabled={busy || quota?.remaining === 0}>
                 {busy ? <Loader2 className="w-3.5 h-3.5 mr-1 animate-spin" /> : result ? <RefreshCw className="w-3.5 h-3.5 mr-1" /> : <Sparkles className="w-3.5 h-3.5 mr-1" />}
                 {result ? 'Relancer' : 'Lancer l\'analyse'}
               </Button>
