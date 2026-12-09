@@ -14,6 +14,8 @@
  *   posé au centre de la vue. Élément moins visible que le process (409 LESS_VISIBLE) → ConfirmModal puis nouvelle
  *   pose confirmée (texte : process.help.ts, hints.lessVisible).
  * - Double-clic sur le vide : onCreateNote() crée un élément dans l'espace du process (fiche ouverte), posé au point cliqué.
+ * - « Nouvel élément… » du panneau : onQuickCreate(titre) crée un élément sans fiche, posé au centre, en cascade si
+ *   l'on enchaîne (quickCreate).
  * - Tirer d'une poignée vers un autre nœud : RelationCreateDialog → relation créée dans l'espace de l'élément source
  *   (connu seulement si le lecteur peut l'ouvrir, sinon message relationBlocked) ; clic sur une flèche :
  *   RelationEditDialog (modifier / supprimer), même règle.
@@ -116,6 +118,8 @@ export interface ProcessViewProps {
   onOpenItem: (item: CanvasItem, mode?: 'read' | 'edit') => void;
   /** Double-clic : crée un élément dans l'espace du process et ouvre sa fiche */
   onCreateNote?: () => Promise<{ id: string }>;
+  /** « Nouvel élément… » du panneau : crée un élément du titre tapé dans l'espace du process, SANS ouvrir sa fiche */
+  onQuickCreate?: (title: string) => Promise<{ id: string }>;
   /** « Retour » du bandeau : là d'où l'on vient (vue d'origine), sinon la liste des process (SpacePage) */
   onBack?: () => void;
   /** « Modifier » du sélecteur : ouvre la fiche de l'élément Process */
@@ -141,7 +145,7 @@ export function ProcessView(props: ProcessViewProps) {
 function ProcessCanvas({
   spaceId, processId, processTitle, spaceItems, referentiels,
   highlightType, highlightStatus, searchMatchIds,
-  onOpenItem, onCreateNote, onBack, onOpenProcess, composing = false, onComposingChange, embedded = false, onStartTour, pulseHelp,
+  onOpenItem, onCreateNote, onQuickCreate, onBack, onOpenProcess, composing = false, onComposingChange, embedded = false, onStartTour, pulseHelp,
 }: ProcessViewProps) {
   const {
     view, isLoading, isError, move, placeNew, remove, placeMany, addLane, reorderLanes, removeLane, moveLanes,
@@ -571,6 +575,20 @@ function ProcessCanvas({
     if (await placeAt(itemId, absoluteCenter(), { itemSpaceId })) setPickerOpen(false);
   }, [absoluteCenter, placeAt]);
 
+  // « Nouvel élément… » (saisie rapide, 2026-12-09) : élément du titre tapé, posé au centre sans fiche ; les créations
+  // enchaînées (moins de 10 s d'écart) sont décalées en cascade pour ne pas s'empiler (6 crans, puis on repart du centre)
+  const quickCascade = useRef({ count: 0, lastAt: 0 });
+  const quickCreate = useCallback(async (title: string) => {
+    if (!onQuickCreate) return;
+    const created = await onQuickCreate(title);
+    const now = Date.now();
+    const c = quickCascade.current;
+    c.count = now - c.lastAt < 10_000 ? (c.count + 1) % 6 : 0;
+    c.lastAt = now;
+    const center = absoluteCenter();
+    await placeAt(created.id, { x: center.x + c.count * 24, y: center.y + c.count * 24 });
+  }, [onQuickCreate, absoluteCenter, placeAt]);
+
   // « Réorganiser en processus » : seule disposition automatique, appliquée directement (décision Thomas 2026-10-21 :
   // pas de confirmation) ; remplace la disposition partagée
   const reorganize = useCallback(() => {
@@ -682,6 +700,7 @@ function ProcessCanvas({
             canEdit={canEdit}
             onAdd={(id) => { void placeAt(id, absoluteCenter()); }}
             onAddText={onCreateNote ? async () => { const created = await onCreateNote(); void placeAt(created.id, absoluteCenter()); } : undefined}
+            onQuickCreate={onQuickCreate ? quickCreate : undefined}
             // Schéma : conteneur posé au centre (vide ou avec ses descendants) ; Process : couloir
             onMakeLane={(id) => { if (containers) void placeAt(id, absoluteCenter(), { container: true }); else makeLane(id); }}
             containers={containers}

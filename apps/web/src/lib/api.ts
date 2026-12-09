@@ -1159,10 +1159,11 @@ export const articlesApi = {
   addBlock: (spaceId: string, articleId: string, body: { itemId: string; position?: number; confirmLessVisible?: boolean }) =>
     fetchApi<ArticleBlockView>(`/spaces/${spaceId}/items/${articleId}/article/blocks`, { method: 'POST', body: JSON.stringify(body) }),
 
-  addText: (spaceId: string, articleId: string, position?: number) =>
+  // title : saisie rapide « Nouvel élément… » du panneau (2026-12-09) ; absent → « Texte » côté API
+  addText: (spaceId: string, articleId: string, position?: number, title?: string) =>
     fetchApi<ArticleBlockView>(`/spaces/${spaceId}/items/${articleId}/article/texts`, {
       method: 'POST',
-      body: JSON.stringify(position === undefined ? {} : { position }),
+      body: JSON.stringify({ ...(position === undefined ? {} : { position }), ...(title ? { title } : {}) }),
     }),
 
   // Disposition complète (ordre, lignes, largeurs) : tous les blocs, une fois chacun (2026-11-26)

@@ -6,7 +6,7 @@
  * d'un article (« À ajouter », ArticleComposer) — demande Thomas 2026-11-21 : même modèle de sélection.
  * Props clés : items (déjà filtrés par l'appelant), canEdit (sinon rien n'est glissable ni proposé), labels (textes,
  * jamais en dur ici : ils viennent des fiches d'aide), headerExtra (actions sous la recherche, dont
- * TrayElsewhereButton « Ajouter d'un autre espace »), rowAction (bouton au survol d'une ligne), className (taille et bordure du panneau).
+ * TrayElsewhereButton « Ajouter d'un autre espace », TrayQuickCreate « Nouvel élément… » = saisie rapide d'un titre), rowAction (bouton au survol d'une ligne), className (taille et bordure du panneau).
  * Repères d'aide (data-tour / data-help-zone) : posés en littéral par l'appelant sur un conteneur autour du panneau —
  * le test de couverture de l'aide (help/coverage.test.ts) ne reconnaît que les littéraux.
  * Règle (guider l'utilisateur) : le glisser ne doit jamais être le seul accès — l'appelant fournit une action visible
@@ -18,7 +18,7 @@
  * constants/actionColors) ; les autres restent neutres.
  */
 import { useMemo, useState, type ReactNode } from 'react';
-import { ChevronDown, ChevronLeft, ChevronRight, Globe, Search } from 'lucide-react';
+import { ChevronDown, ChevronLeft, ChevronRight, Globe, Plus, Search } from 'lucide-react';
 import { getTypeIcon } from '../constants/ui';
 import { HelpHint } from '../help/HelpHint';
 import { ACTION_COLOR, ACTION_ICON_COLOR, type ActionFamily } from '../constants/actionColors';
@@ -87,6 +87,52 @@ export function TrayActionButton({ onClick, hint, icon: Icon, label, family }: {
 /** Bouton « Ajouter d'un autre espace » des panneaux (ouvre la recherche ItemSearchPicker de l'appelant) — bleu (ajout). */
 export function TrayElsewhereButton({ onClick, hint }: { onClick: () => void; hint: string }) {
   return <TrayActionButton onClick={onClick} hint={hint} icon={Globe} label="Ajouter d'un autre espace" family="add" />;
+}
+
+/** Saisie rapide sous la recherche d'un panneau (demande Thomas 2026-12-09 : créer des éléments simples en Composer) :
+ *  on tape un titre, Entrée (ou le bouton « Créer ») appelle onCreate(titre) — l'appelant crée l'élément et le pose ;
+ *  le champ se vide et garde le curseur pour enchaîner, Échap le vide. Aucune fiche ne s'ouvre ici. Titre vide ignoré ;
+ *  pas de double envoi pendant une création. Couleur : famille « add » (bleu). */
+export function TrayQuickCreate({ onCreate, hint }: { onCreate: (title: string) => Promise<unknown> | void; hint: string }) {
+  const [value, setValue] = useState('');
+  const [busy, setBusy] = useState(false);
+  const submit = async () => {
+    const title = value.trim();
+    if (!title || busy) return;
+    setBusy(true);
+    try {
+      await onCreate(title);
+      setValue('');
+    } finally {
+      setBusy(false);
+    }
+  };
+  return (
+    <HelpHint text={hint} className="block mt-1.5">
+      <div className="flex items-center gap-1.5 pl-2 pr-0.5 h-7 rounded border border-input focus-within:ring-1 focus-within:ring-ring">
+        <Plus className={`w-3.5 h-3.5 flex-shrink-0 ${ACTION_ICON_COLOR.add}`} />
+        <input
+          value={value}
+          onChange={(e) => setValue(e.target.value)}
+          onKeyDown={(e) => {
+            if (e.key === 'Enter') { e.preventDefault(); void submit(); }
+            else if (e.key === 'Escape') { e.stopPropagation(); setValue(''); }
+          }}
+          disabled={busy}
+          maxLength={500}
+          placeholder="Nouvel élément…"
+          aria-label="Nouvel élément : titre"
+          className="flex-1 min-w-0 bg-transparent text-xs outline-none"
+        />
+        {value.trim() && (
+          <button type="button" onClick={() => void submit()} disabled={busy}
+            className={`h-6 px-2 rounded border text-[11px] font-medium ${ACTION_COLOR.add}`}>
+            Créer
+          </button>
+        )}
+      </div>
+    </HelpHint>
+  );
 }
 
 /** Bouton d'une ligne du panneau (« + », « Définir comme couloir »…) : même aspect et même visibilité partout ;

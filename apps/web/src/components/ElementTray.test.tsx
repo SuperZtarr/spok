@@ -1,9 +1,10 @@
 /* TNR du panneau partagé ElementTray (Process « Non placés », Composer d'un article « À ajouter ») : arbre trié par
  * position, enfant orphelin à la racine, branche repliée, recherche à plat sans accents, glisser (type MIME de
- * l'appelant), action de ligne, rien de glissable ni d'action sans droit d'édition, repli du panneau. */
+ * l'appelant), action de ligne, rien de glissable ni d'action sans droit d'édition, repli du panneau, saisie rapide
+ * « Nouvel élément… » (TrayQuickCreate). */
 import { describe, it, expect, vi } from 'vitest';
-import { render, screen, fireEvent } from '@testing-library/react';
-import { ElementTray, TrayElsewhereButton, trayRows } from './ElementTray';
+import { render, screen, fireEvent, waitFor } from '@testing-library/react';
+import { ElementTray, TrayElsewhereButton, TrayQuickCreate, trayRows } from './ElementTray';
 
 const it_ = (id: string, parentId: string | null, position: number, title = `Titre ${id}`) => ({ id, type: 'UNDEFINED', title, parentId, position });
 const items = [it_('b', null, 2), it_('a', null, 1), it_('a1', 'a', 1), it_('x', 'absent', 0, 'Élément orphelin')];
@@ -45,6 +46,25 @@ describe('ElementTray', () => {
     expect(screen.getByText('Titre a').closest('li')!.getAttribute('draggable')).toBe('false');
     expect(screen.queryByText('+a')).toBeNull();
     expect(screen.queryByText('Ajouter d\'un autre espace')).toBeNull();
+  });
+
+  it('saisie rapide : Entrée crée avec le titre, vide le champ ; titre vide ignoré ; Échap vide', async () => {
+    const onCreate = vi.fn().mockResolvedValue(undefined);
+    render(<TrayQuickCreate onCreate={onCreate} hint="h" />);
+    const input = screen.getByLabelText('Nouvel élément : titre') as HTMLInputElement;
+    fireEvent.keyDown(input, { key: 'Enter' });
+    expect(onCreate).not.toHaveBeenCalled();
+    fireEvent.change(input, { target: { value: '  Acheter du pain  ' } });
+    fireEvent.keyDown(input, { key: 'Enter' });
+    await waitFor(() => expect(input.value).toBe(''));
+    expect(onCreate).toHaveBeenCalledWith('Acheter du pain');
+    fireEvent.change(input, { target: { value: 'Brouillon' } });
+    fireEvent.click(screen.getByText('Créer'));
+    await waitFor(() => expect(onCreate).toHaveBeenCalledWith('Brouillon'));
+    fireEvent.change(input, { target: { value: 'À jeter' } });
+    fireEvent.keyDown(input, { key: 'Escape' });
+    expect(input.value).toBe('');
+    expect(onCreate).toHaveBeenCalledTimes(2);
   });
 
   it('liste vide et repli du panneau', () => {

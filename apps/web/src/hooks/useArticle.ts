@@ -2,7 +2,8 @@
  * useArticle(spaceId, articleId) — état d'un article (type ARTICLE) : ArticleView sous queryKey ['article', spaceId, articleId].
  * Écritures : addBlock(itemId, { position, confirmLessVisible }) — rejette l'ApiError 409 LESS_VISIBLE à l'appelant, qui
  * demande confirmation puis rappelle avec confirmLessVisible ; addBatch({ source, position, confirmLessVisible }) insère
- * une grappe ou un processus (aperçu préalable par articlesApi.previewBatch) ; addText(position) crée une note dans l'espace de l'article ;
+ * une grappe ou un processus (aperçu préalable par articlesApi.previewBatch) ; addText({ position, title }) crée une note dans l'espace de l'article (title :
+ * saisie rapide « Nouvel élément… », sinon « Texte ») ;
  * setLayout(entries) : disposition complète (ordre, lignes, largeurs — utils/articleLayout.ts de @spok/shared), optimiste
  * (cache restauré en cas d'échec) ; removeBlock(blockId) retire la référence (l'élément n'est jamais supprimé, sa ligne
  * se resserre côté API). Réservé à ArticlePage, ArticleReadBlocks et ArticleComposer.
@@ -46,7 +47,7 @@ export function useArticle(spaceId: string | undefined, articleId: string | unde
   });
 
   const addText = useMutation({
-    mutationFn: (position?: number) => articlesApi.addText(spaceId!, articleId!, position),
+    mutationFn: (v: { position?: number; title?: string } = {}) => articlesApi.addText(spaceId!, articleId!, v.position, v.title),
     onSuccess: refresh,
   });
 

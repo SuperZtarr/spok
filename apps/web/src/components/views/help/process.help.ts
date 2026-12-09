@@ -8,7 +8,9 @@
    readMode / composeMode / openProcessSheet ; annonce item-modes-common (sans date, datée à la MEP).
    Schéma (type SCHEMA, 2026-12-03) : même vue et même fiche d'aide — éléments nouveauSchema, conteneur, concretiser,
    rappels makeContainer / newSchema / concretize* ; annonce schema-item. Conteneur = parent (2026-12-04) : élément
-   conteneur réécrit, rappels reparent* / descendantsCapped, annonce schema-container-parent (sans date, à dater à la MEP). */
+   conteneur réécrit, rappels reparent* / descendantsCapped, annonce schema-container-parent (sans date, à dater à la MEP).
+   Saisie rapide « Nouvel élément… » du panneau (2026-12-09) : élément `saisie`, rappel quickCreate, annonce
+   tray-quick-create (sans date, à dater à la MEP). */
 import type { HelpEntry } from '../../../help/types';
 import { elementTourSteps, helpFromElements, type HelpElements } from '../../../help/elements';
 import { SPACE_TOOLBAR_STEPS } from '../../../help/commonTourSteps';
@@ -62,7 +64,7 @@ const elements: HelpElements = {
   panneau: {
     title: 'À ajouter',
     short: 'Les éléments de l\'espace pas encore sur le canevas.',
-    text: 'En composition, les éléments de l\'espace du process pas encore sur le canevas, rangés par parent comme dans l\'arborescence (chevrons pour replier) ; la recherche donne une liste à plat. Glissez-en un pour le poser où vous voulez, ou « + » pour le poser au centre. « Ajouter d\'un autre espace » cherche dans vos autres espaces ; « Texte » crée un nouvel élément posé au centre. Le même panneau que pour composer un article.',
+    text: 'En composition, les éléments de l\'espace du process pas encore sur le canevas, rangés par parent comme dans l\'arborescence (chevrons pour replier) ; la recherche donne une liste à plat. Glissez-en un pour le poser où vous voulez, ou « + » pour le poser au centre. « Ajouter d\'un autre espace » cherche dans vos autres espaces ; « Texte » crée un nouvel élément posé au centre et ouvre sa fiche ; « Nouvel élément… » crée un élément d\'après le titre tapé, sans fiche. Le même panneau que pour composer un article.',
     changes: [{ id: 'tray-common', kind: 'evolution', text: 'Les panneaux « À ajouter » d\'un article et d\'un process sont maintenant identiques : même place, mêmes boutons (« + », Texte, Ajouter d\'un autre espace).', date: '2026-11-27' }],
     target: '[data-tour="process-unplaced"]',
     side: 'right',
@@ -74,6 +76,15 @@ const elements: HelpElements = {
     target: '[data-tour="process-elsewhere"]',
     noZone: true,
     side: 'right',
+  },
+  saisie: {
+    title: 'Nouvel élément',
+    short: 'Tapez un titre, Entrée : l\'élément est créé et posé.',
+    text: 'Pour noter vite plusieurs éléments simples : tapez un titre dans « Nouvel élément… » puis Entrée (ou « Créer »). L\'élément est créé dans l\'espace du process et posé au centre de la vue, chacun un peu décalé du précédent ; le champ se vide pour le suivant, sans ouvrir de fiche. Échap vide le champ. Ouvrez ensuite la fiche d\'un élément pour changer son type ou le compléter.',
+    target: '[data-tour="process-quickcreate"]',
+    noZone: true,
+    side: 'right',
+    changes: [{ id: 'tray-quick-create', kind: 'new', text: 'En composition, « Nouvel élément… » dans le panneau « À ajouter » : tapez un titre et Entrée, l\'élément est créé et posé sans ouvrir de fiche — pour en noter plusieurs à la suite.', date: '2026-12-09' }],
   },
   canevas: {
     title: 'Le canevas',
@@ -183,6 +194,7 @@ export const help: HelpEntry = {
     trayDrag: 'glissez-le sur le canevas pour le poser, ou « + » pour le poser au centre',
     trayAdd: 'Pose cet élément au centre de la vue (dans le couloir qui s\'y trouve, le cas échéant). Pour le poser ailleurs, glissez la ligne sur le canevas.',
     addText: 'Texte : crée un nouvel élément dans l\'espace du process et le pose au centre de la vue ; sa fiche s\'ouvre pour l\'écrire.',
+    quickCreate: 'Nouvel élément : tapez un titre puis Entrée — un élément est créé dans l\'espace du process et posé au centre de la vue, sans ouvrir de fiche. Le champ se vide pour enchaîner.',
     back: 'Retour : revient là d\'où vous avez ouvert le process (vue de l\'espace, liste des process, fiche…), sinon à la vue d\'ouverture de l\'espace. Le canevas reste tel quel.',
     openProcessSheet: 'Modifier : ouvre la fiche de ce process (titre, description, statut…). Le canevas reste affiché derrière.',
     readMode: 'Lire : le canevas en consultation, sans panneau ni déplacement. Rien n\'y est modifié.',

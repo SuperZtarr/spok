@@ -3,7 +3,8 @@
  * la fiche et ArticleEditor) : on compose dans le rendu de lecture (ArticleFlow), sans barre de réglages.
  * - Panneau « À ajouter » à gauche (ElementTray, même modèle que le Process) : éléments de l'espace de l'article pas
  *   encore présents, à glisser sur l'article ou « + » = à la fin ; « Ajouter d'un autre espace » (ItemSearchPicker),
- *   « Texte » (nouvel élément de texte, à la fin), « Sélection multiple… » (ArticleBrowser, ajout groupé à la fin).
+ *   « Texte » (nouvel élément de texte, à la fin), « Sélection multiple… » (ArticleBrowser, ajout groupé à la fin),
+ *   « Nouvel élément… » (TrayQuickCreate, 2026-12-09 : élément du titre tapé, ajouté à la fin, on enchaîne).
  *   Ces boutons d'ajout sont bleus (family="add", constants/actionColors, décision Thomas 2026-12-04).
  * - Glisser un bloc ou une ligne du panneau (HTML5) : sur le haut / bas d'un bloc = sa propre ligne au-dessus /
  *   au-dessous ; sur son bord gauche / droit = à côté (3 par ligne au plus) ; ailleurs = selon la hauteur. Un trait
@@ -34,7 +35,7 @@ import { ArticleFlow, type BlockPlace } from './ArticleFlow';
 import { ArticleBrowser } from './ArticleBrowser';
 import { ArticleBatchConfirm } from './ArticleBatchConfirm';
 import { applyDrop, dropZone, resizePair, snapSingleWidth, type DropTarget } from './articleLayout';
-import { ElementTray, TRAY_CLASS, TrayActionButton, TrayElsewhereButton, TrayRowButton } from '../ElementTray';
+import { ElementTray, TRAY_CLASS, TrayActionButton, TrayElsewhereButton, TrayQuickCreate, TrayRowButton } from '../ElementTray';
 import { ItemSearchPicker } from '../ItemSearchPicker';
 import { Modal } from '../ui/Modal';
 
@@ -340,8 +341,9 @@ export function ArticleComposer({ spaceId, articleId, article, state }: { spaceI
           labels={{ title: 'À ajouter', empty: pageHint('article', 'trayEmpty') ?? '', dragHint: pageHint('article', 'trayDrag') }}
           headerExtra={(<>
             <TrayElsewhereButton onClick={() => setElsewhereOpen(true)} hint={pageHint('article', 'trayElsewhere') ?? ''} />
-            <TrayActionButton onClick={() => state.addText.mutate(atEnd())} hint={pageHint('article', 'addText') ?? ''} icon={Type} label="Texte" family="add" />
+            <TrayActionButton onClick={() => state.addText.mutate({ position: atEnd() })} hint={pageHint('article', 'addText') ?? ''} icon={Type} label="Texte" family="add" />
             <TrayActionButton onClick={() => setBrowserOpen(true)} hint={pageHint('article', 'trayMultiple') ?? ''} icon={ListChecks} label="Sélection multiple…" family="add" />
+            <div data-tour="article-quickcreate"><TrayQuickCreate onCreate={(title) => state.addText.mutateAsync({ position: atEnd(), title })} hint={pageHint('article', 'quickCreate') ?? ''} /></div>
           </>)}
           rowAction={(i) => (
             <TrayRowButton onClick={() => add(i.id, { kind: 'end' })} hint={pageHint('article', 'trayAdd') ?? ''} icon={Plus} label={`Ajouter « ${i.title || 'Sans titre'} » à la fin`} family="add" />
