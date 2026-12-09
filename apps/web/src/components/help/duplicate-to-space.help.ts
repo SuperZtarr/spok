@@ -1,7 +1,8 @@
 /* Aide utilisateur de la modale « Dupliquer vers un espace » (DuplicateToSpaceModal), écrite en éléments d'aide (help/elements.ts) : un texte par fonction, repris par
    le « ? » (PageHelpButton), le tour, le mode Aide et les rappels (pageHint : clés includeChildren, iterations et confirm, à ne pas renommer). Rappels écrits d'après
    apps/api/src/routes/item-bulk.ts (bulk-duplicate) : à revoir si la route change. Registre help/pageHelp.ts.
-   Références externes (2026-11-13) : reprises par la copie (texte de confirm). */
+   Références externes (2026-11-13) : reprises par la copie (texte de confirm).
+   Élément d'un autre espace (Process, sous-espace) : pris dans son propre espace (lib/itemSourceSpace.ts, texte de cibles, 2026-12-10). */
 import type { HelpEntry } from '../../help/types';
 import { elementTourSteps, helpFromElements, type HelpElements } from '../../help/elements';
 
@@ -9,7 +10,7 @@ const elements: HelpElements = {
   cibles: {
     title: 'Espace d\'arrivée',
     short: 'Choisissez où créer les copies.',
-    text: 'L\'espace actuel est coché à chaque ouverture : la copie se fait ici sauf si vous en choisissez un autre. Les espaces sont groupés par communauté ; la recherche filtre par nom d\'espace ou de communauté. Seuls les espaces où vous pouvez ajouter des éléments acceptent la copie (pas ceux où vous êtes lecteur).',
+    text: 'L\'espace actuel est coché à chaque ouverture : la copie se fait ici sauf si vous en choisissez un autre. Les espaces sont groupés par communauté ; la recherche filtre par nom d\'espace ou de communauté. Seuls les espaces où vous pouvez ajouter des éléments acceptent la copie (pas ceux où vous êtes lecteur). Un élément d\'un autre espace affiché ici (posé dans un Process, ou d\'un sous-espace) se copie aussi : il est pris dans son propre espace.',
     target: '[data-tour="duplicate-targets"]',
     side: 'top',
   },

@@ -4,6 +4,8 @@
  * une série récurrente. iterations=1 (défaut) = comportement classique, pas de décalage.
  * Chaque ouverture repart à zéro (espace courant, recherche vide, enfants inclus, 1 copie) : le composant reste monté
  * entre deux duplications, l'espace choisi la fois précédente ne doit pas rester coché.
+ * currentSpaceId = espace de la page ; l'API reçoit l'espace réel de l'élément (lib/itemSourceSpace.ts) — un élément
+ * d'un autre espace posé dans un Process n'est pas dans la page (404 « No items found » avant le 2026-12-10).
  * Aide : fiche components/help/duplicate-to-space.help.ts (« ? », tour duplicate-targets / duplicate-children /
  * duplicate-iterations / duplicate-confirm, rappels pageHint sur enfants, itérations et « Dupliquer »).
  */
@@ -13,6 +15,7 @@ import { useQuery, useMutation, useQueryClient } from '@tanstack/react-query';
 import { X, Copy, Loader2, Search } from 'lucide-react';
 import { spacesApi, itemsApi } from '../lib/api';
 import { groupSpacesByCommunity } from '../lib/spaceGrouping';
+import { resolveSourceSpaceId } from '../lib/itemSourceSpace';
 import { Button } from './ui/Button';
 import { DevModalBadge } from './ui/DevModalBadge';
 import { PageHelpButton } from '../help/PageHelpButton';
@@ -54,8 +57,9 @@ export function DuplicateToSpaceModal({ isOpen, onClose, currentSpaceId, itemIds
   });
 
   const bulkDuplicateMutation = useMutation({
-    mutationFn: () =>
-      itemsApi.bulkDuplicate(currentSpaceId, {
+    mutationFn: async () =>
+      // Espace réel de l'élément, pas celui de la page (élément d'un autre espace posé dans un Process : 404 sinon)
+      itemsApi.bulkDuplicate(await resolveSourceSpaceId(effectiveIds, currentSpaceId), {
         itemIds: effectiveIds,
         targetSpaceId: selectedSpaceId,
         includeChildren,
