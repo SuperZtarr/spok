@@ -1971,13 +1971,11 @@ export const adminApi = {
   },
 
   stats: {
+    // Comptage gardé (hebdomadaire, 2026-12-09) : get le lit, recount le refait sur ordre
     get: (period: string) =>
-      fetchApi<{
-        totals: { items: number; contributions: number; users: number; spaces: number };
-        timeSeries: Array<{ date: string; itemsCreated: number; itemsModified: number; contributions: number }>;
-        byType: Array<{ type: string; count: number }>;
-        topSpaces: Array<{ spaceId: string; spaceName: string; itemCount: number; contributionCount: number }>;
-      }>(`/admin/stats?period=${period}`),
+      fetchApi<import('@spok/shared').AdminStatsResponse>(`/admin/stats?period=${period}`),
+    recount: (period: string) =>
+      fetchApi<import('@spok/shared').AdminStatsResponse>(`/admin/stats/recount?period=${period}`, { method: 'POST' }),
   },
 
   anomalies: {

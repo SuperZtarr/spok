@@ -10,7 +10,7 @@
    registre shared aiActions.ts).
    Export (2026-11-18) : export-fields-choice (choix des champs, registre EXPORT_FIELD_REGISTRY).
    Types à composants (2026-11-21) : COMPOSED_TYPES / COMPOSED_TYPE_LABELS dérivés du registre des types (groupe deliverables). */
-import { AI_DAILY_LIMIT_PER_USER, AI_PROVIDER, CLOSED_CATEGORIES, ITEM_TYPE_REGISTRY, STATUS_CATEGORY_OPTIONS, getItemTypeDef, itemTypesWhere, statusIdsIn, STORAGE_TRASH_GRACE_DAYS } from '@spok/shared';
+import { AI_DAILY_LIMIT_PER_USER, AI_PROVIDER, CLOSED_CATEGORIES, ITEM_TYPE_REGISTRY, STATUS_CATEGORY_OPTIONS, getItemTypeDef, itemTypesWhere, statusIdsIn, STORAGE_TRASH_GRACE_DAYS, ADMIN_STATS_REFRESH_DAYS } from '@spok/shared';
 
 /** Types à composants (groupe « Compositions » du registre des types) : valeurs et libellés dérivés, jamais recopiés */
 const COMPOSED_TYPES = itemTypesWhere((t) => t.group === 'deliverables');
@@ -58,6 +58,14 @@ export const ITEM_BUSINESS_RULES: ItemBusinessRule[] = [
     trigger: "Suppression d'un élément ou d'un espace, fusion ou absorption (doublons écartés, description non gardée), retrait d'un contenu",
     effect: `Chaque fichier d'élément (clé items/…) que plus rien n'utilise est déplacé dans la corbeille du stockage : son adresse publique cesse aussitôt de répondre, il est gardé ${STORAGE_TRASH_GRACE_DAYS} jours puis effacé par la surveillance de l'API. La restauration d'un élément depuis l'historique le remet à son adresse ; au-delà du délai, le contenu n'est pas recréé et la restauration le signale. Les aperçus techniques régénérés (schéma redessiné, aperçu de lien actualisé) sont effacés tout de suite. Les admins voient la corbeille et les orphelins dans Volumétrie`,
     location: 'apps/api/src/utils/storageTrash.ts, apps/api/src/utils/r2.ts, apps/api/src/routes/admin/volumetry.ts, apps/web/src/pages/admin/VolumetryStorageSection.tsx',
+  },
+  {
+    id: 'admin-stats-weekly',
+    category: 'type',
+    appliesToValues: [],
+    trigger: 'Ouverture de la page Admin › Statistiques',
+    effect: `Les statistiques ne sont pas recomptées à la visite : la page lit le dernier comptage gardé en base. L'API recompte tous les ${ADMIN_STATS_REFRESH_DAYS} jours, ou sur ordre d'un admin (« Recompter maintenant »). Sans comptage gardé, la première visite compte une fois`,
+    location: 'apps/api/src/utils/adminStatsWatch.ts, apps/api/src/routes/admin/stats.ts, apps/web/src/pages/admin/StatsPage.tsx',
   },
   {
     id: 'item-contents-file-preview',
@@ -179,8 +187,8 @@ export const ITEM_BUSINESS_RULES: ItemBusinessRule[] = [
     category: 'type',
     appliesToValues: [],
     trigger: "« Déplacer vers… » un contenu ou une donnée sécurisée ; restauration d'un élément supprimé",
-    effect: "Déplacer : le contenu (ou la donnée) change d'élément sans copie ni effacement de fichier ni déchiffrement ; droits d'écriture exigés sur les DEUX éléments (OWNER/MEMBER de chaque espace, aucun verrouillé), plafond de la cible ; donnée sécurisée : auteur seul, « Moi seul » si l'espace change ; journal sur les deux éléments (movedToId / movedFromId). Suppression d'un élément : son état d'audit « before » garde ses contenus et ses données sécurisées (chiffrées, même id) ; la restauration (admin, unitaire ou par lot) les recrée — les suppressions antérieures au 2026-11-21 n'en ont pas. Le journal renvoyé par l'API ne contient jamais de chiffré (redactAuditChanges).",
-    location: 'apps/api/src/routes/item-contents.ts (move, writableTargetItem), apps/api/src/routes/item-secrets.ts (move), apps/api/src/routes/items.ts (DELETE), apps/api/src/routes/auditLogs.ts, apps/api/src/routes/admin/auditLogs.ts, apps/api/src/utils/itemContentCopy.ts, apps/api/src/utils/itemSecrets.ts, apps/web/src/components/contents/MoveToItemDialog.tsx',
+    effect: "Déplacer : le contenu (ou la donnée) change d'élément sans copie ni effacement de fichier ni déchiffrement ; droits d'écriture exigés sur les DEUX éléments (OWNER/MEMBER de chaque espace, aucun verrouillé), plafond de la cible ; donnée sécurisée : auteur seul, « Moi seul » si l'espace change ; journal sur les deux éléments (movedToId / movedFromId). Suppression d'un élément : son état d'audit « before » garde ses contenus et ses données sécurisées (chiffrées, même id) ; la restauration (admin, unitaire ou par lot) les recrée — les suppressions antérieures au 2026-11-21 n'en ont pas. Suppression d'un espace (2026-12-09, bug cmxax2ua500ngdrrwpyde9o2u) : chaque relation a sa propre entrée DELETE du lot, l'état « before » de chaque élément garde aussi ses liens (before.links : tags, réf. externes, contributions et réactions, Question avec options et votes, blocs d'Article, places et couloirs de canevas, url / assignation), celui de l'espace ses membres et tags propres ; « Restaurer le batch » recrée relations, membres, tags puis, une fois tous les éléments recréés, leurs liens — ce qui renvoie à un utilisateur, tag ou élément disparu est sauté et compté dans le message du résultat. Le journal renvoyé par l'API ne contient jamais de chiffré (redactAuditChanges).",
+    location: 'apps/api/src/routes/item-contents.ts (move, writableTargetItem), apps/api/src/routes/item-secrets.ts (move), apps/api/src/routes/items.ts (DELETE), apps/api/src/routes/auditLogs.ts, apps/api/src/routes/admin/auditLogs.ts, apps/api/src/utils/itemContentCopy.ts, apps/api/src/utils/itemSecrets.ts, apps/api/src/utils/itemLinksBackup.ts, apps/api/src/utils/spaceDeletion.ts, apps/web/src/components/contents/MoveToItemDialog.tsx',
   },
   {
     id: 'item-secrets',

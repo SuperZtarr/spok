@@ -161,7 +161,8 @@ export function ApiDocPage() {
         <Row method="GET" path="/admin/communities/:id" auth="admin" desc="Detail communaute" />
         <Row method="PATCH" path="/admin/communities/:id/approve" auth="admin" desc="Approuver publication" />
         <Row method="PATCH" path="/admin/communities/:id/reject" auth="admin" desc="Rejeter publication" />
-        <Row method="GET" path="/admin/stats" auth="admin" desc="Statistiques globales" />
+        <Row method="GET" path="/admin/stats" auth="admin" desc="Statistiques globales (dernier comptage hebdomadaire gardé)" />
+        <Row method="POST" path="/admin/stats/recount" auth="admin" desc="Recompter les statistiques sur ordre" />
         <Row method="GET" path="/admin/audit-logs" auth="admin" desc="Logs d'audit" />
         <Row method="GET" path="/admin/anomalies" auth="admin" desc="Diagnostics et anomalies" />
         <Row method="GET" path="/admin/referentiels" auth="admin" desc="Referentiels globaux" />

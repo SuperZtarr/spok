@@ -1,8 +1,12 @@
 /* Admin statistiques (/admin/stats) : compteurs par entité et activité (lecture seule).
-   Aide utilisateur : fiche pages/help/admin-stats.help.ts — « ? » (PageHelpButton).
+   Comptage (élément SPOK cmx5x80dj0435yzo5mywiw127, 2026-12-09) : la page lit le dernier comptage gardé par l'API, fait
+   une fois par semaine ; « Recompter maintenant » (POST /admin/stats/recount) le refait sur ordre. Date du comptage et du
+   prochain affichées sous le titre. Périodes : registre @spok/shared ADMIN_STATS_PERIODS, jamais recopiées.
+   Aide utilisateur : fiche pages/help/admin-stats.help.ts — « ? » (PageHelpButton), rappel sur le bouton (pageHint).
    Couleur d'un type : getTypeHex (registre des types), jamais de table locale. */
 import { useState } from 'react';
-import { useQuery } from '@tanstack/react-query';
+import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
+import { ADMIN_STATS_PERIODS, ADMIN_STATS_DEFAULT_PERIOD } from '@spok/shared';
 import { RefreshCw, FileText, MessageSquare, Users, FolderKanban, TrendingUp, TrendingDown, Minus } from 'lucide-react';
 import {
   LineChart,
@@ -19,14 +23,11 @@ import {
 import { adminApi } from '../../lib/api';
 import { PageHelpButton } from '../../help/PageHelpButton';
 import { getTypeHex } from '../../constants/ui';
+import { Button } from '../../components/ui/Button';
+import { HelpHint } from '../../help/HelpHint';
+import { pageHint } from '../../help/pageHint';
 
-const PERIODS = [
-  { value: '7d', label: '7j' },
-  { value: '30d', label: '30j' },
-  { value: '90d', label: '90j' },
-  { value: '365d', label: '1an' },
-  { value: 'all', label: 'Tout' },
-] as const;
+const fmtDate = (iso: string) => new Date(iso).toLocaleString('fr-FR', { day: '2-digit', month: '2-digit', hour: '2-digit', minute: '2-digit' });
 
 function StatCard({ label, value, icon: Icon, trend }: { label: string; value: number; icon: typeof FileText; trend?: number }) {
   return (
@@ -58,11 +59,19 @@ function StatCard({ label, value, icon: Icon, trend }: { label: string; value: n
 }
 
 export function StatsPage() {
-  const [period, setPeriod] = useState('30d');
+  const [period, setPeriod] = useState<string>(ADMIN_STATS_DEFAULT_PERIOD);
+  const queryClient = useQueryClient();
 
   const { data, isLoading } = useQuery({
     queryKey: ['admin', 'stats', period],
     queryFn: () => adminApi.stats.get(period),
+  });
+  const recount = useMutation({
+    mutationFn: () => adminApi.stats.recount(period),
+    onSuccess: (fresh) => {
+      queryClient.invalidateQueries({ queryKey: ['admin', 'stats'] });
+      queryClient.setQueryData(['admin', 'stats', period], fresh);
+    },
   });
 
   return (
@@ -76,9 +85,20 @@ export function StatsPage() {
               <PageHelpButton pageKey="admin-stats" />
             </div>
             <p className="text-sm text-muted-foreground mt-0.5">Vue d'ensemble de l'activite</p>
+            {data && (
+              <p className="text-xs text-muted-foreground mt-0.5" data-tour="admin-stats-recount" data-help-zone="admin-stats:comptage">
+                Comptés le {fmtDate(data.computedAt)} · prochain comptage automatique le {fmtDate(data.nextComputeAt)}
+              </p>
+            )}
           </div>
+          <div className="flex items-center gap-3">
+          <HelpHint text={pageHint('admin-stats', 'recount')}>
+            <Button variant="bordered" size="sm" disabled={recount.isPending} onClick={() => recount.mutate()}>
+              <RefreshCw className={`w-4 h-4 mr-1 ${recount.isPending ? 'animate-spin' : ''}`} /> Recompter maintenant
+            </Button>
+          </HelpHint>
           <div className="flex items-center gap-1 bg-muted/50 rounded-lg p-1" data-tour="admin-stats-period" data-help-zone="admin-stats:periode">
-            {PERIODS.map((p) => (
+            {ADMIN_STATS_PERIODS.map((p) => (
               <button
                 key={p.value}
                 onClick={() => setPeriod(p.value)}
@@ -91,6 +111,7 @@ export function StatsPage() {
                 {p.label}
               </button>
             ))}
+          </div>
           </div>
         </div>
       </div>

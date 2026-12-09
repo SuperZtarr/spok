@@ -13,6 +13,13 @@
 
 ## EN COURS
 
+- 2026-12-09 — MEP : 3 commits (suppression d'un espace : relations, liens, membres et tags sauvegardés et recréés par « Restaurer le batch » — 2 lots inscrits regroupés ; skill spok-triage ; statistiques admin comptées une fois par semaine + « Recompter maintenant », clé app_config, pas de schéma). Typecheck OK (copie exacte de HEAD), TNR 3494/3495 dans le dossier (seul échec : le lot gardé), CI = TNR du commit. GARDÉS : lot « Déplacer ou dupliquer » (test d'aide move-to-space.confirmDuplicate toujours rouge) ; chantier non inscrit questions / notifications (item-question, notifications, schema.prisma…) laissé dans le dossier.
+- 2026-12-09 — Suppression d'un espace : liens sauvegardés et recréés par « Restaurer le batch » (bug cmxax2ua500ngdrrwpyde9o2u ; code commencé par une autre session, complété : réactions, couloirs, invitation Question) : inscrit PRÊT POUR MEP, NON COMMITÉ.
+- 2026-12-09 — Suppression d'espace : liens (tags, réf. externes, contributions, Question, blocs, canevas, relations, membres, tags d'espace) sauvegardés et restaurés : inscrit PRÊT POUR MEP, NON COMMITÉ.
+
+- 2026-12-09 — Question : « Inviter à répondre » + registre des types de notification (SCHÉMA) : inscrit PRÊT POUR MEP, NON COMMITÉ, db:push local non fait.
+- 2026-12-09 — Statistiques admin : comptage hebdomadaire gardé en base + « Recompter maintenant » : inscrit PRÊT POUR MEP, NON COMMITÉ, non vérifié à l'écran.
+
 - 2026-12-09 — MEP : 2 lots (Résumer avec l'IA : compteur des analyses restantes ; page globale « Diaporama »). 2 annonces datées. Typecheck OK (copie exacte de HEAD), TNR 3468/3469 dans le dossier (seul échec : le lot gardé), CI = TNR du commit. Lot « Déplacer ou dupliquer » GARDÉ dans PRÊT POUR MEP : test d'aide rouge (move-to-space.confirmDuplicate sans repère target) — à corriger par sa session.
 - 2026-12-09 — Page globale Diaporama (images des espaces cochés, plein écran) : inscrit PRÊT POUR MEP, NON COMMITÉ, non vérifié à l'écran.
 

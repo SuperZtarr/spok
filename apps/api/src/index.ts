@@ -61,6 +61,7 @@ import { adminBackupRoutes } from './routes/admin/backup.js';
 import { adminPerfRoutes } from './routes/admin/perf.js';
 import { adminVolumetryRoutes } from './routes/admin/volumetry.js';
 import { startVolumetryWatch } from './utils/volumetryWatch.js';
+import { startAdminStatsWatch } from './utils/adminStatsWatch.js';
 import { adminDuplicatesRoutes } from './routes/admin/duplicates.js';
 import { adminTagsRoutes } from './routes/admin/tags.js';
 import { contactRoutes } from './routes/contact.js';
@@ -425,6 +426,8 @@ async function start() {
     console.log(`Server running at http://${host}:${port}`);
     // Surveillance de la volumétrie (2026-11-18) : alerte les admins au-delà des seuils, jamais de purge automatique
     startVolumetryWatch(app.prisma, app.log);
+    // Statistiques admin (2026-12-09) : comptées une fois par semaine, jamais à chaque visite de la page
+    startAdminStatsWatch(app.prisma, app.log);
   } catch (err) {
     app.log.error(err);
     process.exit(1);
