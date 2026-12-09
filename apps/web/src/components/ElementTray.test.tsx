@@ -1,10 +1,10 @@
 /* TNR du panneau partagé ElementTray (Process « Non placés », Composer d'un article « À ajouter ») : arbre trié par
  * position, enfant orphelin à la racine, branche repliée, recherche à plat sans accents, glisser (type MIME de
- * l'appelant), action de ligne, rien de glissable ni d'action sans droit d'édition, repli du panneau, saisie rapide
- * « Nouvel élément… » (TrayQuickCreate). */
+ * l'appelant), action de ligne, rien de glissable ni d'action sans droit d'édition, repli du panneau, « Texte » qui
+ * demande le titre avant de créer (TrayTextButton, NewTitleInput — 2026-12-10). */
 import { describe, it, expect, vi } from 'vitest';
 import { render, screen, fireEvent, waitFor } from '@testing-library/react';
-import { ElementTray, TrayElsewhereButton, TrayQuickCreate, trayRows } from './ElementTray';
+import { ElementTray, NewTitleInput, TrayElsewhereButton, TrayTextButton, trayRows } from './ElementTray';
 
 const it_ = (id: string, parentId: string | null, position: number, title = `Titre ${id}`) => ({ id, type: 'UNDEFINED', title, parentId, position });
 const items = [it_('b', null, 2), it_('a', null, 1), it_('a1', 'a', 1), it_('x', 'absent', 0, 'Élément orphelin')];
@@ -48,10 +48,12 @@ describe('ElementTray', () => {
     expect(screen.queryByText('Ajouter d\'un autre espace')).toBeNull();
   });
 
-  it('saisie rapide : Entrée crée avec le titre, vide le champ ; titre vide ignoré ; Échap vide', async () => {
+  it('« Texte » : rien créé au clic, titre demandé ; Entrée crée et garde le champ ouvert ; vide ignoré ; Échap referme', async () => {
     const onCreate = vi.fn().mockResolvedValue(undefined);
-    render(<TrayQuickCreate onCreate={onCreate} hint="h" />);
-    const input = screen.getByLabelText('Nouvel élément : titre') as HTMLInputElement;
+    render(<TrayTextButton onCreate={onCreate} hint="h" />);
+    fireEvent.click(screen.getByText('Texte'));
+    expect(onCreate).not.toHaveBeenCalled();
+    const input = screen.getByLabelText('Titre du nouvel élément') as HTMLInputElement;
     fireEvent.keyDown(input, { key: 'Enter' });
     expect(onCreate).not.toHaveBeenCalled();
     fireEvent.change(input, { target: { value: '  Acheter du pain  ' } });
@@ -61,10 +63,20 @@ describe('ElementTray', () => {
     fireEvent.change(input, { target: { value: 'Brouillon' } });
     fireEvent.click(screen.getByText('Créer'));
     await waitFor(() => expect(onCreate).toHaveBeenCalledWith('Brouillon'));
-    fireEvent.change(input, { target: { value: 'À jeter' } });
-    fireEvent.keyDown(input, { key: 'Escape' });
-    expect(input.value).toBe('');
+    fireEvent.keyDown(screen.getByLabelText('Titre du nouvel élément'), { key: 'Escape' });
+    expect(screen.queryByLabelText('Titre du nouvel élément')).toBeNull();
+    expect(screen.getByText('Texte')).toBeTruthy();
     expect(onCreate).toHaveBeenCalledTimes(2);
+  });
+
+  it('champ seul (double-clic du canevas) : keepOpen=false referme après création', async () => {
+    const onCreate = vi.fn().mockResolvedValue(undefined);
+    const onClose = vi.fn();
+    render(<NewTitleInput onCreate={onCreate} onClose={onClose} keepOpen={false} />);
+    fireEvent.change(screen.getByLabelText('Titre du nouvel élément'), { target: { value: 'Idée' } });
+    fireEvent.keyDown(screen.getByLabelText('Titre du nouvel élément'), { key: 'Enter' });
+    await waitFor(() => expect(onClose).toHaveBeenCalled());
+    expect(onCreate).toHaveBeenCalledWith('Idée');
   });
 
   it('liste vide et repli du panneau', () => {

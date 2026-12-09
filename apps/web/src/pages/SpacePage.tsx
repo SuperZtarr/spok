@@ -6,8 +6,8 @@
  * (supprimée le 2026-11-13) : la présentation est la page SpaceOverviewPage, bouton « Présentation » de la barre.
  * Vue Process (élément Process, 2026-11-21) : sans ?process=, liste des process de l'espace (ProcessesView,
  * « Nouveau process » / « Nouveau schéma » crée un élément PROCESS ou SCHEMA — types à canevas, isCanvasType — et ouvre sa fiche) ; avec ?process=<id>, son canevas (ProcessView) :
- * éléments de l'espace courant pour le panneau, onCreateNote (double-clic = élément vide + fiche), onQuickCreate
- * (« Nouvel élément… » du panneau = élément du titre tapé, sans fiche), onOpenItem (fiche ici,
+ * éléments de l'espace courant pour le panneau, onCreateNote (double-clic = élément vide + fiche ; « Texte » du
+ * panneau = onCreateNote(titre), élément nommé sans fiche), onOpenItem (fiche ici,
  * nouvel onglet pour un élément d'un autre espace). Le paramètre tombe quand on quitte la vue Process.
  * Clic sur un élément Process dans une autre vue : son canevas (processPageUrl).
  * Tableau croisé (2026-11-27) : filtre de données, plus de mise en évidence — il reçoit itemsData (types / statuts
@@ -1042,8 +1042,8 @@ const { startViewTour, pulseHelp } = useViewOnboarding(viewMode);
                 highlightStatus={activeStatusFilter}
                 searchMatchIds={searchMatchIds}
                 onOpenItem={openCanvasItem}
-                onCreateNote={canEdit ? () => createItemMutation.mutateAsync({ type: 'UNDEFINED', title: '', status: '' }).then((created: any) => { setEditingItemId(created.id); return created; }) : undefined}
-                onQuickCreate={canEdit ? (title: string) => createItemMutation.mutateAsync({ type: 'UNDEFINED', title, status: '' }) : undefined}
+                // Avec un titre (« Texte » du panneau) : créé sans fiche ; sans titre (double-clic) : fiche ouverte pour le nommer
+                onCreateNote={canEdit ? (title?: string) => createItemMutation.mutateAsync({ type: 'UNDEFINED', title: title ?? '', status: '' }).then((created: any) => { if (!title) setEditingItemId(created.id); return created; }) : undefined}
                 onBack={closeProcess}
                 onOpenProcess={() => setEditingItemId(openProcessId)}
                 composing={processComposing}

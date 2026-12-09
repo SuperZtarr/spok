@@ -1159,7 +1159,7 @@ export const articlesApi = {
   addBlock: (spaceId: string, articleId: string, body: { itemId: string; position?: number; confirmLessVisible?: boolean }) =>
     fetchApi<ArticleBlockView>(`/spaces/${spaceId}/items/${articleId}/article/blocks`, { method: 'POST', body: JSON.stringify(body) }),
 
-  // title : saisie rapide « Nouvel élément… » du panneau (2026-12-09) ; absent → « Texte » côté API
+  // title : demandé par « Texte » du panneau (2026-12-10) ; absent → « Texte » côté API
   addText: (spaceId: string, articleId: string, position?: number, title?: string) =>
     fetchApi<ArticleBlockView>(`/spaces/${spaceId}/items/${articleId}/article/texts`, {
       method: 'POST',

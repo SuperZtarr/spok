@@ -13,9 +13,11 @@
  *   glisser sur le canevas ; bouton « Ajouter d'un autre espace » → recherche (ItemSearchPicker) : l'élément choisi est
  *   posé au centre de la vue. Élément moins visible que le process (409 LESS_VISIBLE) → ConfirmModal puis nouvelle
  *   pose confirmée (texte : process.help.ts, hints.lessVisible).
- * - Double-clic sur le vide : onCreateNote() crée un élément dans l'espace du process (fiche ouverte), posé au point cliqué.
- * - « Nouvel élément… » du panneau : onQuickCreate(titre) crée un élément sans fiche, posé au centre, en cascade si
- *   l'on enchaîne (quickCreate).
+ * - Double-clic sur le vide : onCreateNote() crée un élément dans l'espace du process (fiche ouverte), posé au point cliqué ;
+ *   avec titleOnDoubleClick (fiche de l'élément, 2026-12-10) un champ de titre s'ouvre là (NewTitleInput), création
+ *   seulement avec un titre — jamais d'élément sans nom.
+ * - « Texte » du panneau : titre demandé d'abord, puis onCreateNote(titre) — élément sans fiche, posé au centre, en
+ *   cascade si l'on enchaîne (quickCreate).
  * - Tirer d'une poignée vers un autre nœud : RelationCreateDialog → relation créée dans l'espace de l'élément source
  *   (connu seulement si le lecteur peut l'ouvrir, sinon message relationBlocked) ; clic sur une flèche :
  *   RelationEditDialog (modifier / supprimer), même règle.
@@ -56,6 +58,7 @@ import '@xyflow/react/dist/style.css';
 import { CalendarCheck, Group, Rows3, Undo2, Wand2, X } from 'lucide-react';
 import { ACTION_BUTTON_CLASS } from '../../constants/actionColors';
 import { HelpHint } from '../../help/HelpHint';
+import { NewTitleInput } from '../ElementTray';
 import { help as processHelp } from './help/process.help';
 import type { Item, SpaceReferentiels } from '@spok/shared';
 import { DEFAULT_REFERENTIELS, concretizeTargetTypes } from '@spok/shared';
@@ -117,9 +120,9 @@ export interface ProcessViewProps {
   /** Ouvre la fiche d'un élément du canevas (seulement si le lecteur peut l'ouvrir) ; mode 'read' depuis « Lire » */
   onOpenItem: (item: CanvasItem, mode?: 'read' | 'edit') => void;
   /** Double-clic : crée un élément dans l'espace du process et ouvre sa fiche */
-  onCreateNote?: () => Promise<{ id: string }>;
-  /** « Nouvel élément… » du panneau : crée un élément du titre tapé dans l'espace du process, SANS ouvrir sa fiche */
-  onQuickCreate?: (title: string) => Promise<{ id: string }>;
+  onCreateNote?: (title?: string) => Promise<{ id: string }>;
+  /** Double-clic : demander le titre sur place avant de créer (fiche de l'élément, où aucune fiche ne s'ouvre ensuite) */
+  titleOnDoubleClick?: boolean;
   /** « Retour » du bandeau : là d'où l'on vient (vue d'origine), sinon la liste des process (SpacePage) */
   onBack?: () => void;
   /** « Modifier » du sélecteur : ouvre la fiche de l'élément Process */
@@ -145,7 +148,7 @@ export function ProcessView(props: ProcessViewProps) {
 function ProcessCanvas({
   spaceId, processId, processTitle, spaceItems, referentiels,
   highlightType, highlightStatus, searchMatchIds,
-  onOpenItem, onCreateNote, onQuickCreate, onBack, onOpenProcess, composing = false, onComposingChange, embedded = false, onStartTour, pulseHelp,
+  onOpenItem, onCreateNote, titleOnDoubleClick = false, onBack, onOpenProcess, composing = false, onComposingChange, embedded = false, onStartTour, pulseHelp,
 }: ProcessViewProps) {
   const {
     view, isLoading, isError, move, placeNew, remove, placeMany, addLane, reorderLanes, removeLane, moveLanes,
@@ -552,16 +555,24 @@ function ProcessCanvas({
     void placeAt(itemId, { x: pos.x - PROCESS_NODE_WIDTH / 2, y: pos.y - PROCESS_NODE_HEIGHT / 2 });
   }, [canEdit, placeAt, screenToFlowPosition]);
 
-  // Double-clic sur le vide ou dans un couloir : nouvel élément posé au point cliqué (dans le couloir le cas échéant)
+  // Double-clic sur le vide ou dans un couloir : nouvel élément posé au point cliqué (dans le couloir le cas échéant).
+  // titleOnDoubleClick (fiche, 2026-12-10) : un champ de titre s'ouvre à cet endroit, l'élément n'est créé qu'avec un titre ;
+  // sinon (vue de l'espace) : élément créé tout de suite, l'appelant ouvre sa fiche pour le nommer.
+  const [titlePrompt, setTitlePrompt] = useState<{ left: number; top: number; at: { x: number; y: number } } | null>(null);
   const onCanvasDoubleClick = useCallback(async (e: React.MouseEvent) => {
     if (!canEdit || !onCreateNote) return;
     const target = e.target as HTMLElement;
     // Vide, couloir ou conteneur (sur un schéma, l'élément créé devient l'enfant du conteneur)
     if (!target.classList.contains('react-flow__pane') && !target.closest('[data-lane-body]') && !target.closest('[data-schema-container-body]')) return;
     const pos = screenToFlowPosition({ x: e.clientX, y: e.clientY });
+    if (titleOnDoubleClick) {
+      const rect = canvasRef.current?.getBoundingClientRect();
+      setTitlePrompt({ left: e.clientX - (rect?.left ?? 0), top: e.clientY - (rect?.top ?? 0), at: pos });
+      return;
+    }
     const created = await onCreateNote();
     void placeAt(created.id, pos);
-  }, [canEdit, onCreateNote, placeAt, screenToFlowPosition]);
+  }, [canEdit, onCreateNote, placeAt, screenToFlowPosition, titleOnDoubleClick]);
 
   // « Ajouter d'un autre espace » : élément choisi posé au centre de la vue (libre ou dans le couloir sous ce point)
   const [pickerOpen, setPickerOpen] = useState(false);
@@ -575,19 +586,19 @@ function ProcessCanvas({
     if (await placeAt(itemId, absoluteCenter(), { itemSpaceId })) setPickerOpen(false);
   }, [absoluteCenter, placeAt]);
 
-  // « Nouvel élément… » (saisie rapide, 2026-12-09) : élément du titre tapé, posé au centre sans fiche ; les créations
-  // enchaînées (moins de 10 s d'écart) sont décalées en cascade pour ne pas s'empiler (6 crans, puis on repart du centre)
+  // « Texte » du panneau (titre demandé d'abord, 2026-12-10) : élément du titre tapé, posé au centre sans fiche ; les
+  // créations enchaînées (moins de 10 s d'écart) sont décalées en cascade pour ne pas s'empiler (6 crans, puis le centre)
   const quickCascade = useRef({ count: 0, lastAt: 0 });
   const quickCreate = useCallback(async (title: string) => {
-    if (!onQuickCreate) return;
-    const created = await onQuickCreate(title);
+    if (!onCreateNote) return;
+    const created = await onCreateNote(title);
     const now = Date.now();
     const c = quickCascade.current;
     c.count = now - c.lastAt < 10_000 ? (c.count + 1) % 6 : 0;
     c.lastAt = now;
     const center = absoluteCenter();
     await placeAt(created.id, { x: center.x + c.count * 24, y: center.y + c.count * 24 });
-  }, [onQuickCreate, absoluteCenter, placeAt]);
+  }, [onCreateNote, absoluteCenter, placeAt]);
 
   // « Réorganiser en processus » : seule disposition automatique, appliquée directement (décision Thomas 2026-10-21 :
   // pas de confirmation) ; remplace la disposition partagée
@@ -699,8 +710,7 @@ function ProcessCanvas({
             items={unplaced}
             canEdit={canEdit}
             onAdd={(id) => { void placeAt(id, absoluteCenter()); }}
-            onAddText={onCreateNote ? async () => { const created = await onCreateNote(); void placeAt(created.id, absoluteCenter()); } : undefined}
-            onQuickCreate={onQuickCreate ? quickCreate : undefined}
+            onAddText={onCreateNote ? quickCreate : undefined}
             // Schéma : conteneur posé au centre (vide ou avec ses descendants) ; Process : couloir
             onMakeLane={(id) => { if (containers) void placeAt(id, absoluteCenter(), { container: true }); else makeLane(id); }}
             containers={containers}
@@ -716,6 +726,16 @@ function ProcessCanvas({
           data-tour="process-canvas"
           data-help-zone="process:canevas"
         >
+          {titlePrompt && onCreateNote && (
+            <div className="absolute z-20 w-64" style={{ left: titlePrompt.left, top: titlePrompt.top }}>
+              <NewTitleInput
+                keepOpen={false}
+                className="shadow-md"
+                onClose={() => setTitlePrompt(null)}
+                onCreate={async (title) => { const created = await onCreateNote(title); await placeAt(created.id, titlePrompt.at); }}
+              />
+            </div>
+          )}
           <ReactFlow
             nodes={nodes}
             edges={edges}

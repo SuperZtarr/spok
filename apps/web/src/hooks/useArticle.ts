@@ -3,7 +3,7 @@
  * Écritures : addBlock(itemId, { position, confirmLessVisible }) — rejette l'ApiError 409 LESS_VISIBLE à l'appelant, qui
  * demande confirmation puis rappelle avec confirmLessVisible ; addBatch({ source, position, confirmLessVisible }) insère
  * une grappe ou un processus (aperçu préalable par articlesApi.previewBatch) ; addText({ position, title }) crée une note dans l'espace de l'article (title :
- * saisie rapide « Nouvel élément… », sinon « Texte ») ;
+ * demandé par « Texte » du panneau, sinon « Texte » côté API) ;
  * setLayout(entries) : disposition complète (ordre, lignes, largeurs — utils/articleLayout.ts de @spok/shared), optimiste
  * (cache restauré en cas d'échec) ; removeBlock(blockId) retire la référence (l'élément n'est jamais supprimé, sa ligne
  * se resserre côté API). Réservé à ArticlePage, ArticleReadBlocks et ArticleComposer.

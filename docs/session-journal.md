@@ -11,7 +11,14 @@
 - Tests : item-bulk.test.ts 8/8 ; typecheck api OK ; typecheck web : seule erreur `AiQuotaStatus` (dist de shared pas reconstruit, autre chantier).
 - NON VÉRIFIÉ : tests `apps/web/src/help` (cassés à l'import par `menuLabel('global-slideshow')`, chantier diaporama en cours) ; rien vu à l'écran.
 
+### Déplacer vers un espace : espace réel de l'élément (reste du lot « 404 No items found », 2026-12-10)
+- Partie Dupliquer LIVRÉE le 2026-12-10 (itemSourceSpace.ts, DuplicateToSpaceModal.tsx, duplicate-to-space.help.ts). Reste, à commiter AVEC le lot « Déplacer ou dupliquer » ci-dessus (blocs mêlés aux siens) : `apps/web/src/components/MoveToSpaceModal.tsx` (en-tête Props, import `resolveSourceSpaceId`, `mutationFn` sourceSpaceId, `onSuccess` invalidations) ; `apps/web/src/components/help/move-to-space.help.ts` (dernière ligne d'en-tête, phrase finale de `cibles`).
+
 ## EN COURS
+
+- 2026-12-10 — MEP : 2 commits (Dupliquer vers un espace : élément pris dans son propre espace — partie Déplacer gardée avec le lot « Déplacer ou dupliquer » ; Composer : « Texte » demande le titre avant de créer, 2 annonces datées 2026-12-10). Fichiers partagés commités bloc par bloc (ProcessView, process.help, SpacePage, api.ts). GARDÉS : « Déplacer ou dupliquer » (test d'aide move-to-space.confirmDuplicate rouge) ; « exemplaires » du Process (test process.exemplaires rouge) ; questions / notifications.
+- 2026-12-10 — Composer : « Texte » demande le titre avant de créer (vue, fiche, article) + double-clic de la fiche : inscrit PRÊT POUR MEP, NON COMMITÉ, non vérifié à l'écran.
+- 2026-12-10 — Dupliquer / Déplacer vers un espace depuis un Process (404) : inscrit PRÊT POUR MEP, NON COMMITÉ, non vérifié à l'écran.
 
 - 2026-12-09 — MEP : Composer, saisie rapide « Nouvel élément… » (Process et Article ; 2 annonces datées). Fichiers partagés commités bloc par bloc (ProcessView, process.help, SpacePage, api.ts). Typecheck OK (copie exacte de HEAD), TNR 3502/3504 dans le dossier (échecs : lots gardés seulement), CI = TNR du commit. GARDÉS : « Déplacer ou dupliquer » (test d'aide move-to-space.confirmDuplicate rouge) ; chantiers non inscrits « exemplaires » du Process (test d'aide process.exemplaires rouge) et questions / notifications.
 - 2026-12-09 — Composer (Article, Process, Schéma) : saisie rapide « Nouvel élément… » dans le panneau « À ajouter » : inscrit PRÊT POUR MEP, NON COMMITÉ, non vérifié à l'écran.

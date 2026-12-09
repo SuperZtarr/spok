@@ -6,8 +6,8 @@
    La clé `compose` de l'élément est lue par pageHint : ne pas la renommer. Registre help/pageHelp.ts.
    Contenus multiples (lot 3a, 2026-11-08) : un bloc se rend selon les contenus de l'élément (texte de `bloc`) ; annonce
    article-block-contents. Images selon leur nombre (2026-11-18) : annonce article-block-images. Composition à la
-   souris : annonce article-compose-direct (sans date, datée à la MEP). Saisie rapide « Nouvel élément… » du panneau
-   (2026-12-09) : élément saisie, annonce tray-quick-create-article. */
+   souris : annonce article-compose-direct (sans date, datée à la MEP). « Texte » demande le titre d'abord
+   (2026-12-10, remplace la saisie rapide « Nouvel élément… » du 2026-12-09) : annonce tray-text-title-first-article. */
 import type { HelpEntry } from '../../help/types';
 import { elementTourSteps, helpFromElements, type HelpElements } from '../../help/elements';
 
@@ -44,18 +44,10 @@ const elements: HelpElements = {
   panneau: {
     title: 'À ajouter',
     short: "Les éléments de l'espace pas encore dans l'article.",
-    text: "En composition, le panneau liste les éléments de l'espace de l'article qui n'y sont pas encore, en arbre (chevrons pour replier) ; la recherche donne une liste à plat. Glissez une ligne sur l'article pour la placer, ou « + » pour l'ajouter à la fin. « Ajouter d'un autre espace » cherche dans vos autres espaces ; « Texte » crée un nouvel élément de texte à la fin ; « Nouvel élément… » crée un élément d'après le titre tapé et l'ajoute à la fin ; « Sélection multiple… » ajoute à la fin plusieurs éléments cochés, avec leurs enfants ou ce qui en découle, ou tout un processus. Le panneau se replie pour laisser la place.",
+    text: "En composition, le panneau liste les éléments de l'espace de l'article qui n'y sont pas encore, en arbre (chevrons pour replier) ; la recherche donne une liste à plat. Glissez une ligne sur l'article pour la placer, ou « + » pour l'ajouter à la fin. « Ajouter d'un autre espace » cherche dans vos autres espaces ; « Texte » demande d'abord un titre, puis crée l'élément et l'ajoute à la fin (Entrée ; le champ reste ouvert pour en noter plusieurs à la suite ; Échap le referme) ; « Sélection multiple… » ajoute à la fin plusieurs éléments cochés, avec leurs enfants ou ce qui en découle, ou tout un processus. Le panneau se replie pour laisser la place.",
     target: '[data-tour="article-tray"]',
     side: 'right',
-  },
-  saisie: {
-    title: 'Nouvel élément',
-    short: "Tapez un titre, Entrée : l'élément est créé et ajouté.",
-    text: "Pour noter vite plusieurs éléments simples : tapez un titre dans « Nouvel élément… » puis Entrée (ou « Créer »). L'élément est créé dans l'espace de l'article et ajouté à la fin ; le champ se vide pour le suivant. Échap vide le champ. Écrivez ensuite son texte dans le bloc, ou ouvrez sa fiche pour changer son type.",
-    target: '[data-tour="article-quickcreate"]',
-    noZone: true,
-    side: 'right',
-    changes: [{ id: 'tray-quick-create-article', kind: 'new', text: "En composition d'un article, « Nouvel élément… » dans le panneau « À ajouter » : tapez un titre et Entrée, l'élément est créé et ajouté à la fin — pour en noter plusieurs à la suite.", date: '2026-12-09' }],
+    changes: [{ id: 'tray-text-title-first-article', kind: 'evolution', text: "Dans un article, « Texte » demande d'abord le titre du nouvel élément : plus d'élément nommé « Texte » à renommer. Tapez un titre, Entrée, et enchaînez. Le champ « Nouvel élément… » disparaît, « Texte » le remplace.", date: '2026-12-10' }],
   },
   composition: {
     title: 'Placer les blocs',
@@ -82,7 +74,7 @@ export const help: HelpEntry = {
     editMode: "Modifier : ouvre la fiche de l'article (titre, chapeau, statut, dates) dans son espace.",
     print: 'Ouvre l\'impression du navigateur (papier ou PDF), sans le cadre de l\'application.',
     openSource: 'Ouvre la fiche de l\'élément d\'origine.',
-    addText: "Crée un nouvel élément de texte dans l'espace de l'article et l'ajoute à la fin ; écrivez directement dans le bloc, puis glissez-le où vous voulez.",
+    addText: "Texte : demande le titre, puis crée un élément dans l'espace de l'article et l'ajoute à la fin ; écrivez son texte directement dans le bloc, puis glissez-le où vous voulez. Le champ reste ouvert pour enchaîner ; Échap le referme.",
     move: "Glissez le bloc : sur le haut ou le bas d'un autre bloc pour l'insérer sur sa propre ligne, sur son bord gauche ou droit pour le mettre à côté.",
     rowFull: 'Cette ligne a déjà 3 blocs : déposez plutôt au-dessus ou au-dessous.',
     remove: 'Retire ce bloc de l\'article. L\'élément d\'origine n\'est pas supprimé.',
@@ -116,7 +108,6 @@ export const help: HelpEntry = {
     trayAdd: "Ajoute cet élément à la fin de l'article. Pour le placer ailleurs, glissez la ligne sur l'article.",
     trayElsewhere: 'Ajouter d\'un autre espace : cherche un élément dans vos autres espaces et l\'ajoute à la fin de l\'article. L\'élément reste dans son espace.',
     trayElsewhereIntro: 'Choisissez un élément : il est ajouté à la fin de l\'article, d\'où vous le déplacez. Il reste dans son espace ; seuls les éléments que vous pouvez lire sont proposés.',
-    quickCreate: "Nouvel élément : tapez un titre puis Entrée — un élément est créé dans l'espace de l'article et ajouté à la fin. Le champ se vide pour enchaîner.",
     trayMultiple: 'Ouvre le sélecteur à cocher : plusieurs éléments à la fois, avec leurs enfants ou ce qui en découle, ou tout un processus. Ajout à la fin de l\'article.',
   },
   tour: [

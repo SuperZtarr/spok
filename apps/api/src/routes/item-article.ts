@@ -11,7 +11,7 @@
  * Les écritures (itemArticleWriteRoutes) sont enregistrées dans la portée authentifiée d'itemsRoutes ; toutes
  * exigent de pouvoir modifier l'article (même règle que canEditArticle, article non verrouillé) :
  * POST …/article/blocks (référence ; 400 si ARTICLE, 403 si élément illisible hors mode admin, 409
- * DUPLICATE_REFERENCE, 409 LESS_VISIBLE sans confirmLessVisible), POST …/article/texts (nouvelle NOTE + bloc ; title facultatif = saisie rapide du panneau, sinon « Texte »),
+ * DUPLICATE_REFERENCE, 409 LESS_VISIBLE sans confirmLessVisible), POST …/article/texts (nouvelle NOTE + bloc ; title facultatif = titre demandé par « Texte » du panneau, sinon « Texte »),
  * PUT …/article/layout (disposition complète, 2026-11-26 : tous les blocs une fois, dans l'ordre, avec beside et width
  * — remplace PATCH …/blocks/:blockId et PUT …/order), DELETE …/article/blocks/:blockId (retire la référence, ne
  * supprime jamais l'élément ; sa ligne se resserre : layoutAfterRemoval). Largeur : nombre (utils/articleLayout.ts de
@@ -186,7 +186,7 @@ const addBlockSchema = z.object({
   position: z.number().int().min(0).optional(),
   confirmLessVisible: z.boolean().optional(),
 });
-// title : saisie rapide « Nouvel élément… » du panneau (2026-12-09) ; absent ou vide → « Texte »
+// title : demandé par « Texte » du panneau avant la création (2026-12-10) ; absent ou vide → « Texte »
 const addTextSchema = z.object({ position: z.number().int().min(0).optional(), title: z.string().trim().max(500).optional() });
 const layoutSchema = z.object({
   blocks: z.array(z.object({

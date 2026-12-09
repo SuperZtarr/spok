@@ -5,14 +5,14 @@
  * mêmes boutons sous la recherche (Ajouter d'un autre espace, Texte) et de ligne (« + » puis « Définir comme couloir »,
  * « Définir comme conteneur » sur un schéma : containers, 2026-12-03).
  * Glisser une ligne la pose à l'endroit lâché (type MIME PROCESS_DRAG_TYPE = id ; dépôt géré par ProcessView) ;
- * « + » la pose au centre de la vue (onAdd) — le glisser n'est jamais le seul accès. « Texte » crée un élément dans
- * l'espace du process, posé au centre (onAddText) ; « Nouvel élément… » (TrayQuickCreate, 2026-12-09) crée un élément du
- * titre tapé, posé sans ouvrir de fiche (onQuickCreate). Non glissable si !canEdit. Textes : help/process.help.ts (hints).
+ * « + » la pose au centre de la vue (onAdd) — le glisser n'est jamais le seul accès. « Texte » (TrayTextButton,
+ * 2026-12-10) demande d'abord le titre, puis crée l'élément dans l'espace du process, posé au centre sans fiche
+ * (onAddText(titre)) ; jamais d'élément sans nom. Non glissable si !canEdit. Textes : help/process.help.ts (hints).
  * « Texte » et « + » sont de la famille « ajout » (bleu, constants/actionColors, décision Thomas 2026-12-04).
  */
-import { Group, Plus, Rows3, Type } from 'lucide-react';
+import { Group, Plus, Rows3 } from 'lucide-react';
 import type { Item } from '@spok/shared';
-import { ElementTray, TRAY_CLASS, TrayActionButton, TrayElsewhereButton, TrayQuickCreate, TrayRowButton } from '../ElementTray';
+import { ElementTray, TRAY_CLASS, TrayElsewhereButton, TrayRowButton, TrayTextButton } from '../ElementTray';
 import { help as processHelp } from './help/process.help';
 
 /** Infobulles — textes dans la fiche d'aide (process.help.ts, hints). */
@@ -25,10 +25,8 @@ interface ProcessUnplacedPanelProps {
   canEdit: boolean;
   /** « + » d'une ligne : pose l'élément au centre de la vue */
   onAdd?: (itemId: string) => void;
-  /** « Texte » : crée un élément dans l'espace du process et le pose au centre */
-  onAddText?: () => void;
-  /** « Nouvel élément… » : crée un élément du titre tapé dans l'espace du process et le pose (sans fiche) */
-  onQuickCreate?: (title: string) => Promise<unknown>;
+  /** « Texte » : titre demandé d'abord, puis élément créé dans l'espace du process et posé au centre (sans fiche) */
+  onAddText?: (title: string) => Promise<unknown>;
   /** « Définir comme couloir » (bouton d'une ligne) : l'élément devient un couloir du process (conteneur d'un schéma) */
   onMakeLane?: (itemId: string) => void;
   /** « Ajouter d'un autre espace » : ouvre la recherche d'éléments de tous les espaces lisibles */
@@ -37,7 +35,7 @@ interface ProcessUnplacedPanelProps {
   containers?: boolean;
 }
 
-export function ProcessUnplacedPanel({ items, canEdit, onAdd, onAddText, onQuickCreate, onMakeLane, onSearchElsewhere, containers = false }: ProcessUnplacedPanelProps) {
+export function ProcessUnplacedPanel({ items, canEdit, onAdd, onAddText, onMakeLane, onSearchElsewhere, containers = false }: ProcessUnplacedPanelProps) {
   return (
     <div className="flex flex-shrink-0" data-tour="process-unplaced" data-help-zone="process:panneau">
     <ElementTray
@@ -47,8 +45,7 @@ export function ProcessUnplacedPanel({ items, canEdit, onAdd, onAddText, onQuick
       labels={{ title: 'À ajouter', empty: PH.trayEmpty ?? 'Tous les éléments de l\'espace sont posés', dragHint: PH.trayDrag }}
       headerExtra={(<>
         {onSearchElsewhere && <div data-tour="process-elsewhere"><TrayElsewhereButton onClick={onSearchElsewhere} hint={PH.searchElsewhere} /></div>}
-        {onAddText && <TrayActionButton onClick={onAddText} hint={PH.addText ?? ''} icon={Type} label="Texte" family="add" />}
-        {onQuickCreate && <div data-tour="process-quickcreate"><TrayQuickCreate onCreate={onQuickCreate} hint={PH.quickCreate ?? ''} /></div>}
+        {onAddText && <TrayTextButton onCreate={onAddText} hint={PH.addText ?? ''} />}
       </>)}
       rowAction={(item) => (<>
         {onAdd && <TrayRowButton onClick={() => onAdd(item.id)} hint={PH.trayAdd ?? ''} icon={Plus} label={`Poser « ${item.title || 'Sans titre'} » au centre`} family="add" />}

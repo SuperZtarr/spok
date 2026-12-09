@@ -115,6 +115,8 @@
  * Types à espace de travail (2026-11-25, lib/composeTargets) : un seul bouton « Composer » dans le sélecteur de modes —
  * Article : sa page en composition ; Process : canevas — la fiche se ferme ; un lecteur voit « Lire l'article » /
  * « Afficher le process ».
+ * Canevas en Composer dans la fiche (2026-12-10) : « Texte » et double-clic demandent le titre avant de créer
+ * (titleOnDoubleClick, onCreateNote(titre)) — aucune fiche ne s'ouvre ici, un élément sans nom serait perdu.
  * Avant enregistrement dans ce type : bouton grisé + phrase openArticleUnsaved / openProcessUnsaved sous la Description.
  * Schéma (type SCHEMA, 2026-12-03) : traité comme le Process partout ici (isCanvasType, registre des types).
  * Type QUESTION (2026-11-08) : bloc QuestionPanel (réponses, votes, issue) au-dessus de la zone Contenus et en mode Afficher ;
@@ -1114,9 +1116,11 @@ export function ItemEditModal({
         else window.open(itemUrl(ci.spaceId, ci.id), '_blank', 'noopener');
       }}
       onOpenProcess={() => setDisplayMode('edit')}
-      // « Texte » du panneau et double-clic : nouvel élément vide dans l'espace du process (comme dans la vue)
-      onCreateNote={compose ? async () => {
-        const created = await itemsApi.create(workSpaceId, { type: 'UNDEFINED', title: '', status: '' } as never);
+      // « Texte » du panneau et double-clic : titre demandé d'abord (demande Thomas 2026-12-10 — aucune fiche ne s'ouvre
+      // ici, un élément sans nom ne pouvait plus être nommé), puis élément créé dans l'espace du process
+      titleOnDoubleClick
+      onCreateNote={compose ? async (title?: string) => {
+        const created = await itemsApi.create(workSpaceId, { type: 'UNDEFINED', title: title ?? '', status: '' } as never);
         queryClient.invalidateQueries({ queryKey: ['items'] });
         return created as { id: string };
       } : undefined}
