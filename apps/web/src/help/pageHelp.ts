@@ -42,6 +42,7 @@ import { help as globalGraphHelp } from '../pages/help/global-graph.help';
 import { help as globalSunburstHelp } from '../pages/help/global-sunburst.help';
 import { help as globalMindmapHelp } from '../pages/help/global-mindmap.help';
 import { help as globalLinksHelp } from '../pages/help/global-links.help';
+import { help as globalSlideshowHelp } from '../pages/help/global-slideshow.help';
 import { help as adminUsersHelp } from '../pages/help/admin-users.help';
 import { help as adminUserAccessHelp } from '../pages/help/admin-user-access.help';
 import { help as adminCommunitiesHelp } from '../pages/help/admin-communities.help';
@@ -96,6 +97,7 @@ export const PAGE_HELP = {
   'global-sunburst': globalSunburstHelp,
   'global-mindmap': globalMindmapHelp,
   'global-links': globalLinksHelp,
+  'global-slideshow': globalSlideshowHelp,
   'admin-users': adminUsersHelp,
   'admin-user-access': adminUserAccessHelp,
   'admin-communities': adminCommunitiesHelp,

@@ -681,6 +681,13 @@ export const PAGE_BUSINESS_RULES: PageBusinessRule[] = [
     location: 'apps/web/src/lib/itemThumbnail.ts, apps/web/src/components/ItemThumbnailCard.tsx, apps/web/src/components/ItemEditModal.tsx',
   },
   {
+    id: 'global-slideshow-scope',
+    page: 'Page Diaporama (/slideshow, GlobalSlideshowPage)',
+    trigger: 'Cocher des espaces puis « Lancer » ou clic sur une vignette',
+    effect: "Une image = un contenu Image d'un élément des espaces cochés ; cocher un espace inclut ses sous-espaces (cochés et grisés). Seuls les espaces lisibles sont proposés et l'API recoupe toujours avec eux. Toutes les images du périmètre sont chargées avant le lancement (jamais de coupe silencieuse). Ordre : création de l'élément puis position du contenu, ou au hasard (nouveau mélange à chaque choix). Défilement en boucle ; choix des espaces, durée et ordre retenus dans le navigateur. Rien n'est modifié dans SPOK",
+    location: 'apps/web/src/pages/GlobalSlideshowPage.tsx, apps/web/src/components/ui/Slideshow.tsx, apps/web/src/lib/spaceScope.ts, apps/api/src/routes/user-tasks.ts (contentKind=IMAGE)',
+  },
+  {
     id: 'loupe-cross-space-links',
     page: 'Vue Loupe (LoupeView)',
     trigger: "Survol ou clic sur un élément lié à un élément d'un autre espace",

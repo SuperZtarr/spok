@@ -7,7 +7,8 @@
    admin-tags (2026-11-11) : tags globaux et doublons de tags (/admin/tags, icône Tag).
    admin-news (2026-11-12) : publication des nouveautés (/admin/news, icône Sparkles déjà déclarée pour news).
    Vues d'espace en 5 catégories (2026-11-13 ; 2026-11-27 : « Par type » ajoutée, « Suivi » supprimée) : SPACE_VIEW_SECTIONS ci-dessous, seule liste des catégories.
-   Carte des espaces (global-mindmap) en icône Share2, comme la vue d'espace (2026-11-13). */
+   Carte des espaces (global-mindmap) en icône Share2, comme la vue d'espace (2026-11-13).
+   global-slideshow (2026-12-09, élément cmxcacdnx00cgoiib8n1vhzj2) : « Diaporama » des images des espaces cochés (/slideshow). */
 import type { MenuItemConfig } from '../types/menuItem.js';
 import { VIEW_REGISTRY, type ViewCategoryId } from './viewRegistry.js';
 
@@ -54,6 +55,7 @@ export const MENU_REGISTRY: MenuItemConfig[] = [
   { id: '', key: 'global-sunburst',label: 'Panorama',            icon: 'CircleDot',    section: 'overview', sectionLabel: 'Tout SPOK', sectionOrder: 0.5, route: '/sunburst', viewMode: null, order: 1, visible: true, access: 'public' },
   { id: '', key: 'global-graph',   label: 'Réseau des éléments', icon: 'Network',      section: 'overview', sectionLabel: 'Tout SPOK', sectionOrder: 0.5, route: '/graph',    viewMode: null, order: 2, visible: true, access: 'user'   },
   { id: '', key: 'global-links',   label: 'Tous les liens',      icon: 'ExternalLink', section: 'overview', sectionLabel: 'Tout SPOK', sectionOrder: 0.5, route: '/links',    viewMode: null, order: 3, visible: true, access: 'user'   },
+  { id: '', key: 'global-slideshow', label: 'Diaporama',       icon: 'Presentation', section: 'overview', sectionLabel: 'Tout SPOK', sectionOrder: 0.5, route: '/slideshow', viewMode: null, order: 4, visible: true, access: 'user' },
 
   // ── personal ──
   { id: '', key: 'today',     label: 'Ma journée',      icon: 'Sun',             section: 'personal', sectionLabel: 'Personnel', sectionOrder: 1, route: '/today',     viewMode: null, order: 0, visible: true, access: 'user' },

@@ -32,6 +32,7 @@ import { CommunityPage } from './pages/CommunityPage';
 import { GlobalTasksPage } from './pages/GlobalTasksPage';
 import { TodayPage } from './pages/TodayPage';
 import { GlobalLinksPage } from './pages/GlobalLinksPage';
+import { GlobalSlideshowPage } from './pages/GlobalSlideshowPage';
 import { ActivityPage } from './pages/ActivityPage';
 import { Layout } from './components/Layout';
 // AdminLayout removed — admin pages now inside main Layout
@@ -72,6 +73,7 @@ function HomeRoute() {
     // Protected paths → redirect to login
     if (location.pathname === '/tasks' ||
         location.pathname === '/links' ||
+        location.pathname === '/slideshow' ||
         location.pathname === '/bookmarks' ||
         location.pathname.includes('/settings') ||
         location.pathname.includes('/history')) {
@@ -113,6 +115,7 @@ const PAGE_NAMES: [RegExp, string][] = [
   [/^\/tasks$/, 'pages/GlobalTasksPage.tsx'],
   [/^\/today$/, 'pages/TodayPage.tsx'],
   [/^\/links$/, 'pages/GlobalLinksPage.tsx'],
+  [/^\/slideshow$/, 'pages/GlobalSlideshowPage.tsx'],
   [/^\/bookmarks$/, 'pages/BookmarksPage.tsx'],
   [/^\/news$/, 'pages/NewsPage.tsx'],
   [/^\/search$/, 'pages/SearchPage.tsx'],
@@ -222,6 +225,7 @@ export default function App() {
         <Route path="today" element={<TodayPage />} />
         <Route path="activity" element={<ActivityPage />} />
         <Route path="links" element={<GlobalLinksPage />} />
+        <Route path="slideshow" element={<GlobalSlideshowPage />} />
         <Route path="search" element={<SearchPage />} />
         <Route path="contact" element={<ContactPage />} />
         <Route path="bookmarks" element={<BookmarksPage />} />

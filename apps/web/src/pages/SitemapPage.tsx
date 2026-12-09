@@ -99,6 +99,8 @@ function buildSitePages(viewNodes: SiteNode[], viewCount: number): SiteNode[] {
           description: 'Carte des communautés et de leurs espaces, pour ranger l\'arborescence' },
         { label: menuLabel('global-links'), path: '/links', component: 'GlobalLinksPage', auth: 'authenticated',
           description: 'Tous les éléments de type lien auxquels vous avez accès' },
+        { label: menuLabel('global-slideshow'), path: '/slideshow', component: 'GlobalSlideshowPage', auth: 'authenticated',
+          description: 'Diaporama des images des espaces choisis' },
       ],
     },
     {

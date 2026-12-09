@@ -8,6 +8,7 @@
  * « Charger plus » et total affiché — jamais de coupe silencieuse. La recherche texte (titre, URL, espace) porte sur
  * les liens chargés : un avertissement le dit tant qu'il en reste à charger.
  * Liens vers une URL d'item via safeHref (règle user-html-sanitized).
+ * Arborescence des espaces et sous-espaces : lib/spaceScope (partagée avec la page Diaporama).
  */
 import { useState, useMemo } from 'react';
 import { useQuery, useInfiniteQuery } from '@tanstack/react-query';
@@ -16,40 +17,17 @@ import { menuLabel, type SpaceWithRole } from '@spok/shared';
 import { userTasksApi, spacesApi } from '../lib/api';
 import { PageHelpButton } from '../help/PageHelpButton';
 import { safeHref } from '../lib/sanitizeHtml';
+import { groupSpacesByCommunity, withDescendants } from '../lib/spaceScope';
 
 const PAGE_SIZE = 200;
 
-/** Options du sélecteur de périmètre : communautés (optgroup) et leurs espaces indentés par profondeur. */
+/** Options du sélecteur de périmètre : communautés (optgroup) et leurs espaces indentés par profondeur (lib/spaceScope). */
 function buildScopeOptions(spaces: SpaceWithRole[]) {
-  const byParent = new Map<string | null, SpaceWithRole[]>();
-  for (const s of spaces) {
-    const key = s.parentId && spaces.some(p => p.id === s.parentId) ? s.parentId : null;
-    byParent.set(key, [...(byParent.get(key) || []), s]);
-  }
-  const groups = new Map<string, { label: string; communityId: string | null; options: { value: string; label: string }[] }>();
-  const visit = (s: SpaceWithRole, depth: number) => {
-    const gKey = s.type === 'PERSONAL' ? 'personal' : s.communityId || 'none';
-    if (!groups.has(gKey)) {
-      groups.set(gKey, {
-        label: s.type === 'PERSONAL' ? 'Espaces personnels' : s.community?.name || 'Sans communauté',
-        communityId: s.type === 'PERSONAL' ? null : s.communityId ?? null,
-        options: [],
-      });
-    }
-    groups.get(gKey)!.options.push({ value: `s:${s.id}`, label: `${'  '.repeat(depth)}${s.name}` });
-    for (const c of (byParent.get(s.id) || []).sort((a, b) => a.name.localeCompare(b.name))) visit(c, depth + 1);
-  };
-  for (const s of (byParent.get(null) || []).sort((a, b) => a.name.localeCompare(b.name))) visit(s, 0);
-  return Array.from(groups.values()).sort((a, b) => a.label.localeCompare(b.label));
-}
-
-/** Id de l'espace et de tous ses sous-espaces (le filtre par espace inclut les sous-espaces). */
-function withDescendants(spaces: SpaceWithRole[], rootId: string): string[] {
-  const ids = [rootId];
-  for (let i = 0; i < ids.length; i++) {
-    for (const s of spaces) if (s.parentId === ids[i] && !ids.includes(s.id)) ids.push(s.id);
-  }
-  return ids;
+  return groupSpacesByCommunity(spaces).map(g => ({
+    label: g.label,
+    communityId: g.communityId,
+    options: g.spaces.map(({ space, depth }) => ({ value: `s:${space.id}`, label: `${'  '.repeat(depth)}${space.name}` })),
+  }));
 }
 
 const API_URL = import.meta.env.VITE_API_URL || '';

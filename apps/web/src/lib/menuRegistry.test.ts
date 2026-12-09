@@ -4,7 +4,7 @@
 import { describe, it, expect } from 'vitest';
 import { MENU_REGISTRY, VIEW_REGISTRY, menuLabel } from '@spok/shared';
 
-const OVERVIEW_KEYS = ['global-mindmap', 'global-sunburst', 'global-graph', 'global-links'];
+const OVERVIEW_KEYS = ['global-mindmap', 'global-sunburst', 'global-graph', 'global-links', 'global-slideshow'];
 
 describe('MENU_REGISTRY — pages globales', () => {
   it('les pages « Tout SPOK » sont dans la section overview', () => {

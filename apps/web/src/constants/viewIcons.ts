@@ -14,7 +14,7 @@ import {
   Columns3, CalendarCheck, GanttChart, Calendar, TrendingDown, Layers, Flame,
   Share2, Network, CircleDot, Waypoints, Circle, Orbit, SquareStack, Disc, Grid3x3, Focus, Workflow, ZoomIn,
   Home, FolderKanban, LayoutDashboard, ClipboardList, Activity, Sun, User, Building2, BarChart3, History,
-  AlertTriangle, Settings, Copy, Search, Sparkles, Tag, LogOut, Map as MapIconLucide,
+  AlertTriangle, Settings, Copy, Search, Sparkles, Tag, LogOut, Map as MapIconLucide, Presentation,
   type LucideIcon,
 } from 'lucide-react';
 
@@ -26,7 +26,7 @@ const ICON_MAP: Record<string, LucideIcon> = {
   Share2, Network, CircleDot, Waypoints, Circle, Orbit, SquareStack, Disc, Grid3x3, Focus, Workflow, ZoomIn,
   // navigation globale (MENU_REGISTRY)
   Home, FolderKanban, LayoutDashboard, ClipboardList, Activity, Sun, User, Building2, BarChart3, History,
-  AlertTriangle, Settings, Copy, Search, Sparkles, Tag, LogOut, MapIcon: MapIconLucide,
+  AlertTriangle, Settings, Copy, Search, Sparkles, Tag, LogOut, MapIcon: MapIconLucide, Presentation,
 };
 
 /** Icône d'une vue d'espace (inconnue → List). */

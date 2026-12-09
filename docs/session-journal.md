@@ -6,10 +6,17 @@
 
 ## PRÊT POUR MEP
 
-_(aucun lot en attente)_
+### Déplacer ou dupliquer vers un autre espace (élément cmxd789b4006t23kgt7jmz3v5)
+- Fichiers (entiers sauf mention) : `apps/api/src/routes/item-bulk.ts` (en-tête + réponse `copies` de bulk-duplicate), `apps/api/src/routes/item-bulk.test.ts` (1er test : assertion `copies`), `apps/web/src/lib/api.ts` (type de retour de `bulkDuplicate` seulement), `apps/web/src/components/MoveToSpaceModal.tsx`, `apps/web/src/components/CrossSpaceDropDialog.tsx` (nouveau), `apps/web/src/pages/useSpaceActions.ts` (en-tête, import, `executeCrossSpaceMove`, `handleMoveItemToSpace`), `apps/web/src/pages/SpacePage.tsx` (en-tête, import, bloc « Glisser vers un autre espace » qui remplace l'ancienne modale CrossSpaceMoveModal), `apps/web/src/components/Layout.tsx` (en-tête, import, `pendingSidebarDrop` / `dragMoveMutation` / `cachedItemTitle` / `handleSidebarDrop`, dialogue avant les modales de la sidebar), `apps/web/src/components/help/move-to-space.help.ts` (annonce sans date `move-or-duplicate`), `apps/web/src/lib/businessRules.ts` (règle `item-parent-same-space`).
+- Tests : item-bulk.test.ts 8/8 ; typecheck api OK ; typecheck web : seule erreur `AiQuotaStatus` (dist de shared pas reconstruit, autre chantier).
+- NON VÉRIFIÉ : tests `apps/web/src/help` (cassés à l'import par `menuLabel('global-slideshow')`, chantier diaporama en cours) ; rien vu à l'écran.
 
 ## EN COURS
 
+- 2026-12-09 — MEP : 2 lots (Résumer avec l'IA : compteur des analyses restantes ; page globale « Diaporama »). 2 annonces datées. Typecheck OK (copie exacte de HEAD), TNR 3468/3469 dans le dossier (seul échec : le lot gardé), CI = TNR du commit. Lot « Déplacer ou dupliquer » GARDÉ dans PRÊT POUR MEP : test d'aide rouge (move-to-space.confirmDuplicate sans repère target) — à corriger par sa session.
+- 2026-12-09 — Page globale Diaporama (images des espaces cochés, plein écran) : inscrit PRÊT POUR MEP, NON COMMITÉ, non vérifié à l'écran.
+
+- 2026-12-09 — Déplacer ou dupliquer vers un autre espace (modale + confirmation au glisser, vues et barre latérale) : inscrit PRÊT POUR MEP, NON COMMITÉ, non vérifié à l'écran.
 - 2026-12-06 — MEP : 2 lots (Sentry : toutes les réponses 5xx de l'API remontées ; séances : « Tout verrouiller » à l'ajout + diffusion pièce par pièce en direct, annonce datée). Pas de schéma. Typecheck OK, TNR 3453/3453. À constater : arrivée d'un événement dans Sentry.
 - 2026-12-06 — Séances : « Tout verrouiller » + diffusion pièce par pièce en direct (remplace « Réserver les descriptions ») : inscrit PRÊT POUR MEP, NON COMMITÉ.
 
