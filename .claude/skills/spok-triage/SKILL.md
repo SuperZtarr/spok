@@ -38,6 +38,12 @@ en restant économe en tokens.
   l'élément, le résumé du signalement et les consignes (spok-dev, plan validé, pas de commit, lot PRÊT POUR MEP avec l'id).
 - **Sinon nouvelle session** (une par thème, pas par élément) : brief autonome, `use_worktree: false`, règles du projet,
   « Thomas manque de tokens : Grep et lectures ciblées ».
+- **Contexte = code, pas thème** (décision Thomas 2026-12-09) : une session existante seulement si son titre, le journal ou
+  un commit montre qu'elle a touché le même fichier ou composant. Jamais par la communauté ou les données concernées
+  (raté : bug de restauration d'espace envoyé à la session JDR parce que l'espace était dans MAELSTROM). Doute → nouvelle session.
+- **Erreur de répartition signalée** : ne rien défaire d'office. Regarder d'abord où en est la session (journal, `git status`
+  sur ses fichiers), puis proposer à Thomas de la laisser finir ou de déplacer. Brief d'une session de reprise : dire ce qui
+  existe déjà dans le dossier, jamais « rien n'a été fait » sans l'avoir vérifié.
 - Présenter la répartition en tableau (destination → éléments) et attendre un mot de Thomas (« Oui, répartis ») avant d'envoyer.
 
 ## 4. Tenir les statuts (décision Thomas 2026-11-21, Question `cmwqf8aby002w5x2xed1zhuo3`)
