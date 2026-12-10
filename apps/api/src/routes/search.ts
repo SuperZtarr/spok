@@ -1,5 +1,7 @@
 /*
  * Recherche globale (/search et /search/advanced) sur items et contributions.
+ * /tags : noms des tags posés sur les items des espaces lisibles (communityId pour restreindre) — filtre Tag de la
+ *   page Recherche quand aucun espace n'est choisi (2026-12-10). Anonyme = []. Ne renvoie que des noms.
  * /search (recherche rapide) : anonyme = résultats vides ; utilisateur = ses espaces directs.
  * /advanced (page Recherche, spec SPOK « Recherche [SearchPage] ») :
  * - périmètre = espaces LISIBLES : directs + communautés de l'utilisateur + communautés non privées,
@@ -44,6 +46,29 @@ interface AdvancedSearchQuery {
 }
 
 export const searchRoutes: FastifyPluginAsync = async (fastify) => {
+
+  // ── Tags proposés par le filtre Tag de la page Recherche, hors espace choisi (2026-12-10) ──
+  // Noms des tags posés sur au moins un item d'un espace lisible (de la communauté si communityId),
+  // dédoublonnés et triés : le filtre /advanced?tagIds= accepte un nom, qui couvre ses homonymes.
+  // Anonyme = liste vide ; admin en mode admin = tous les espaces.
+  fastify.get<{ Querystring: { communityId?: string } }>('/tags', { preHandler: [fastify.optionalAuthenticate] }, async (request) => {
+    const userId = request.user?.userId;
+    if (!userId) return [];
+    const isAdmin = request.isAdminMode
+      ? (await fastify.prisma.user.findUnique({ where: { id: userId }, select: { globalRole: true } }))?.globalRole === 'ADMIN'
+      : false;
+    const readable = isAdmin ? null : await allReadableSpaceIds(fastify.prisma, userId);
+    if (readable && readable.length === 0) return [];
+    const itemWhere: Record<string, unknown> = {};
+    if (readable) itemWhere.spaceId = { in: readable };
+    if (request.query.communityId) itemWhere.space = { communityId: request.query.communityId };
+    const tags = await fastify.prisma.tag.findMany({
+      where: { items: { some: { item: itemWhere } } } as any,
+      select: { name: true },
+      orderBy: { name: 'asc' },
+    });
+    return [...new Set(tags.map((t) => t.name))];
+  });
 
   // ── Advanced search (multiple entity types) ──
   fastify.get<{ Querystring: AdvancedSearchQuery }>('/advanced', { preHandler: [fastify.optionalAuthenticate] }, async (request, reply) => {

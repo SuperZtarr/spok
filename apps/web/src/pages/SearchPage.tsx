@@ -15,7 +15,8 @@
  * bascule sur cette section en gardant les catégories d'avant dans ?from= ; un bandeau propose alors
  * « Toutes les catégories » (les restaure). Cocher/décocher une catégorie à la main efface ?from= ;
  * une seule section → chevrons. Filtres d'items (type, statut, tags) : l'API ne renvoie plus que Items et
- * Contributions (itemFiltersActive). Tags = ceux de l'espace choisi (les tags sont propres à un espace).
+ * Contributions (itemFiltersActive). Filtre Tag toujours actif, valeur = NOM du tag (?tagIds=nom) : tags visibles
+ * de l'espace choisi, sinon tags utilisés dans les espaces lisibles de la communauté ou de partout (GET /search/tags).
  * Items et contributions regroupés sous des en-têtes « Communauté › Espace » (groupBySpace) : l'API les trie
  * dans cet ordre, les groupes sont donc consécutifs — ne pas retrier côté client.
  * Mobile (< sm) : seul le champ de saisie reste collé (l'en-tête passe en `contents` pour que le collage vaille
@@ -254,12 +255,25 @@ export function SearchPage() {
     return allSpaces;
   }, [allSpaces, effectiveCommunityId]);
 
-  // Tags de l'espace choisi (sélecteur) — sans espace, pas de tags à proposer
-  const { data: scopeTags } = useQuery({
+  // Tags proposés (par nom, le filtre de l'API accepte un nom) : ceux de l'espace choisi, sinon ceux utilisés
+  // dans les espaces lisibles de la communauté choisie, sinon de tous les espaces lisibles
+  const { data: spaceTags } = useQuery({
     queryKey: ['tags', spaceIdParam],
     queryFn: () => tagsApi.list(spaceIdParam),
     enabled: !!user && !!spaceIdParam,
   });
+  const { data: searchTags } = useQuery({
+    queryKey: ['search-tags', effectiveCommunityId],
+    queryFn: () => searchApi.tags(effectiveCommunityId || undefined),
+    enabled: !!user && !spaceIdParam,
+  });
+  const tagNames = useMemo(() => {
+    const names = spaceIdParam ? (spaceTags ?? []).map(t => t.name) : (searchTags ?? []);
+    const unique = [...new Set(names)].sort((a, b) => a.localeCompare(b, 'fr'));
+    // Tag déjà choisi mais absent de la nouvelle portée : reste affiché pour pouvoir le retirer
+    if (tagIdsParam && !unique.includes(tagIdsParam)) unique.unshift(tagIdsParam);
+    return unique;
+  }, [spaceIdParam, spaceTags, searchTags, tagIdsParam]);
 
   // Sections réellement affichées : les filtres d'items ne laissent que Items et Contributions
   const itemFiltersActive = !!(itemTypeParam || itemStatusParam || tagIdsParam);
@@ -513,11 +527,7 @@ export function SearchPage() {
               <Select
                 value={tagIdsParam}
                 onChange={e => updateParam('tagIds', e.target.value)}
-                disabled={!spaceIdParam}
-                title={spaceIdParam ? undefined : 'Choisissez un espace : les tags sont propres à chaque espace'}
-                options={spaceIdParam
-                  ? [{ value: '', label: 'Tous' }, ...(scopeTags ?? []).map(t => ({ value: t.id, label: t.name }))]
-                  : [{ value: '', label: 'Choisir un espace' }]}
+                options={[{ value: '', label: 'Tous' }, ...tagNames.map(name => ({ value: name, label: name }))]}
                 className="w-40 h-8 text-sm"
               />
             </div>

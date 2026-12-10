@@ -3,6 +3,7 @@
  * /search/advanced : portée espace (sous-espaces inclus) / communauté sur items et utilisateurs ;
  * périmètre = espaces lisibles (visibilité effective, anonyme compris), filtres d'items, dès 1 caractère ;
  * section utilisateurs : anonyme = rien, connecté = nom seul et voisinage ou portée lisible, mode admin = tout.
+ * /search/tags : anonyme = [], connecté = noms dédoublonnés des tags utilisés dans ses espaces lisibles (± communauté).
  */
 import { describe, it, expect, beforeEach } from 'vitest'
 import Fastify, { FastifyInstance } from 'fastify'
@@ -305,6 +306,30 @@ describe('Search routes', () => {
       expect(res.statusCode).toBe(200)
       expect(res.json().pagination.pageSize).toBe(10)
       expect(prisma.item.findMany.mock.calls[0][0].take).toBe(10)
+    })
+  })
+
+  // Filtre Tag sans espace choisi (2026-12-10)
+  describe('GET /search/tags', () => {
+    it('anonyme : liste vide, aucune requête de tags', async () => {
+      const res = await app.inject({ method: 'GET', url: '/search/tags' })
+      expect(res.json()).toEqual([])
+      expect(prisma.tag.findMany).not.toHaveBeenCalled()
+    })
+
+    it('connecté : noms dédoublonnés des tags posés dans ses espaces lisibles, restreints à la communauté', async () => {
+      prisma.spaceMembership.findMany.mockResolvedValue([{ spaceId: 's1' }])
+      prisma.communityMembership.findMany.mockResolvedValue([])
+      prisma.space.findMany.mockImplementation(async ({ where }: any) =>
+        where.id?.in ? where.id.in.map((id: string) => ({ id, parentId: null, visibility: null, communityId: 'c1' })) : [])
+      prisma.tag.findMany.mockResolvedValue([{ name: 'bug' }, { name: 'bug' }, { name: 'config' }])
+
+      const res = await app.inject({ method: 'GET', url: '/search/tags?communityId=c1', headers: { authorization: `Bearer ${token}` } })
+
+      expect(res.json()).toEqual(['bug', 'config'])
+      expect(prisma.tag.findMany.mock.calls[0][0].where).toEqual({
+        items: { some: { item: { spaceId: { in: ['s1'] }, space: { communityId: 'c1' } } } },
+      })
     })
   })
 

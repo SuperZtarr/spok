@@ -1589,6 +1589,10 @@ export const searchApi = {
     if (params.pageSize) sp.set('pageSize', params.pageSize.toString());
     return fetchApi<AdvancedSearchResponse>(`/search/advanced?${sp.toString()}`);
   },
+
+  /** Noms des tags utilisés dans les espaces lisibles (filtre Tag de la Recherche sans espace choisi) */
+  tags: (communityId?: string) =>
+    fetchApi<string[]>(`/search/tags${communityId ? `?communityId=${encodeURIComponent(communityId)}` : ''}`),
 };
 
 // Health check (no auth required)

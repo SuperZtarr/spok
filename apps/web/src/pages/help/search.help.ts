@@ -5,6 +5,7 @@
    (texte de `terme`) ; annonce search-item-contents (sans date, datée à la MEP).
    `suite` : bouton « Voir les … autres » et bandeau « Toutes les catégories » (zone search:suite, présente seulement quand
    une catégorie est tronquée ou après la bascule) ; annonce search-voir-suite (sans date, datée à la MEP).
+   `filtres` : le tag se choisit aussi sans espace (2026-12-10, correctif sans annonce).
    Les textes qui énumèrent les catégories (summary, filtres) sont générés par searchCategoriesPhrase (registre
    SEARCH_CATEGORY_REGISTRY, @spok/shared) : ne jamais réécrire la liste à la main. */
 import { searchCategoriesPhrase } from '@spok/shared';
@@ -57,7 +58,7 @@ const elements: HelpElements = {
   filtres: {
     title: 'Filtres',
     short: 'Communauté, espace, type, statut, tag.',
-    text: `Communauté, espace, type, statut, tag (les tags d'un espace choisi). Un filtre d'élément ne garde que les ${searchCategoriesPhrase((c) => c.keptUnderItemFilter)}. Sur téléphone, touchez « Filtres » pour les déplier ; le chiffre indique les filtres actifs.`,
+    text: `Communauté, espace, type, statut, tag. Le tag se choisit avec ou sans espace : les tags de l'espace choisi, sinon ceux utilisés dans la communauté choisie ou dans tous vos espaces. Un filtre d'élément ne garde que les ${searchCategoriesPhrase((c) => c.keptUnderItemFilter)}. Sur téléphone, touchez « Filtres » pour les déplier ; le chiffre indique les filtres actifs.`,
     target: '[data-tour="search-filters"]',
     side: 'bottom',
   },
