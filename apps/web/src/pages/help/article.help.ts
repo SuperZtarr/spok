@@ -7,7 +7,10 @@
    Contenus multiples (lot 3a, 2026-11-08) : un bloc se rend selon les contenus de l'élément (texte de `bloc`) ; annonce
    article-block-contents. Images selon leur nombre (2026-11-18) : annonce article-block-images. Composition à la
    souris : annonce article-compose-direct (sans date, datée à la MEP). « Texte » demande le titre d'abord
-   (2026-12-10, remplace la saisie rapide « Nouvel élément… » du 2026-12-09) : annonce tray-text-title-first-article. */
+   (2026-12-10, remplace la saisie rapide « Nouvel élément… » du 2026-12-09) : annonce tray-text-title-first-article.
+   « Ajouter d'un autre espace » = modale commune AddItemsDialog (2026-12-10, remplace « Sélection multiple… » et ses
+   textes browser*) : hints trayElsewhere*, elsewhereBrowseIntro, pickChildren / pickChain, addProcess ; annonce
+   article-elsewhere-common. */
 import type { HelpEntry } from '../../help/types';
 import { elementTourSteps, helpFromElements, type HelpElements } from '../../help/elements';
 
@@ -44,10 +47,10 @@ const elements: HelpElements = {
   panneau: {
     title: 'À ajouter',
     short: "Les éléments de l'espace pas encore dans l'article.",
-    text: "En composition, le panneau liste les éléments de l'espace de l'article qui n'y sont pas encore, en arbre (chevrons pour replier) ; la recherche donne une liste à plat. Glissez une ligne sur l'article pour la placer, ou « + » pour l'ajouter à la fin. « Ajouter d'un autre espace » cherche dans vos autres espaces ; « Texte » demande d'abord un titre, puis crée l'élément et l'ajoute à la fin (Entrée ; le champ reste ouvert pour en noter plusieurs à la suite ; Échap le referme) ; « Sélection multiple… » ajoute à la fin plusieurs éléments cochés, avec leurs enfants ou ce qui en découle, ou tout un processus. Le panneau se replie pour laisser la place.",
+    text: "En composition, le panneau liste les éléments de l'espace de l'article qui n'y sont pas encore, en arbre (chevrons pour replier) ; la recherche donne une liste à plat. Glissez une ligne sur l'article pour la placer, ou « + » pour l'ajouter à la fin. « Ajouter d'un autre espace » ouvre la même fenêtre que l'ajout à une séance : cherchez un élément (ajouté à la fin), ou choisissez une communauté et un espace et cochez plusieurs éléments, avec leurs enfants ou ce qui en découle, ou tout un processus de cet espace — ajoutés à la fin après confirmation. « Texte » demande d'abord un titre, puis crée l'élément et l'ajoute à la fin (Entrée ; le champ reste ouvert pour en noter plusieurs à la suite ; Échap le referme). Le panneau se replie pour laisser la place.",
     target: '[data-tour="article-tray"]',
     side: 'right',
-    changes: [{ id: 'tray-text-title-first-article', kind: 'evolution', text: "Dans un article, « Texte » demande d'abord le titre du nouvel élément : plus d'élément nommé « Texte » à renommer. Tapez un titre, Entrée, et enchaînez. Le champ « Nouvel élément… » disparaît, « Texte » le remplace.", date: '2026-12-10' }],
+    changes: [{ id: 'article-elsewhere-common', kind: 'evolution', text: "« Sélection multiple… » et « Ajouter d'un autre espace » ne font plus qu'un : une seule fenêtre, la même que pour une séance, pour chercher un élément ou en cocher plusieurs dans un espace.", date: '2026-12-10' }, { id: 'tray-text-title-first-article', kind: 'evolution', text: "Dans un article, « Texte » demande d'abord le titre du nouvel élément : plus d'élément nommé « Texte » à renommer. Tapez un titre, Entrée, et enchaînez. Le champ « Nouvel élément… » disparaît, « Texte » le remplace.", date: '2026-12-10' }],
   },
   composition: {
     title: 'Placer les blocs',
@@ -82,8 +85,6 @@ export const help: HelpEntry = {
     share: 'Tirez ce trait pour partager la place entre les deux blocs côte à côte.',
     lessVisible: 'Cet élément est moins visible que l\'article (espace privé ou autre communauté) : tous les lecteurs de l\'article verront son contenu. Ils n\'auront pas accès à l\'élément lui-même.',
     duplicate: 'Cet élément figure déjà dans l\'article.',
-    pickerEmpty: 'Aucun élément trouvé. Seuls les éléments que vous pouvez lire sont proposés, hors articles.',
-    pickerScope: 'Cette communauté : éléments des espaces de la communauté de l\'article. Partout : tous les espaces que vous pouvez lire.',
     noteReadOnly: 'Vous ne pouvez pas modifier ce texte : ouvrez sa fiche pour la lire.',
     addProcess: 'Ajoute à cet endroit les éléments d\'un process (élément de type Process de cet espace), entier ou un seul couloir, dans l\'ordre de lecture : couloir par couloir, de gauche à droite, puis les éléments hors couloir. Les éléments que vous ne pouvez pas lire sont sautés.',
     pickChildren: 'Ajoute aussi toute la descendance de l\'élément, chaque enfant juste après son parent.',
@@ -95,20 +96,13 @@ export const help: HelpEntry = {
     batchForbidden: 'Vous n\'avez pas accès à cet espace ou à l\'un de ces éléments : rien n\'a été ajouté. Modifiez la sélection ou demandez l\'accès.',
     batchEmpty: 'Rien à ajouter : tous ces éléments sont déjà dans l\'article ou ne peuvent pas y figurer.',
     batchLessVisible: 'Certains de ces éléments sont moins visibles que l\'article (espace privé ou autre communauté) : tous les lecteurs de l\'article verront leur contenu, sans accès aux éléments eux-mêmes.',
-    browserSpaces: 'Espaces que vous pouvez lire, avec leur nombre d\'éléments (hors articles). Choisissez-en un pour parcourir ses éléments.',
-    browserTypes: 'Ne montrer que ces types d\'éléments (liste à plat, avec le nom du parent).',
-    browserSearch: 'Cherche dans l\'espace choisi (ou dans tous les espaces avec « Partout ») : titres qui commencent par votre texte, puis qui le contiennent, puis texte des éléments (extrait affiché). 2 caractères minimum.',
-    browserTruncated: 'Seuls les 500 premiers éléments de cet espace sont affichés : cherchez pour trouver les autres.',
-    browserPresent: 'Déjà dans l\'article : un élément n\'y figure qu\'une fois.',
-    browserAdd: 'Ajoute les éléments cochés à cet endroit, dans l\'ordre de l\'arbre. Un seul élément sans option est ajouté directement ; sinon le nombre d\'éléments est confirmé avant l\'ajout.',
-    browserEmptySpace: 'Aucun élément dans cet espace.',
     // Panneau « À ajouter » de la composition (ElementTray, ArticleComposer — 2026-11-21)
     trayEmpty: 'Tous les éléments de l\'espace sont dans l\'article.',
     trayDrag: "glissez-le sur l'article pour le placer, ou « + » pour l'ajouter à la fin",
     trayAdd: "Ajoute cet élément à la fin de l'article. Pour le placer ailleurs, glissez la ligne sur l'article.",
-    trayElsewhere: 'Ajouter d\'un autre espace : cherche un élément dans vos autres espaces et l\'ajoute à la fin de l\'article. L\'élément reste dans son espace.',
+    trayElsewhere: "Ajouter d'un autre espace : cherchez un élément, ou cochez-en plusieurs dans un espace (avec leurs enfants, ce qui en découle, ou tout un processus) ; ils sont ajoutés à la fin de l'article. Les éléments restent dans leur espace.",
+    elsewhereBrowseIntro: "Ou cochez plusieurs éléments d'un espace, à tous les niveaux (la flèche déplie les sous-éléments ; cocher un élément coche tous ses sous-éléments) : choisissez la communauté, puis l'espace. Ceux déjà dans l'article sont grisés, les articles ne sont pas proposés. Un seul élément sans option est ajouté directement ; sinon le nombre d'éléments est confirmé avant l'ajout.",
     trayElsewhereIntro: 'Choisissez un élément : il est ajouté à la fin de l\'article, d\'où vous le déplacez. Il reste dans son espace ; seuls les éléments que vous pouvez lire sont proposés.',
-    trayMultiple: 'Ouvre le sélecteur à cocher : plusieurs éléments à la fois, avec leurs enfants ou ce qui en découle, ou tout un processus. Ajout à la fin de l\'article.',
   },
   tour: [
     {

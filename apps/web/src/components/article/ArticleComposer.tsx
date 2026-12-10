@@ -2,9 +2,12 @@
  * Composition d'un article à la souris, sur la page Article (décision Thomas 2026-11-26 — remplace le mode Composer de
  * la fiche et ArticleEditor) : on compose dans le rendu de lecture (ArticleFlow), sans barre de réglages.
  * - Panneau « À ajouter » à gauche (ElementTray, même modèle que le Process) : éléments de l'espace de l'article pas
- *   encore présents, à glisser sur l'article ou « + » = à la fin ; « Ajouter d'un autre espace » (ItemSearchPicker),
- *   « Texte » (TrayTextButton, 2026-12-10 : titre demandé d'abord, puis nouvel élément ajouté à la fin, on enchaîne),
- *   « Sélection multiple… » (ArticleBrowser, ajout groupé à la fin).
+ *   encore présents, à glisser sur l'article ou « + » = à la fin ; « Ajouter d'un autre espace » = modale commune
+ *   AddItemsDialog (2026-12-10, même forme que la séance et le Process ; remplace aussi « Sélection multiple… » /
+ *   ArticleBrowser) : recherche (un élément, à la fin) ou éléments cochés d'un espace (articles exclus), avec les
+ *   cases « avec leurs enfants » / « ce qui en découle » et, sous l'arbre, les processus de l'espace choisi
+ *   (ArticleProcessSources) → pick / startBatch (aperçu et confirmation, à la fin) ;
+ *   « Texte » (TrayTextButton, 2026-12-10 : titre demandé d'abord, puis nouvel élément ajouté à la fin, on enchaîne).
  *   Ces boutons d'ajout sont bleus (family="add", constants/actionColors, décision Thomas 2026-12-04).
  * - Glisser un bloc ou une ligne du panneau (HTML5) : sur le haut / bas d'un bloc = sa propre ligne au-dessus /
  *   au-dessous ; sur son bord gauche / droit = à côté (3 par ligne au plus) ; ailleurs = selon la hauteur. Un trait
@@ -22,7 +25,7 @@
 import { useEffect, useMemo, useRef, useState, type ReactNode } from 'react';
 import { Link } from 'react-router-dom';
 import { useQuery, useQueryClient } from '@tanstack/react-query';
-import { ExternalLink, GripVertical, ListChecks, Plus, Trash2 } from 'lucide-react';
+import { ExternalLink, GripVertical, Plus, Trash2 } from 'lucide-react';
 import type { ArticleBatchPreview, ArticleBatchSource, ArticleBlockView, ArticleLayoutEntry, ArticleView } from '@spok/shared';
 import { ARTICLE_ROW_MAX, ARTICLE_WIDTH_MAX, flattenRows, groupArticleRows } from '@spok/shared';
 import { ApiError, articlesApi, itemsApi } from '../../lib/api';
@@ -32,12 +35,11 @@ import { ConfirmModal } from '../ConfirmModal';
 import { HelpHint } from '../../help/HelpHint';
 import { pageHint } from '../../help/pageHint';
 import { ArticleFlow, type BlockPlace } from './ArticleFlow';
-import { ArticleBrowser } from './ArticleBrowser';
+import { ArticleProcessSources } from './ArticleProcessSources';
 import { ArticleBatchConfirm } from './ArticleBatchConfirm';
 import { applyDrop, dropZone, resizePair, snapSingleWidth, type DropTarget } from './articleLayout';
-import { ElementTray, TRAY_CLASS, TrayActionButton, TrayElsewhereButton, TrayRowButton, TrayTextButton } from '../ElementTray';
-import { ItemSearchPicker } from '../ItemSearchPicker';
-import { Modal } from '../ui/Modal';
+import { ElementTray, TRAY_CLASS, TrayElsewhereButton, TrayRowButton, TrayTextButton } from '../ElementTray';
+import { AddItemsDialog } from '../AddItemsDialog';
 
 /** Type MIME du glisser depuis le panneau « À ajouter » (valeur = id de l'élément) */
 export const ARTICLE_DRAG_TYPE = 'application/spok-article-item';
@@ -93,9 +95,12 @@ export function ArticleComposer({ spaceId, articleId, article, state }: { spaceI
   const [resize, setResize] = useState<Resize | null>(null);
   const [message, setMessage] = useState<string | null>(null);
   const [confirm, setConfirm] = useState<{ itemId: string; target: DropTarget } | null>(null);
-  const [browserOpen, setBrowserOpen] = useState(false);
   const [batch, setBatch] = useState<{ source: ArticleBatchSource; preview: ArticleBatchPreview | null } | null>(null);
   const [elsewhereOpen, setElsewhereOpen] = useState(false);
+  // Cases de l'ajout groupé (modale « Ajouter d'un autre espace »), remises à zéro à chaque ouverture
+  const [withChildren, setWithChildren] = useState(false);
+  const [withChain, setWithChain] = useState(false);
+  const openElsewhere = () => { setWithChildren(false); setWithChain(false); setElsewhereOpen(true); };
   const layout = useMemo(() => layoutOf(article.blocks), [article.blocks]);
   const atEnd = () => article.blocks.length;
 
@@ -141,23 +146,23 @@ export function ArticleComposer({ spaceId, articleId, article, state }: { spaceI
     });
   };
 
-  // Ajout groupé (Sélection multiple…) : aperçu, confirmation, insertion à la fin
+  // Ajout groupé (éléments cochés, processus) : aperçu, confirmation, insertion à la fin
   const batchError = (e: unknown) => {
     setBatch(null);
     setMessage(errorCode(e) === 'SOURCE_UNREADABLE' ? pageHint('article', 'batchForbidden') ?? null : (e as Error).message);
   };
   const startBatch = (source: ArticleBatchSource) => {
     setMessage(null);
-    setBrowserOpen(false);
+    setElsewhereOpen(false);
     setBatch({ source, preview: null });
     articlesApi.previewBatch(spaceId, articleId, source).then(
       (preview) => setBatch((b) => (b && b.source === source ? { ...b, preview } : b)),
       batchError,
     );
   };
-  const pick = (itemIds: string[], w: { children: boolean; chain: boolean }) => {
-    if (itemIds.length === 1 && !w.children && !w.chain) { setBrowserOpen(false); add(itemIds[0], { kind: 'end' }); }
-    else startBatch({ kind: 'items', itemIds, children: w.children, chain: w.chain });
+  const pick = (itemIds: string[]) => {
+    if (itemIds.length === 1 && !withChildren && !withChain) { setElsewhereOpen(false); add(itemIds[0], { kind: 'end' }); }
+    else startBatch({ kind: 'items', itemIds, children: withChildren, chain: withChain });
   };
   const confirmBatch = () => {
     if (!batch?.preview) return;
@@ -340,9 +345,8 @@ export function ArticleComposer({ spaceId, articleId, article, state }: { spaceI
           dragType={ARTICLE_DRAG_TYPE}
           labels={{ title: 'À ajouter', empty: pageHint('article', 'trayEmpty') ?? '', dragHint: pageHint('article', 'trayDrag') }}
           headerExtra={(<>
-            <TrayElsewhereButton onClick={() => setElsewhereOpen(true)} hint={pageHint('article', 'trayElsewhere') ?? ''} />
+            <TrayElsewhereButton onClick={openElsewhere} hint={pageHint('article', 'trayElsewhere') ?? ''} />
             <TrayTextButton onCreate={(title) => state.addText.mutateAsync({ position: atEnd(), title })} hint={pageHint('article', 'addText') ?? ''} />
-            <TrayActionButton onClick={() => setBrowserOpen(true)} hint={pageHint('article', 'trayMultiple') ?? ''} icon={ListChecks} label="Sélection multiple…" family="add" />
           </>)}
           rowAction={(i) => (
             <TrayRowButton onClick={() => add(i.id, { kind: 'end' })} hint={pageHint('article', 'trayAdd') ?? ''} icon={Plus} label={`Ajouter « ${i.title || 'Sans titre'} » à la fin`} family="add" />
@@ -376,26 +380,45 @@ export function ArticleComposer({ spaceId, articleId, article, state }: { spaceI
         </div>
       </div>
 
-      <Modal isOpen={elsewhereOpen} onClose={() => setElsewhereOpen(false)} title="Ajouter d'un autre espace" devName="ArticleComposer/AddElsewhere">
-        <p className="text-xs text-muted-foreground mb-2">{pageHint('article', 'trayElsewhereIntro')}</p>
-        <ItemSearchPicker
-          spaceId={spaceId}
-          defaultScope="community"
-          doneIds={presentIds}
-          actionLabel="Ajouter"
-          autoFocus
-          onPick={(hit) => { setElsewhereOpen(false); add(hit.id, { kind: 'end' }); }}
-        />
-      </Modal>
-
-      <ArticleBrowser
-        isOpen={browserOpen}
-        onClose={() => setBrowserOpen(false)}
+      <AddItemsDialog
+        isOpen={elsewhereOpen}
+        onClose={() => setElsewhereOpen(false)}
+        title="Ajouter d'un autre espace"
+        devName="ArticleComposer/AddElsewhere"
+        intro={pageHint('article', 'trayElsewhereIntro')}
         spaceId={spaceId}
-        articleId={articleId}
-        presentIds={presentIds}
-        onAdd={pick}
-        onAddProcess={startBatch}
+        search={{
+          defaultScope: 'community',
+          excludeIds: new Set([articleId]),
+          doneIds: presentIds,
+          actionLabel: 'Ajouter',
+          onPick: (hit) => { setElsewhereOpen(false); add(hit.id, { kind: 'end' }); },
+        }}
+        browse={{
+          alreadyIds: presentIds,
+          alreadyLabel: "déjà dans l'article",
+          alreadyDisabled: true,
+          filter: (i) => i.type !== 'ARTICLE',
+          intro: pageHint('article', 'elsewhereBrowseIntro'),
+          onAdd: (ids) => pick(ids),
+          extra: (browsedSpaceId) => <ArticleProcessSources spaceId={spaceId} articleId={articleId} browsedSpaceId={browsedSpaceId} onAddProcess={startBatch} />,
+          options: (
+            <>
+              <HelpHint text={pageHint('article', 'pickChildren')} className="inline-flex">
+                <label className="inline-flex items-center gap-1.5 cursor-pointer">
+                  <input type="checkbox" checked={withChildren} onChange={(e) => setWithChildren(e.target.checked)} className="w-3.5 h-3.5 rounded" />
+                  Avec leurs enfants
+                </label>
+              </HelpHint>
+              <HelpHint text={pageHint('article', 'pickChain')} className="inline-flex">
+                <label className="inline-flex items-center gap-1.5 cursor-pointer">
+                  <input type="checkbox" checked={withChain} onChange={(e) => setWithChain(e.target.checked)} className="w-3.5 h-3.5 rounded" />
+                  Avec les éléments qui en découlent
+                </label>
+              </HelpHint>
+            </>
+          ),
+        }}
       />
       <ArticleBatchConfirm
         isOpen={!!batch}

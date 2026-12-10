@@ -9,6 +9,7 @@
  *   sauf si doneActionLabel est donné : le bouton reste actif avec ce libellé (séance : « Ajouter une version », 2026-12-05)
  * - browseItems : liste affichée tant que rien n'est saisi (relations : les éléments de l'espace, comme l'ancien menu)
  * - actionLabel / onPick : bouton de chaque ligne ; une erreur de onPick s'affiche sous le champ
+ * Modale d'ajout (recherche + parcours d'un espace à cocher) : AddItemsDialog, qui l'enveloppe (2026-12-10).
  * Textes d'aide : help/itemSearch.hints.ts. Ne pas y ajouter de logique propre à la séance ou aux relations.
  */
 import { useState } from 'react';
@@ -27,7 +28,7 @@ export interface ItemSearchHit {
 
 type Scope = 'space' | 'community' | 'all';
 
-interface Props {
+export interface ItemSearchPickerProps {
   spaceId: string;
   communitySpaceId?: string;
   excludeIds?: Set<string>;
@@ -43,7 +44,7 @@ interface Props {
   defaultScope?: Scope;
 }
 
-export function ItemSearchPicker({ spaceId, communitySpaceId, excludeIds, excludeSpaceId, doneIds, doneActionLabel, browseItems, actionLabel, onPick, autoFocus, defaultScope = 'space' }: Props) {
+export function ItemSearchPicker({ spaceId, communitySpaceId, excludeIds, excludeSpaceId, doneIds, doneActionLabel, browseItems, actionLabel, onPick, autoFocus, defaultScope = 'space' }: ItemSearchPickerProps) {
   const [scope, setScope] = useState<Scope>(defaultScope);
   const [q, setQ] = useState('');
   const [busyId, setBusyId] = useState<string | null>(null);

@@ -75,8 +75,9 @@ const elements: HelpElements = {
   ailleurs: {
     title: 'Ajouter d\'un autre espace',
     short: 'Poser un élément venu d\'un autre de vos espaces.',
-    text: 'Cherchez un élément dans cette communauté ou dans tous vos espaces, puis « Poser » : il arrive au centre de la vue, d\'où vous le déplacez. L\'élément reste dans son espace ; le process n\'en garde que la place. S\'il est moins visible que le process (espace privé, autre communauté), une confirmation vous le signale : les lecteurs du process verront son titre et son statut, sans accès à l\'élément lui-même.',
+    text: "Cherchez un élément dans cet espace, cette communauté ou tous vos espaces, puis « Poser » : il arrive au centre de la vue, d'où vous le déplacez. Ou, dessous, choisissez une communauté et un espace, cochez plusieurs éléments à tout niveau, puis « Ajouter les cochés » : ils sont posés autour du centre, en cascade ; ceux déjà posés sont grisés. L'élément reste dans son espace ; le process n'en garde que la place. S'il est moins visible que le process (espace privé, autre communauté), une confirmation vous le signale (une seule pour tous les cochés) : les lecteurs du process verront son titre et son statut, sans accès à l'élément lui-même. Même fenêtre que l'ajout à une séance et à un article.",
     target: '[data-tour="process-elsewhere"]',
+    changes: [{ id: 'process-elsewhere-browse', kind: 'new', text: "« Ajouter d'un autre espace » permet maintenant de cocher plusieurs éléments d'un espace et de les poser d'un coup, comme dans une séance.", date: '2026-12-10' }],
     noZone: true,
     side: 'right',
   },
@@ -196,6 +197,7 @@ export const help: HelpEntry = {
     listEmpty: 'Un process est un canevas où poser des éléments de tous vos espaces, les ranger en couloirs et les relier ; un schéma, le même canevas pour regrouper les éléments d\'un projet dans des conteneurs puis les concrétiser en tâches. Créez-en un avec « Nouveau process » ou « Nouveau schéma », ou donnez ce type à un élément depuis sa fiche.',
     searchElsewhere: 'Ajouter d\'un autre espace : cherche un élément dans vos autres espaces et le pose au centre de la vue. L\'élément reste dans son espace.',
     searchElsewhereIntro: 'Choisissez un élément : il est posé au centre de la vue, d\'où vous le déplacez. Il reste dans son espace ; seuls les éléments que vous pouvez lire sont proposés.',
+    elsewhereBrowseIntro: "Ou cochez plusieurs éléments d'un espace, à tous les niveaux (la flèche déplie les sous-éléments ; cocher un élément coche tous ses sous-éléments) : choisissez la communauté, puis l'espace. Ils sont posés autour du centre de la vue ; ceux déjà posés sont grisés.",
     lessVisible: 'Cet élément est moins visible que le process (espace privé ou autre communauté) : les lecteurs du process verront son titre et son statut, sans accès à l\'élément lui-même.',
     isLane: 'Cet élément est déjà un couloir de ce process.',
     relationBlocked: 'Impossible de relier cet élément : son espace ne vous est pas ouvert. La relation se crée depuis un élément que vous pouvez ouvrir.',

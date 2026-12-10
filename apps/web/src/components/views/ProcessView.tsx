@@ -10,9 +10,10 @@
  * - Données : useProcessCanvas(spaceId, processId) — places, couloirs, relations entre éléments montrés, droit de
  *   modifier (canEditProcess). Un élément devenu illisible pour la personne qui l'a posé est une case « indisponible ».
  * - Panneau gauche (ProcessUnplacedPanel) : éléments de l'espace du process non posés (spaceItems, unplacedItems), à
- *   glisser sur le canevas ; bouton « Ajouter d'un autre espace » → recherche (ItemSearchPicker) : l'élément choisi est
- *   posé au centre de la vue. Élément moins visible que le process (409 LESS_VISIBLE) → ConfirmModal puis nouvelle
- *   pose confirmée (texte : process.help.ts, hints.lessVisible).
+ *   glisser sur le canevas ; bouton « Ajouter d'un autre espace » → modale commune AddItemsDialog (2026-12-10, même
+ *   forme que la séance) : recherche, l'élément choisi est posé au centre de la vue ; ou parcours d'un espace à cocher,
+ *   les cochés posés autour du centre en cascade (pickManyElsewhere), les « moins visibles » confirmés ensemble.
+ *   Élément moins visible que le process (409 LESS_VISIBLE) → ConfirmModal puis nouvelle pose confirmée (texte : process.help.ts, hints.lessVisible).
  * - Double-clic sur le vide : onCreateNote() crée un élément dans l'espace du process (fiche ouverte), posé au point cliqué ;
  *   avec titleOnDoubleClick (fiche de l'élément, 2026-12-10) un champ de titre s'ouvre là (NewTitleInput), création
  *   seulement avec un titre — jamais d'élément sans nom.
@@ -71,9 +72,8 @@ import { ItemModeSwitch } from '../ui/ItemModeSwitch';
 import { ItemPageHeader } from '../ui/ItemPageHeader';
 import { itemAction } from '../../constants/itemActions';
 import { EmptyHelp } from '../../help/EmptyHelp';
-import { Modal } from '../ui/Modal';
 import { ConfirmModal } from '../ConfirmModal';
-import { ItemSearchPicker } from '../ItemSearchPicker';
+import { AddItemsDialog } from '../AddItemsDialog';
 import { RelationCreateDialog } from '../relations/RelationCreateDialog';
 import { RelationEditDialog } from '../relations/RelationEditDialog';
 import { getStatusColor, tailwindBgToHex } from './mindmap-utils';
@@ -274,6 +274,8 @@ function ProcessCanvas({
   const [concretizing, setConcretizing] = useState<CanvasItem | null>(null);
   // retry : refait la pose confirmée (avec ses suites sur un schéma : parent, descendants)
   const [lessVisible, setLessVisible] = useState<{ retry: () => Promise<boolean> } | null>(null);
+  // Pendant une pose groupée : poses refusées « moins visible », confirmées ensemble à la fin
+  const lessVisibleBatch = useRef<Array<() => Promise<boolean>> | null>(null);
   const tryPlaceNew = useCallback(async (
     itemId: string, x: number, y: number, laneId: string | null, confirm = false,
     attrs: { container?: boolean } = {}, retry?: () => Promise<boolean>,
@@ -284,10 +286,16 @@ function ProcessCanvas({
       return true;
     } catch (e) {
       if (errorCode(e) === 'LESS_VISIBLE') {
-        setLessVisible({ retry: retry ?? (() => tryPlaceNew(itemId, x, y, laneId, true, attrs)) });
+        const again = retry ?? (() => tryPlaceNew(itemId, x, y, laneId, true, attrs));
+        // Pose de plusieurs éléments : une seule confirmation à la fin, pour tous (pickManyElsewhere)
+        if (lessVisibleBatch.current) lessVisibleBatch.current.push(again);
+        else setLessVisible({ retry: again });
         return false;
       }
-      setNotice(errorCode(e) === 'IS_LANE' ? PH.isLane : (e as Error).message);
+      const code = errorCode(e);
+      // Pose groupée d'un schéma : un enfant coché a pu être posé avec son parent — rien à signaler
+      if (code === 'ALREADY_PLACED' && lessVisibleBatch.current) return false;
+      setNotice(code === 'IS_LANE' ? PH.isLane : (e as Error).message);
       return false;
     }
   }, [placeNew]);
@@ -585,6 +593,25 @@ function ProcessCanvas({
   const pickElsewhere = useCallback(async (itemId: string, itemSpaceId?: string) => {
     if (await placeAt(itemId, absoluteCenter(), { itemSpaceId })) setPickerOpen(false);
   }, [absoluteCenter, placeAt]);
+  // Éléments cochés dans la modale (2026-12-10) : posés autour du centre, en cascade (décalage de 24 px, 6 crans) ;
+  // ceux refusés « moins visible » attendent une seule confirmation commune, puis sont posés à leur place prévue
+  const pickManyElsewhere = useCallback(async (itemIds: string[], itemSpaceId: string) => {
+    const center = absoluteCenter();
+    lessVisibleBatch.current = [];
+    try {
+      for (const [i, id] of itemIds.entries()) {
+        const k = i % 6;
+        await placeAt(id, { x: center.x + k * 24, y: center.y + k * 24 }, { itemSpaceId });
+      }
+    } finally {
+      const pending = lessVisibleBatch.current ?? [];
+      lessVisibleBatch.current = null;
+      setPickerOpen(false);
+      if (pending.length) {
+        setLessVisible({ retry: async () => { for (const r of pending) await r(); return true; } });
+      }
+    }
+  }, [absoluteCenter, placeAt]);
 
   // « Texte » du panneau (titre demandé d'abord, 2026-12-10) : élément du titre tapé, posé au centre sans fiche ; les
   // créations enchaînées (moins de 10 s d'écart) sont décalées en cascade pour ne pas s'empiler (6 crans, puis le centre)
@@ -772,17 +799,16 @@ function ProcessCanvas({
         </div>
       </div>
 
-      <Modal isOpen={pickerOpen} onClose={() => setPickerOpen(false)} title="Ajouter d'un autre espace" devName="ProcessView/AddElsewhere">
-        <p className="text-xs text-muted-foreground mb-2">{PH.searchElsewhereIntro}</p>
-        <ItemSearchPicker
-          spaceId={spaceId}
-          defaultScope="community"
-          excludeIds={takenIds}
-          actionLabel="Poser"
-          autoFocus
-          onPick={(hit) => pickElsewhere(hit.id, (hit as { spaceId?: string }).spaceId)}
-        />
-      </Modal>
+      <AddItemsDialog
+        isOpen={pickerOpen}
+        onClose={() => setPickerOpen(false)}
+        title="Ajouter d'un autre espace"
+        devName="ProcessView/AddElsewhere"
+        intro={PH.searchElsewhereIntro}
+        spaceId={spaceId}
+        search={{ defaultScope: 'community', excludeIds: takenIds, actionLabel: 'Poser', onPick: (hit) => pickElsewhere(hit.id, hit.spaceId) }}
+        browse={{ alreadyIds: takenIds, alreadyLabel: 'déjà posé', alreadyDisabled: true, intro: PH.elsewhereBrowseIntro, onAdd: pickManyElsewhere }}
+      />
       <ConfirmModal
         isOpen={!!lessVisible}
         onClose={() => setLessVisible(null)}

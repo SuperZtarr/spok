@@ -7,7 +7,10 @@
  *   d'un contenu (lot 4 contenus multiples : plus d'Item.url) ;
  *   à rang égal : espace de l'article, puis même communauté, puis updatedAt décroissant ;
  * - comparaison insensible à la casse et aux accents ; extrait (≤ 120 caractères + « … ») seulement au rang 2.
- * Règle businessRules « article-picker-relevance ». Les droits et exclusions sont appliqués par la route.
+ * Les droits et exclusions sont appliqués par la route.
+ * Depuis le 2026-12-10, le web n'appelle plus cette route : l'article passe par la modale commune AddItemsDialog
+ * (recherche générale /search/advanced) ; règle businessRules « article-picker-relevance » retirée. Route gardée
+ * pour l'instant (MCP / retour arrière), à supprimer dans un lot dédié.
  */
 import type { ArticleCandidate, ItemType } from '@spok/shared';
 

@@ -7,7 +7,9 @@
  * par défaut : on voit le premier niveau) et affiche « cochés/total sous-éléments ». Cocher ou décocher un parent fait
  * de même pour toute sa descendance (toggleChoice), puis on ajuste ligne par ligne à n'importe quel niveau.
  * Props : choices (buildAgendaChoices), selection / onChange (état tenu par l'appelant, defaultSelection) ;
- * alreadyIds (facultatif) : éléments déjà dans la préparation, marqués « déjà dans la préparation » (restent cochables).
+ * alreadyIds (facultatif) : éléments déjà présents chez l'appelant, marqués alreadyLabel (défaut « déjà dans la
+ * préparation ») ; cochables, sauf alreadyDisabled (article, process : un élément n'y figure qu'une fois — 2026-12-10).
+ * Aussi utilisée par la modale commune d'ajout AddItemsDialog (séance, Process, Article — 2026-12-10).
  * Liste vide : rien n'est rendu ici, l'appelant affiche son propre message.
  */
 import { useState } from 'react';
@@ -19,11 +21,20 @@ interface Props {
   selection: AgendaSelection;
   onChange: (next: AgendaSelection) => void;
   alreadyIds?: ReadonlySet<string>;
+  /** Mention d'un élément de alreadyIds (défaut : « déjà dans la préparation ») */
+  alreadyLabel?: string;
+  /** Éléments de alreadyIds non cochables (jamais cochés par « Tout cocher » ni par leur parent) */
+  alreadyDisabled?: boolean;
 }
 
-export function AgendaChoiceList({ choices, selection, onChange, alreadyIds }: Props) {
+export function AgendaChoiceList({ choices, selection, onChange, alreadyIds, alreadyLabel = 'déjà dans la préparation', alreadyDisabled }: Props) {
   const [expanded, setExpanded] = useState<ReadonlySet<string>>(new Set());
-  const setAll = (checked: boolean) => onChange(Object.fromEntries(choices.map((c) => [c.id, checked])));
+  const locked = (id: string) => !!alreadyDisabled && !!alreadyIds?.has(id);
+  // Un élément bloqué reste décoché, quoi qu'on coche autour de lui
+  const withoutLocked = (next: AgendaSelection) => (alreadyDisabled && alreadyIds
+    ? Object.fromEntries(Object.entries(next).map(([id, v]) => [id, v && !alreadyIds.has(id)]))
+    : next);
+  const setAll = (checked: boolean) => onChange(withoutLocked(Object.fromEntries(choices.map((c) => [c.id, checked]))));
   const checkedCount = choices.filter((c) => selection[c.id]).length;
   const toggleExpand = (id: string) => setExpanded((prev) => {
     const next = new Set(prev);
@@ -62,10 +73,11 @@ export function AgendaChoiceList({ choices, selection, onChange, alreadyIds }: P
                 <span className="w-[18px] flex-shrink-0" />
               )}
               <label className="flex items-center gap-2 flex-1 min-w-0 cursor-pointer">
-                <input type="checkbox" checked={!!selection[c.id]} onChange={(e) => onChange(toggleChoice(selection, c, e.target.checked))} />
+                <input type="checkbox" checked={!!selection[c.id]} disabled={locked(c.id)}
+                  onChange={(e) => onChange(withoutLocked(toggleChoice(selection, c, e.target.checked)))} />
                 <span className="truncate">{c.title}</span>
                 {alreadyIds?.has(c.id) && (
-                  <span className="flex-shrink-0 text-xs text-muted-foreground">· déjà dans la préparation</span>
+                  <span className="flex-shrink-0 text-xs text-muted-foreground">· {alreadyLabel}</span>
                 )}
               </label>
               {total > 0 && (
