@@ -15,7 +15,8 @@
  * bascule sur cette section en gardant les catégories d'avant dans ?from= ; un bandeau propose alors
  * « Toutes les catégories » (les restaure). Cocher/décocher une catégorie à la main efface ?from= ;
  * une seule section → chevrons. Filtres d'items (type, statut, tags) : l'API ne renvoie plus que Items et
- * Contributions (itemFiltersActive). Filtre Tag toujours actif, valeur = NOM du tag (?tagIds=nom) : tags visibles
+ * Contributions (itemFiltersActive). Recherche par filtres seuls (2026-12-10) : sans mot, un type, un statut ou un tag
+ * lance la recherche (searchCanRun) et seuls les items sont listés (listedWithoutWords du registre). Filtre Tag toujours actif, valeur = NOM du tag (?tagIds=nom) : tags visibles
  * de l'espace choisi, sinon tags utilisés dans les espaces lisibles de la communauté ou de partout (GET /search/tags).
  * Items et contributions regroupés sous des en-têtes « Communauté › Espace » (groupBySpace) : l'API les trie
  * dans cet ordre, les groupes sont donc consécutifs — ne pas retrier côté client.
@@ -31,6 +32,7 @@ import { Search, X, Building2, FolderKanban, Globe, Shield, ChevronLeft, Chevron
 import {
   ITEM_TYPES, DEFAULT_TYPE_LABELS, DEFAULT_STATUSES, nextSearchWordMode, resolveSearchWords,
   SEARCH_CATEGORY_REGISTRY, DEFAULT_SEARCH_TYPES, getSearchCategory, searchCategoriesShown, searchCategoriesPhrase,
+  searchCanRun,
 } from '@spok/shared';
 import type { SearchWord, SearchWordMode, SearchCategory } from '@spok/shared';
 import { getViewIcon } from '../constants/viewIcons';
@@ -278,9 +280,12 @@ export function SearchPage() {
   // Sections réellement affichées : les filtres d'items ne laissent que Items et Contributions
   const itemFiltersActive = !!(itemTypeParam || itemStatusParam || tagIdsParam);
   const activeFilterCount = [effectiveCommunityId, spaceIdParam, itemTypeParam, itemStatusParam, tagIdsParam].filter(Boolean).length;
+  // Recherche par filtres seuls (2026-12-10) : sans mot, un filtre d'item suffit ; seuls les items sont listés
+  const hasWords = words.length > 0;
+  const canSearch = searchCanRun({ hasWords, itemFiltersActive });
   const shownTypes = useMemo(
-    () => searchCategoriesShown(enabledTypes, { itemFiltersActive, signedIn: !!user }),
-    [enabledTypes, itemFiltersActive, user],
+    () => searchCategoriesShown(enabledTypes, { itemFiltersActive, signedIn: !!user, hasWords }),
+    [enabledTypes, itemFiltersActive, user, hasWords],
   );
   // Pagination par section : une seule section → page de l'URL ; plusieurs → 10 premiers de chacune
   const singleSection = shownTypes.length === 1;
@@ -302,7 +307,7 @@ export function SearchPage() {
       page: effectivePage,
       pageSize: PAGE_SIZE,
     }),
-    enabled: qParam.length >= 1,
+    enabled: canSearch,
   });
 
   const totalResults = data ? Object.values(data.totals).reduce((a, b) => a + b, 0) : 0;
@@ -536,23 +541,23 @@ export function SearchPage() {
         </div>
         {itemFiltersActive && shownTypes.length < enabledTypes.size && (
           <p className="mt-2 text-xs text-muted-foreground">
-            Filtres d'items actifs : seuls les items et les contributions sont recherchés.
+            {hasWords ? 'Filtres d\'items actifs' : 'Recherche par filtres seuls'} : seuls les {searchCategoriesPhrase(c => (shownTypes as string[]).includes(c.id))} sont recherchés.
           </p>
         )}
       </div>
 
       {/* Results */}
-      {qParam.length < 1 ? (
+      {!canSearch ? (
         <div className="text-center py-16 text-muted-foreground">
           <Search className="w-12 h-12 mx-auto mb-4 opacity-30" />
-          <p>Saisissez un terme pour lancer la recherche</p>
+          <p>Saisissez un terme ou choisissez un type, un statut ou un tag</p>
         </div>
       ) : isLoading ? (
         <div className="text-center py-16 text-muted-foreground">Recherche en cours...</div>
       ) : !data || totalResults === 0 ? (
         <div className="text-center py-16 text-muted-foreground">
           <Search className="w-12 h-12 mx-auto mb-4 opacity-30" />
-          <p>Aucun resultat pour "{qParam}"</p>
+          <p>{hasWords ? `Aucun resultat pour "${qParam}"` : 'Aucun élément ne correspond à ces filtres'}</p>
         </div>
       ) : (
         <div className="space-y-8">

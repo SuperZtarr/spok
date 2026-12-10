@@ -16,8 +16,9 @@
 
 ## EN COURS
 
+- 2026-12-10 — MEP : Recherche par filtres seuls (annonce search-filtres-seuls datée 2026-12-10). GARDÉS : « Déplacer ou dupliquer » + reste Déplacer du 404 (test move-to-space.confirmDuplicate rouge) ; « exemplaires » du Process ; questions / notifications.
 - 2026-12-10 — MEP : 2 commits (Recherche : filtre Tag sans espace choisi ; modale commune d'ajout d'éléments — séance, Process, Article, 2 annonces datées 2026-12-10). Fichiers partagés commités bloc par bloc (ProcessView, process.help, businessRules, api.ts). GARDÉS : « Déplacer ou dupliquer » + reste Déplacer du 404 (test move-to-space.confirmDuplicate rouge) ; « exemplaires » du Process ; questions / notifications.
-- 2026-12-10 — Recherche : filtre Tag actif sans espace (GET /search/tags, valeur = nom du tag) : inscrit PRÊT POUR MEP, NON COMMITÉ, non vérifié à l'écran.
+- 2026-12-10 — Recherche par filtres seuls (type, statut, tag sans terme → items) : inscrit PRÊT POUR MEP, NON COMMITÉ, non vérifié à l'écran.
 
 - 2026-12-10 — Modale commune d'ajout d'éléments (AddItemsDialog : séance, Process, Article ; ArticleBrowser supprimé) : inscrit PRÊT POUR MEP, NON COMMITÉ, non vérifié à l'écran.
 - 2026-12-10 — MEP : 2 commits (Dupliquer vers un espace : élément pris dans son propre espace — partie Déplacer gardée avec le lot « Déplacer ou dupliquer » ; Composer : « Texte » demande le titre avant de créer, 2 annonces datées 2026-12-10). Fichiers partagés commités bloc par bloc (ProcessView, process.help, SpacePage, api.ts). GARDÉS : « Déplacer ou dupliquer » (test d'aide move-to-space.confirmDuplicate rouge) ; « exemplaires » du Process (test process.exemplaires rouge) ; questions / notifications.

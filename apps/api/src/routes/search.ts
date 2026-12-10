@@ -6,7 +6,8 @@
  * /advanced (page Recherche, spec SPOK « Recherche [SearchPage] ») :
  * - périmètre = espaces LISIBLES : directs + communautés de l'utilisateur + communautés non privées,
  *   filtrés par la visibilité effective (allReadableSpaceIds, items.ts), anonyme compris ; admin en mode admin = tout ;
- * - dès 1 caractère, 10 résultats par page (pagination par section : page s'applique à chaque section) ;
+ * - dès 1 caractère, ou sans mot si un filtre d'item est actif (filtres seuls, 2026-12-10 : seules les sections
+ *   listedWithoutWords du registre, les items ; searchCanRun) — sinon 400 ; 10 résultats par page (pagination par section : page s'applique à chaque section) ;
  * - plusieurs mots : chacun obligatoire par défaut, dans n'importe quel ordre ; any (répétable) = au moins un de ces mots,
  *   not (répétable) = mot exclu ; "guillemets" = expression exacte (searchWords, @spok/shared ; searchWhere, utils) ;
  * - items et contributions triés communauté › espace › récence (regroupés à l'affichage, groupes contigus) ;
@@ -26,7 +27,7 @@
  * Communauté publique = visibility !== 'PRIVATE' uniquement (colonne isPublic supprimée le 2026-10-16).
  */
 import { FastifyPluginAsync } from 'fastify';
-import { resolveSearchWords, searchCategoriesShown, DEFAULT_SEARCH_TYPES } from '@spok/shared';
+import { resolveSearchWords, searchCategoriesShown, searchCanRun, DEFAULT_SEARCH_TYPES } from '@spok/shared';
 import { allReadableSpaceIds } from './items.js';
 import { buildWordsWhere } from '../utils/searchWhere.js';
 
@@ -74,22 +75,24 @@ export const searchRoutes: FastifyPluginAsync = async (fastify) => {
   fastify.get<{ Querystring: AdvancedSearchQuery }>('/advanced', { preHandler: [fastify.optionalAuthenticate] }, async (request, reply) => {
     const { q, any: anyWords, not: notWords, types: typesParam, communityId, spaceId, itemType, itemStatus, itemPriority, tagIds: tagIdsParam } = request.query;
 
-    // Dès 1 caractère (spec SearchPage)
-    if (!q || q.trim().length < 1) {
-      return reply.status(400).send({ statusCode: 400, message: 'Le terme de recherche est requis' });
+    const words = resolveSearchWords(q ?? '', ([] as string[]).concat(anyWords ?? []), ([] as string[]).concat(notWords ?? []));
+    // Filtres d'items actifs : seules les sections items et contributions (filtrées via leur item) ont un sens
+    const itemFiltersActive = !!(itemType || itemStatus || itemPriority || tagIdsParam);
+    const hasWords = words.length > 0;
+    // Dès 1 caractère, ou sans mot si un filtre d'item est actif (recherche par filtres seuls, 2026-12-10)
+    if (!searchCanRun({ hasWords, itemFiltersActive })) {
+      return reply.status(400).send({ statusCode: 400, message: 'Saisissez un terme ou choisissez un type, un statut ou un tag' });
     }
 
-    const words = resolveSearchWords(q, ([] as string[]).concat(anyWords ?? []), ([] as string[]).concat(notWords ?? []));
     const page = Math.max(1, parseInt(request.query.page || '1', 10));
     const pageSize = Math.min(50, Math.max(1, parseInt(request.query.pageSize || '10', 10)));
     const skip = (page - 1) * pageSize;
 
-    // Filtres d'items actifs : seules les sections items et contributions (filtrées via leur item) ont un sens
-    const itemFiltersActive = !!(itemType || itemStatus || itemPriority || tagIdsParam);
     const userId = request.user?.userId;
-    // Sections cherchées : registre des catégories (ids inconnus ignorés, filtres d'items, catégories réservées aux connectés)
+    // Sections cherchées : registre des catégories (ids inconnus ignorés, filtres d'items, catégories réservées aux
+    // connectés, sans mot : seulement celles listées sans mot)
     const enabledTypes = new Set<string>(searchCategoriesShown((typesParam || DEFAULT_SEARCH_TYPES).split(','), {
-      itemFiltersActive, signedIn: !!userId,
+      itemFiltersActive, signedIn: !!userId, hasWords,
     }));
     // Admin global : tout EN MODE ADMIN seulement (hors mode admin = utilisateur normal)
     const isAdmin = userId && request.isAdminMode

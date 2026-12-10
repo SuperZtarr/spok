@@ -4,7 +4,8 @@
  * SearchPage, la route API, le type des totaux et l'aide). Une entrée par catégorie porte TOUTES ses propriétés ;
  * tout le reste en est dérivé, jamais recopié :
  * - SearchCategory, SEARCH_CATEGORIES (validation API z.enum), DEFAULT_SEARCH_TYPES (valeur par défaut de ?types=) ;
- * - searchCategoriesShown : sections affichées selon les filtres d'items et la connexion (API et page) ;
+ * - searchCategoriesShown : sections affichées selon les filtres d'items, la connexion et la présence d'un mot (API et page) ;
+ * - searchCanRun : recherche lançable (un mot ou un filtre d'item — filtres seuls, 2026-12-10) ;
  * - boutons, titres de section, « Voir les … autres », bandeau de retour (SearchPage, icônes via web constants/viewIcons) ;
  * - textes qui énumèrent les catégories (searchCategoriesPhrase : sous-titre de la page, fiche d'aide search).
  * Ordre du registre = ordre des boutons et des sections. Cohérence : apps/web/src/lib/searchCategories.test.ts.
@@ -24,14 +25,16 @@ export interface SearchCategoryDefinition {
   keptUnderItemFilter: boolean;
   /** Catégorie réservée aux connectés (règle search-users-scope) : ni bouton ni résultat pour un visiteur */
   signedInOnly: boolean;
+  /** Section cherchée sans mot saisi (recherche par filtres seuls, 2026-12-10) : sinon elle listerait tout */
+  listedWithoutWords: boolean;
 }
 
 export const SEARCH_CATEGORY_REGISTRY = [
-  { id: 'communities', label: 'Communautes', noun: 'communautés', icon: 'Building2', keptUnderItemFilter: false, signedInOnly: false },
-  { id: 'spaces', label: 'Espaces', noun: 'espaces', icon: 'FolderKanban', keptUnderItemFilter: false, signedInOnly: false },
-  { id: 'items', label: 'Items', noun: 'items', icon: 'FileText', keptUnderItemFilter: true, signedInOnly: false },
-  { id: 'users', label: 'Utilisateurs', noun: 'utilisateurs', icon: 'Users', keptUnderItemFilter: false, signedInOnly: true },
-  { id: 'contributions', label: 'Contributions', noun: 'contributions', icon: 'MessageSquare', keptUnderItemFilter: true, signedInOnly: false },
+  { id: 'communities', label: 'Communautes', noun: 'communautés', icon: 'Building2', keptUnderItemFilter: false, signedInOnly: false, listedWithoutWords: false },
+  { id: 'spaces', label: 'Espaces', noun: 'espaces', icon: 'FolderKanban', keptUnderItemFilter: false, signedInOnly: false, listedWithoutWords: false },
+  { id: 'items', label: 'Items', noun: 'items', icon: 'FileText', keptUnderItemFilter: true, signedInOnly: false, listedWithoutWords: true },
+  { id: 'users', label: 'Utilisateurs', noun: 'utilisateurs', icon: 'Users', keptUnderItemFilter: false, signedInOnly: true, listedWithoutWords: false },
+  { id: 'contributions', label: 'Contributions', noun: 'contributions', icon: 'MessageSquare', keptUnderItemFilter: true, signedInOnly: false, listedWithoutWords: false },
 ] as const satisfies readonly SearchCategoryDefinition[];
 
 export type SearchCategory = typeof SEARCH_CATEGORY_REGISTRY[number]['id'];
@@ -52,16 +55,23 @@ export function getSearchCategory(id: SearchCategory): SearchCategoryDefinition 
 
 /**
  * Catégories réellement affichées parmi celles demandées : sous filtre d'item, seules celles gardées
- * (keptUnderItemFilter) ; sans connexion, aucune réservée aux connectés (signedInOnly). Ids inconnus écartés.
+ * (keptUnderItemFilter) ; sans connexion, aucune réservée aux connectés (signedInOnly) ; sans mot saisi
+ * (hasWords: false, recherche par filtres seuls), seules celles listées sans mot (listedWithoutWords). Ids inconnus écartés.
  */
 export function searchCategoriesShown(
   ids: Iterable<string>,
-  { itemFiltersActive, signedIn }: { itemFiltersActive: boolean; signedIn: boolean },
+  { itemFiltersActive, signedIn, hasWords = true }: { itemFiltersActive: boolean; signedIn: boolean; hasWords?: boolean },
 ): SearchCategory[] {
   return [...ids].filter(isSearchCategory).filter((id) => {
     const c = getSearchCategory(id);
-    return (!itemFiltersActive || c.keptUnderItemFilter) && (signedIn || !c.signedInOnly);
+    return (!itemFiltersActive || c.keptUnderItemFilter) && (signedIn || !c.signedInOnly)
+      && (hasWords || c.listedWithoutWords);
   });
+}
+
+/** Recherche lançable : au moins un mot saisi, ou un filtre d'item actif (recherche par filtres seuls) */
+export function searchCanRun({ hasWords, itemFiltersActive }: { hasWords: boolean; itemFiltersActive: boolean }): boolean {
+  return hasWords || itemFiltersActive;
 }
 
 /** Noms au pluriel en phrase : « communautés, espaces, items, utilisateurs et contributions ». */

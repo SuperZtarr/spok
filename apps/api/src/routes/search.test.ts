@@ -1,7 +1,8 @@
 /*
  * TNR de /search : résultats, pagination, périmètre par memberships, anonyme → vide.
  * /search/advanced : portée espace (sous-espaces inclus) / communauté sur items et utilisateurs ;
- * périmètre = espaces lisibles (visibilité effective, anonyme compris), filtres d'items, dès 1 caractère ;
+ * périmètre = espaces lisibles (visibilité effective, anonyme compris), filtres d'items, dès 1 caractère,
+ * ou filtres seuls sans mot (items seulement ; ni mot ni filtre d'item = 400) ;
  * section utilisateurs : anonyme = rien, connecté = nom seul et voisinage ou portée lisible, mode admin = tout.
  * /search/tags : anonyme = [], connecté = noms dédoublonnés des tags utilisés dans ses espaces lisibles (± communauté).
  */
@@ -298,6 +299,25 @@ describe('Search routes', () => {
       expect(prisma.community.count).not.toHaveBeenCalled()
       expect(prisma.space.count).not.toHaveBeenCalled()
       expect(prisma.user.findMany).not.toHaveBeenCalled()
+    })
+
+    it('sans mot ni filtre d\'item : 400', async () => {
+      const res = await app.inject({ method: 'GET', url: '/search/advanced?spaceId=open', headers: { authorization: `Bearer ${token}` } })
+      expect(res.statusCode).toBe(400)
+      expect(prisma.item.findMany).not.toHaveBeenCalled()
+    })
+
+    it('filtres seuls (tag sans mot) : items filtrés sans condition de texte, contributions non cherchées', async () => {
+      mockPublicCommunity()
+      const res = await app.inject({
+        method: 'GET', url: '/search/advanced?tagIds=bug',
+        headers: { authorization: `Bearer ${token}` },
+      })
+      expect(res.statusCode).toBe(200)
+      const where = prisma.item.findMany.mock.calls[0][0].where
+      expect(where.AND).toEqual([])
+      expect(where.tags).toEqual({ some: { tag: { OR: [{ id: { in: ['bug'] } }, { name: { in: ['bug'] } }] } } })
+      expect(prisma.contribution.findMany).not.toHaveBeenCalled()
     })
 
     it('accepte 1 caractère, 10 résultats par page par défaut', async () => {

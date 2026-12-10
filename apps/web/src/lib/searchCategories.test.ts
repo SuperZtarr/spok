@@ -1,9 +1,10 @@
 /* Cohérence du registre des catégories de recherche (SEARCH_CATEGORY_REGISTRY, @spok/shared, 2026-11-18) : ids et
    libellés uniques, chaque icône connue de constants/viewIcons, au moins une section gardée sous filtre d'item,
-   règles de searchCategoriesShown (filtres d'items, catégories réservées aux connectés) et phrase générée. */
+   règles de searchCategoriesShown (filtres d'items, catégories réservées aux connectés, sans mot), searchCanRun
+   (recherche par filtres seuls) et phrase générée. */
 import { describe, it, expect } from 'vitest';
 import {
-  SEARCH_CATEGORY_REGISTRY, SEARCH_CATEGORIES, DEFAULT_SEARCH_TYPES, searchCategoriesShown, searchCategoriesPhrase,
+  SEARCH_CATEGORY_REGISTRY, SEARCH_CATEGORIES, DEFAULT_SEARCH_TYPES, searchCategoriesShown, searchCategoriesPhrase, searchCanRun,
 } from '@spok/shared';
 import { hasViewIcon } from '../constants/viewIcons';
 
@@ -34,6 +35,13 @@ describe('SEARCH_CATEGORY_REGISTRY', () => {
     expect(searchCategoriesShown(all, { itemFiltersActive: true, signedIn: true })).toEqual(['items', 'contributions']);
     expect(searchCategoriesShown(all, { itemFiltersActive: false, signedIn: false })).not.toContain('users');
     expect(searchCategoriesShown(['items', 'inconnu'], { itemFiltersActive: false, signedIn: true })).toEqual(['items']);
+  });
+
+  it('filtres seuls : sans mot, seulement les catégories listées sans mot ; lançable avec un mot ou un filtre d\'item', () => {
+    expect(searchCategoriesShown(SEARCH_CATEGORIES, { itemFiltersActive: true, signedIn: true, hasWords: false })).toEqual(['items']);
+    expect(searchCanRun({ hasWords: false, itemFiltersActive: false })).toBe(false);
+    expect(searchCanRun({ hasWords: false, itemFiltersActive: true })).toBe(true);
+    expect(searchCanRun({ hasWords: true, itemFiltersActive: false })).toBe(true);
   });
 
   it('phrase générée', () => {
