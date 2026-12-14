@@ -17,9 +17,11 @@
  * sont des notes (presenterNote) — jamais affichées ni copiées, montrées à l'animateur et à leur auteur (hint
  * addAgendaPresenterNote).
  * Versions d'un item (demande Thomas 2026-12-05 : même item, une image par version) : dans la recherche, un élément déjà
- * dans la préparation garde un bouton « Ajouter une version » (l'API l'insère après sa dernière version) ; case
- * « Choisir ce qui est diffusé » (cochée par défaut, sans objet pour une note) : chaque ajout par la recherche ouvre
- * AgendaShareDialog sur la ligne créée. Hint addAgendaVersions.
+ * dans la préparation garde un bouton « Ajouter une version » (l'API l'insère après sa dernière version).
+ * Case « Choisir ce qui est diffusé » (en tête depuis 2026-12-13, vaut pour les deux moyens ; préférence mémorisée
+ * chooseShare.ts, cochée par défaut, sans objet pour une note) : un ajout par la recherche ouvre la fenêtre Diffuser
+ * sur la ligne créée, ici (la fenêtre d'ajout reste ouverte) ; « Ajouter les cochés » ferme la fenêtre puis l'ouvre
+ * sur chaque ligne créée, l'une après l'autre (queueShareOfNewRows → LiveSessionHost). Hint addAgendaVersions.
  * Case « Tout verrouiller » (LockAllToggle, 2026-12-06, mémorisée) : lignes ajoutées sans description ni contenu
  * diffusés, à publier en direct pièce par pièce (appliqué dans useLiveSession).
  * Dans les deux cas, l'utilisateur est le présentateur des lignes ajoutées. Annuler : la liste cochée n'est pas ajoutée.
@@ -31,12 +33,13 @@
  */
 import { useMemo, useState } from 'react';
 import { Lock } from 'lucide-react';
-import type { LiveAgendaItem, LiveSessionState } from '@spok/shared';
+import type { LiveSessionState } from '@spok/shared';
 import { AddItemsDialog } from '../AddItemsDialog';
 import type { LiveSessionHandle } from '../../hooks/useLiveSession';
 import { PAGE_HELP } from '../../help/pageHelp';
-import { AgendaShareDialog } from './AgendaShareDialog';
+import { AgendaShareQueue } from './AgendaShareQueue';
 import { LockAllToggle } from './LockAllToggle';
+import { newAgendaRowIds, queueShareOfNewRows, useChooseShare } from './chooseShare';
 import { CONFIDENTIAL_STYLE } from './liveStyles';
 
 interface Props { state: LiveSessionState; live: LiveSessionHandle; onClose: () => void }
@@ -49,18 +52,21 @@ export function AddAgendaItemsDialog({ state, live, onClose }: Props) {
   const alreadyIds = useMemo(() => new Set(state.agenda.map((a) => a.sourceItemId)), [state.agenda]);
   // Les éléments ajoutés deviennent des notes du présentateur (jamais diffusées)
   const [presenterNote, setPresenterNote] = useState(false);
-  // Versions d'un item (2026-12-05) : chaque ajout par la recherche ouvre « Diffuser » sur la ligne créée
-  const [chooseShare, setChooseShare] = useState(true);
-  const [sharing, setSharing] = useState<LiveAgendaItem | null>(null);
+  // « Diffuser » après chaque ajout (2026-12-05, préférence mémorisée et étendue à l'arbre à cocher 2026-12-13)
+  const [chooseShare, setChooseShare] = useChooseShare();
+  const [sharing, setSharing] = useState<string[] | null>(null);
   const pickFromSearch = async (hit: { id: string; spaceId: string }) => {
-    const before = new Set(state.agenda.map((a) => a.id));
+    const before = state.agenda;
     const agenda = await live.addToAgenda(hit.id, hit.spaceId, presenterNote);
-    const added = agenda.find((a) => !before.has(a.id));
-    if (chooseShare && !presenterNote && added) setSharing(added);
+    const added = newAgendaRowIds(before, agenda);
+    if (chooseShare && added.length) setSharing(added);
   };
   const addChecked = async (itemIds: string[], sourceSpaceId: string) => {
-    await live.addToAgendaBulk(itemIds.map((sourceItemId) => ({ sourceItemId })), sourceSpaceId === parentSpaceId ? undefined : sourceSpaceId, presenterNote);
+    const before = state.agenda;
+    const agenda = await live.addToAgendaBulk(itemIds.map((sourceItemId) => ({ sourceItemId })), sourceSpaceId === parentSpaceId ? undefined : sourceSpaceId, presenterNote);
     onClose();
+    // Fenêtre Diffuser sur chaque ligne créée, après fermeture de la fenêtre d'ajout (rendue par LiveSessionHost)
+    queueShareOfNewRows(state.session.id, before, agenda);
   };
 
   return (
@@ -91,6 +97,14 @@ export function AddAgendaItemsDialog({ state, live, onClose }: Props) {
         <>
           {/* Descriptions réservées dès l'ajout (2026-12-06) : préférence mémorisée, vaut pour tous les ajouts */}
           <LockAllToggle />
+          {/* Choisir ce qui est diffusé (2026-12-13 : en tête, vaut pour les deux moyens d'ajout) */}
+          <label data-tour="live-add-choose-share" className={`mb-3 flex items-start gap-2 text-sm ${presenterNote ? 'opacity-50' : ''}`}>
+            <input type="checkbox" className="mt-0.5" checked={chooseShare} disabled={presenterNote} onChange={(e) => setChooseShare(e.target.checked)} />
+            <span>
+              <span className="font-medium">Choisir ce qui est diffusé</span>
+              <span className="block text-xs text-muted-foreground">{hints?.addAgendaVersions}</span>
+            </span>
+          </label>
           {/* Note du présentateur (2026-12-05) : vaut pour les deux moyens d'ajout */}
           <label data-tour="live-add-presenter-note" className={`mb-3 flex items-start gap-2 p-2 text-sm ${CONFIDENTIAL_STYLE.box}`}>
             <input type="checkbox" className="mt-0.5" checked={presenterNote} onChange={(e) => setPresenterNote(e.target.checked)} />
@@ -101,21 +115,10 @@ export function AddAgendaItemsDialog({ state, live, onClose }: Props) {
           </label>
         </>
       )}
-      afterSearch={(
-        <>
-          {/* Versions d'un item (2026-12-05) : choisir aussitôt ce que la nouvelle ligne diffuse */}
-          <label data-tour="live-add-choose-share" className={`mt-2 flex items-start gap-2 text-sm ${presenterNote ? 'opacity-50' : ''}`}>
-            <input type="checkbox" className="mt-0.5" checked={chooseShare} disabled={presenterNote} onChange={(e) => setChooseShare(e.target.checked)} />
-            <span>
-              <span className="font-medium">Choisir ce qui est diffusé</span>
-              <span className="block text-xs text-muted-foreground">{hints?.addAgendaVersions}</span>
-            </span>
-          </label>
-          {sharing && (
-            <AgendaShareDialog sessionId={state.session.id} row={sharing}
-              onSave={(share) => live.setAgendaShare(sharing.id, share)} onClose={() => setSharing(null)} />
-          )}
-        </>
+      afterSearch={sharing && (
+        // Ajout par la recherche : choisir aussitôt ce que la nouvelle ligne diffuse (la fenêtre d'ajout reste ouverte)
+        <AgendaShareQueue sessionId={state.session.id} agenda={state.agenda} rowIds={sharing}
+          onSave={(rowId, share) => live.setAgendaShare(rowId, share)} onDone={() => setSharing(null)} />
       )}
     />
   );

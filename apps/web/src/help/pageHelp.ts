@@ -26,6 +26,7 @@ import { help as liveWindowHelp } from '../components/help/live-window.help';
 import { help as questionHelp } from '../components/help/question.help';
 import { help as itemContentsHelp } from '../components/help/item-contents.help';
 import { help as liveSessionHelp } from '../components/help/live-session.help';
+import { help as liveRegieHelp } from '../pages/help/live-regie.help';
 import { help as moveToSpaceHelp } from '../components/help/move-to-space.help';
 import { help as duplicateToSpaceHelp } from '../components/help/duplicate-to-space.help';
 import { help as communityGroupsHelp } from '../components/help/community-groups.help';
@@ -81,6 +82,7 @@ export const PAGE_HELP = {
   question: questionHelp,
   'item-contents': itemContentsHelp,
   'live-session': liveSessionHelp,
+  'live-regie': liveRegieHelp,
   'merge-item': mergeItemHelp,
   'item-parts-pick': itemPartsPickHelp,
   'export-fields': exportFieldsHelp,

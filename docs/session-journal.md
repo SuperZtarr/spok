@@ -16,6 +16,13 @@
 
 ## EN COURS
 
+- 2026-12-14 — MEP : séance, 3 lots en un commit (« Choisir ce qui est diffusé » pour tous les ajouts ; vue participant dans un autre onglet ; régie plein écran + pastille En direct), 3 annonces datées 2026-12-14. QuestionPanel et businessRules commités bloc par bloc (sans « Inviter à répondre »). GARDÉS : « Déplacer ou dupliquer » + reste Déplacer du 404 (test move-to-space.confirmDuplicate rouge) ; « exemplaires » du Process ; questions / notifications.
+- 2026-12-13 — Séance : régie plein écran + pastille En direct : inscrit PRÊT POUR MEP (avec vue participant), NON COMMITÉ, non vérifié à l'écran.
+
+- 2026-12-13 — Séance : vue participant dans un nouvel onglet (TV) : inscrit PRÊT POUR MEP, NON COMMITÉ, non vérifié à l'écran.
+
+- 2026-12-13 — Séance : fenêtre Diffuser après tout ajout à la préparation (arbre, menu, fiche ; préférence mémorisée) : inscrit PRÊT POUR MEP, NON COMMITÉ, non vérifié à l'écran.
+
 - 2026-12-10 — MEP : Recherche par filtres seuls (annonce search-filtres-seuls datée 2026-12-10). GARDÉS : « Déplacer ou dupliquer » + reste Déplacer du 404 (test move-to-space.confirmDuplicate rouge) ; « exemplaires » du Process ; questions / notifications.
 - 2026-12-10 — MEP : 2 commits (Recherche : filtre Tag sans espace choisi ; modale commune d'ajout d'éléments — séance, Process, Article, 2 annonces datées 2026-12-10). Fichiers partagés commités bloc par bloc (ProcessView, process.help, businessRules, api.ts). GARDÉS : « Déplacer ou dupliquer » + reste Déplacer du 404 (test move-to-space.confirmDuplicate rouge) ; « exemplaires » du Process ; questions / notifications.
 - 2026-12-10 — Recherche par filtres seuls (type, statut, tag sans terme → items) : inscrit PRÊT POUR MEP, NON COMMITÉ, non vérifié à l'écran.

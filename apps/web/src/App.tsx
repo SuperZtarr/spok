@@ -4,7 +4,10 @@
  * Distinction volontaire/forcée : déconnexion forcée → `spok_session_expired` en sessionStorage
  * pour déclencher le bouton "Retourner à" dans GlobalNavBar après reconnexion ; le cache des requêtes est vidé
  * (aucune donnée de la session close ne reste affichée, bug cmx4ge1c201tkyzo5seoqsfzi).
- * LiveSessionHost (utilisateur connecté) : fenêtre de la séance live active, visible sur toutes les pages.
+ * LiveSessionHost (utilisateur connecté) : fenêtre de la séance live active, visible sur toutes les pages — sauf la vue
+ * participant /live/:spaceId/participant (LiveParticipantPage, 2026-12-13 : onglet à caster sur une TV, hors Layout,
+ * qui ouvre elle-même le seul flux de l'onglet). Régie /live/:spaceId/regie (LiveRegiePage, 2026-12-13) : hors Layout,
+ * LiveSessionHost monté (il tient le flux).
  * /admin/tags : TagsPage (tags globaux et doublons de tags, 2026-11-11).
  * /items/:itemId : ItemLinkPage, lien court d'un élément (« Copier le lien » de la fiche, règle item-share-link).
  */
@@ -14,6 +17,8 @@ import { useAuthStore } from './stores/auth';
 import { setAppNavigate } from './lib/appNavigate';
 import { queryClient } from './lib/queryClient';
 import { LiveSessionHost } from './components/live/LiveSessionHost';
+import { LiveParticipantPage } from './pages/LiveParticipantPage';
+import { LiveRegiePage } from './pages/LiveRegiePage';
 import { LoginPage } from './pages/LoginPage';
 import { RegisterPage } from './pages/RegisterPage';
 import { ForgotPasswordPage } from './pages/ForgotPasswordPage';
@@ -181,6 +186,7 @@ export default function App() {
   const logout = useAuthStore((state) => state.logout);
   const isAuthenticated = useAuthStore((state) => state.isAuthenticated);
   const navigate = useNavigate();
+  const isParticipantView = /^\/live\/[^/]+\/participant$/.test(useLocation().pathname);
 
   useEffect(() => { setAppNavigate(navigate); }, [navigate]);
 
@@ -201,8 +207,12 @@ export default function App() {
   return (
     <>
     <DevPageName />
-    {isAuthenticated && <LiveSessionHost />}
+    {isAuthenticated && !isParticipantView && <LiveSessionHost />}
     <Routes>
+      {/* Vue participant d'une séance (onglet à caster) : plein écran, hors Layout */}
+      <Route path="live/:spaceId/participant" element={isAuthenticated ? <LiveParticipantPage /> : <Navigate to="/login" replace />} />
+      {/* Régie de l'animateur et des présentateurs : plein écran, hors Layout (LiveSessionHost reste monté pour le flux) */}
+      <Route path="live/:spaceId/regie" element={isAuthenticated ? <LiveRegiePage /> : <Navigate to="/login" replace />} />
       <Route
         path="/"
         element={<HomeRoute />}

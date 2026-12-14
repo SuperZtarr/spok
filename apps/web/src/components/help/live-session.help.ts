@@ -14,7 +14,8 @@
    live-session-admin-mode) ; fonction réservée à l'admin, pas d'annonce dans les nouveautés.
    Libellés (2026-12-04) : titres des boutons tirés de components/live/liveLabels.ts (jamais réécrits ici) ; « Présenter »
    est devenu « Rechercher » (clé present conservée). Mode préparation : élément prepared (pastille bleue du bandeau, zone
-   live-session:prepared) et hints preparedHost / preparedPresenter / preparedParticipant. Pas d'annonce (libellés). */
+   live-session:prepared) et hints preparedHost / preparedPresenter / preparedParticipant. Pas d'annonce (libellés).
+   « Ouvrir la régie » (2026-12-13) : élément regie (repère live-regie) ; l'annonce est dans la fiche de la régie. */
 import type { HelpEntry } from '../../help/types';
 import { elementTourSteps, helpFromElements, type HelpElements } from '../../help/elements';
 import { LIVE_LABELS } from '../live/liveLabels';
@@ -90,6 +91,14 @@ const elements: HelpElements = {
     short: 'Des membres de la communauté sans accès à l\'espace parent. Invités, ils sont notifiés et voient la séance (éléments présentés, fil, commentaires), jamais l\'espace parent. Les retirer leur enlève l\'accès.',
     text: 'Ouvrir la séance à des membres de la communauté qui n\'ont pas accès à l\'espace parent : ils voient la séance et rien d\'autre.',
     target: '[data-tour="live-invitees"]',
+    noZone: true,
+    side: 'bottom',
+  },
+  regie: {
+    title: LIVE_LABELS.openRegie,
+    short: 'Animateur et présentateurs : piloter la séance en plein écran — préparation en grandes cartes, « Suivant », ce que voit la salle, vue participant à caster sur une TV.',
+    text: 'Ouvre la régie, en plein écran : projeter les éléments de la préparation, passer au suivant, voir ce que voit la salle et ce qui vous est réservé.',
+    target: '[data-tour="live-regie"]',
     noZone: true,
     side: 'bottom',
   },

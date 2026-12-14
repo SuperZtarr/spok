@@ -16,6 +16,9 @@
  * Ligne « Tout verrouiller » (2026-12-06) : hiddenContentIds = [ALL_CONTENTS_HIDDEN] — tous les contenus apparaissent
  * réservés ; le marqueur est gardé tant qu'aucun contenu n'est coché (il couvre aussi les contenus ajoutés plus tard),
  * remplacé par la liste explicite dès qu'on en diffuse un.
+ * Prop queue (2026-12-13, AgendaShareQueue) : fenêtre ouverte juste après un ajout — « Annuler » devient « Passer »
+ * (la ligne garde le réglage de l'ajout), et pour plusieurs lignes le titre porte « n / total » et « Tout passer »
+ * arrête la série.
  */
 import { useEffect, useState } from 'react';
 import { useQuery } from '@tanstack/react-query';
@@ -30,14 +33,18 @@ import { PAGE_HELP } from '../../help/pageHelp';
 import { CONFIDENTIAL_STYLE } from './liveStyles';
 import { contentLabel as labelOf, contentThumb as thumbOf } from './sourceContent';
 
+export interface AgendaShare { shareDescription: boolean; hiddenContentIds: string[]; presenterNote: boolean; noteSharedContentIds: string[] }
+
 interface Props {
   sessionId: string;
   row: LiveAgendaItem;
-  onSave: (share: { shareDescription: boolean; hiddenContentIds: string[]; presenterNote: boolean; noteSharedContentIds: string[] }) => Promise<void>;
+  onSave: (share: AgendaShare) => Promise<void>;
   onClose: () => void;
+  /** Ouverte juste après un ajout (AgendaShareQueue) : position dans la série ; onSkipAll si plusieurs lignes */
+  queue?: { position: number; total: number; onSkipAll?: () => void };
 }
 
-export function AgendaShareDialog({ sessionId, row, onSave, onClose }: Props) {
+export function AgendaShareDialog({ sessionId, row, onSave, onClose, queue }: Props) {
   const { data: source, isLoading, error } = useQuery({
     queryKey: ['live-agenda-source', sessionId, row.id],
     queryFn: () => liveSessionsApi.agendaSource(sessionId, row.id),
@@ -96,7 +103,7 @@ export function AgendaShareDialog({ sessionId, row, onSave, onClose }: Props) {
   };
 
   return (
-    <Modal isOpen onClose={onClose} title={`Diffuser « ${row.title} »`} size="default" devName="AgendaShareDialog">
+    <Modal isOpen onClose={onClose} title={`Diffuser « ${row.title} »${queue && queue.total > 1 ? ` (${queue.position} / ${queue.total})` : ''}`} size="default" devName="AgendaShareDialog">
       <p className="text-xs text-muted-foreground mb-3">{PAGE_HELP['live-window'].hints?.agendaShare}</p>
       {isLoading && <p className="text-sm text-muted-foreground">Chargement…</p>}
       {error && <p className="text-sm text-red-600">{error instanceof Error ? error.message : 'Élément source illisible'}</p>}
@@ -160,7 +167,8 @@ export function AgendaShareDialog({ sessionId, row, onSave, onClose }: Props) {
       )}
       {saveError && <p className="mt-2 text-xs text-red-600">{saveError}</p>}
       <div className="mt-4 flex justify-end gap-2">
-        <Button type="button" variant="bordered" onClick={onClose}>Annuler</Button>
+        {queue?.onSkipAll && <Button type="button" variant="bordered" className="mr-auto" onClick={queue.onSkipAll}>Tout passer</Button>}
+        <Button type="button" variant="bordered" onClick={onClose}>{queue ? 'Passer' : 'Annuler'}</Button>
         <Button type="button" disabled={busy || !source} onClick={save}>Enregistrer</Button>
       </div>
     </Modal>

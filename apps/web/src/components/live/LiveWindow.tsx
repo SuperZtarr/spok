@@ -19,6 +19,10 @@
  * en un clic ; décompte relu à chaque événement « question » du flux (useLiveSession). Ses clics n'ouvrent pas la fiche.
  * Description réservée (2026-12-05) : PrivateNotes, encadré « Réservé au présentateur », pour l'animateur et les
  * présentateurs (presenter) seulement — la copie diffusée, elle, n'a pas de description.
+ * Contenu de l'élément affiché : LiveCurrentContent (2026-12-13, partagé avec la vue participant LiveParticipantPage).
+ * Régie (2026-12-13, demande Thomas : la fenêtre flottante servait peu en animation) : pour l'animateur et les
+ * présentateurs, la fenêtre devient une pastille « En direct : … — Ouvrir la régie » (LiveRegiePage, où sont aussi
+ * « Vue participant » et Rechercher) ; la fenêtre complète ci-dessous ne sert plus qu'aux participants.
  */
 import { useEffect, useRef, useState } from 'react';
 import { createPortal } from 'react-dom';
@@ -28,12 +32,9 @@ import type { LiveSessionHandle } from '../../hooks/useLiveSession';
 import { clampGeometry, loadGeometry, saveGeometry, sidePanelPlacement, SIDE_PANEL_WIDTH, type Geometry } from './liveWindowGeometry';
 import { AgendaPanel } from './AgendaPanel';
 import { PresenterPanel } from './PresenterPanel';
-import { PendingChildren } from './PendingChildren';
-import { PrivateNotes } from './PrivateNotes';
-import { QuestionPanel } from '../question/QuestionPanel';
+import { LiveCurrentContent } from './LiveCurrentContent';
+import { LIVE_ACTION_CLASS } from './liveStyles';
 import { PageHelpButton } from '../../help/PageHelpButton';
-import { sanitizeHtml } from '../../lib/sanitizeHtml';
-import { ItemContentsRead } from '../contents/ItemContentsSection';
 import { LIVE_LABELS, agendaLabel } from './liveLabels';
 
 interface Props {
@@ -42,6 +43,8 @@ interface Props {
   onOpenItem: (itemId: string) => void;
   onGoToSession: () => void;
   onLeave: () => void;
+  /** Animateur / présentateurs : ouvre la régie (LiveRegiePage) */
+  onOpenRegie: () => void;
 }
 
 type Tab = 'live' | 'agenda' | 'search';
@@ -74,7 +77,7 @@ function useViewport() {
   return vp;
 }
 
-export function LiveWindow({ state, live, onOpenItem, onGoToSession, onLeave }: Props) {
+export function LiveWindow({ state, live, onOpenItem, onGoToSession, onLeave, onOpenRegie }: Props) {
   const [geo, setGeo] = useState<Geometry>(() => clampGeometry(loadGeometry(), viewport()));
   const [tab, setTab] = useState<Tab>('live');
   const [flash, setFlash] = useState(false);
@@ -122,6 +125,22 @@ export function LiveWindow({ state, live, onOpenItem, onGoToSession, onLeave }: 
   const toggleAgenda = () => setGeo((g) => ({ ...g, agendaOpen: !g.agendaOpen }));
 
   const current = state.current;
+
+  // Animateur et présentateurs (2026-12-13) : pastille discrète, le pilotage se fait dans la régie
+  if (presenter) {
+    return createPortal(
+      <div data-testid="live-window" data-help-zone="live-window:pastille"
+        className="fixed z-40 bottom-4 right-4 flex max-w-[calc(100vw-2rem)] items-center gap-2 rounded-full border border-orange-500 bg-background py-1.5 pl-3 pr-1.5 shadow-2xl">
+        <Radio className="h-4 w-4 shrink-0 text-red-500" />
+        <span className="truncate text-sm">{current ? `En direct : ${current.item.title || 'Sans titre'}` : 'En direct'}</span>
+        <button type="button" className={LIVE_ACTION_CLASS} onClick={onOpenRegie}>{LIVE_LABELS.openRegie}</button>
+        <button type="button" aria-label="Quitter le direct" title="Quitter le direct" className="rounded-full p-1 hover:bg-muted" onClick={onLeave}>
+          <X className="h-4 w-4" />
+        </button>
+      </div>,
+      document.body,
+    );
+  }
 
   // Mobile, espace visible : barre compacte en bas d'écran
   if (narrow && mobileView === 'space') {
@@ -222,37 +241,7 @@ export function LiveWindow({ state, live, onOpenItem, onGoToSession, onLeave }: 
             )}
             {(tab === 'live' || (tab === 'search' && !presenter)) && (
               <div data-tour="live-content" data-help-zone="live-window:contenu" className="flex-1 overflow-auto p-4 cursor-pointer" onClick={() => current && onOpenItem(current.item.id)}>
-                {current && (
-                  <>
-                    <p className="text-xs text-muted-foreground mb-2">Présenté par {current.entry.user.name}</p>
-                    {/* Description réservée (non diffusée) : animateur et présentateurs seulement */}
-                    {presenter && <PrivateNotes sessionId={state.session.id} entryId={current.entry.id} />}
-                    {current.item.description && (
-                      <div
-                        className="prose prose-sm dark:prose-invert max-w-none text-foreground"
-                        dangerouslySetInnerHTML={{ __html: sanitizeHtml(current.item.description) }}
-                      />
-                    )}
-                    {/* Contenus de la copie (images, fichiers, liens, schémas, coordonnées) : même affichage que la fiche en mode Afficher */}
-                    {!!current.item.contents?.length && (
-                      <div className="mt-3 cursor-default" onClick={(e) => e.stopPropagation()}>
-                        <ItemContentsRead contents={current.item.contents} />
-                      </div>
-                    )}
-                    {current.children.length > 0 && (
-                      <ul className="mt-3 space-y-1 text-sm list-disc pl-5">
-                        {current.children.map((c) => <li key={c.id}>{c.title || 'Sans titre'}</li>)}
-                      </ul>
-                    )}
-                    {/* Question affichée : votes de tous, gros boutons d'issue pour l'animateur (l'API réserve l'issue à l'animateur) */}
-                    {current.item.type === 'QUESTION' && (
-                      <div data-help-zone="live-window:question" className="mt-3 cursor-default">
-                        <QuestionPanel spaceId={state.session.spaceId} itemId={current.item.id} variant="live" />
-                      </div>
-                    )}
-                    {state.myRole === 'HOST' && <PendingChildren sessionId={state.session.id} entryId={current.entry.id} live={live} />}
-                  </>
-                )}
+                <LiveCurrentContent state={state} live={live} />
               </div>
             )}
           </div>

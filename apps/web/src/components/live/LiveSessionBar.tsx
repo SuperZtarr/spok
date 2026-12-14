@@ -23,6 +23,8 @@
  * préparation (N) » / « Voir et compléter la préparation (N) », « Voir l'historique », « Rechercher » — ancien « Présenter »,
  * « Choisir les présentateurs », « Gérer les invités », « Terminer la séance », « Ouvrir / Créer / Régénérer le
  * compte-rendu », « Préparer la suite »). Les noms de panneaux ci-dessus sont les anciens noms, gardés comme clés.
+ * « Ouvrir la régie » (2026-12-13) : animateur et présentateurs, séance préparée ou en direct → LiveRegiePage (plein
+ * écran : préparation en cartes, Suivant, À l'écran, vue participant).
  * Mode préparation (2026-12-04) : séance préparée → pastille bleue (information) DANS la ligne du bandeau, à la place
  * de l'état — « Mode préparation » + message court selon le rôle (hints preparedHost / preparedPresenter /
  * preparedParticipant). Pas de ligne à part (trop de lignes dans la barre, Thomas). « Démarrer la séance » en bout de ligne.
@@ -47,6 +49,7 @@ import { AgendaPanel } from './AgendaPanel';
 import { InviteesPanel } from './InviteesPanel';
 import { ConfirmModal } from '../ConfirmModal';
 import { LIVE_LABELS, agendaLabel } from './liveLabels';
+import { regieUrl } from './participantView';
 import type { LiveSessionHandle } from '../../hooks/useLiveSession';
 
 type Panel = 'agenda' | 'timeline' | 'present' | 'presenters' | 'invitees' | null;
@@ -75,6 +78,7 @@ export function LiveSessionBar({ state, live, members, onOpenItem }: Props) {
   const { previousSession, nextSession, reportItemId } = state.session;
   const isLive = status === 'LIVE';
   const isHost = state.myRole === 'HOST';
+  const canOrganize = state.myRole !== 'PARTICIPANT';
   const canPresent = state.myRole !== 'PARTICIPANT' && isLive;
   const presenterIds = new Set(state.roles.filter((r) => r.role === 'PRESENTER').map((r) => r.userId));
   const toggle = (p: Panel) => setPanel((cur) => (cur === p ? null : p));
@@ -138,6 +142,10 @@ export function LiveSessionBar({ state, live, members, onOpenItem }: Props) {
       {canPresent && <button className={btn('present')} data-tour="live-present" onClick={() => toggle('present')}>{LIVE_LABELS.search}</button>}
       {isHost && status !== 'ENDED' && <button className={btn('presenters')} data-tour="live-presenters" onClick={() => toggle('presenters')}>{LIVE_LABELS.presenters}</button>}
       {isHost && <button className={btn('invitees')} data-tour="live-invitees" onClick={() => toggle('invitees')}>{LIVE_LABELS.invitees}</button>}
+      {/* Régie plein écran (2026-12-13) : animateur et présentateurs, séance non terminée */}
+      {canOrganize && status !== 'ENDED' && (
+        <button className={LIVE_PANEL_CLASS} data-tour="live-regie" onClick={() => navigate(regieUrl(state.session.spaceId))}>{LIVE_LABELS.openRegie}</button>
+      )}
       {isHost && status === 'PREPARED' && (
         <HelpHint text={hint('start')} className="inline-flex">
           <button className={LIVE_ACTION_CLASS} data-tour="live-start" onClick={() => run(live.start)}>{LIVE_LABELS.start}</button>

@@ -8,7 +8,9 @@
  * (permutées entre leurs places, règles agendaOrder.ts, miroir de PUT /agenda/order), séance non terminée ; un
  * participant n'a pas de poignée. Ordre affiché aussitôt (optimiste), puis celui renvoyé par l'API (diffusé à tous).
  * Tout le monde, séance non terminée : Retirer (sa ligne ; l'animateur, toutes). Les participants n'ont pas Afficher.
- * compact = version resserrée pour la fenêtre en direct.
+ * compact = version resserrée pour la fenêtre en direct. readOnly (2026-12-13, vue participant LiveParticipantPage) :
+ * la liste seule, sans aucune action. layout="cards" (2026-12-13, régie LiveRegiePage) : grandes cartes en grille
+ * (AgendaCard), mêmes droits et mêmes actions ; la carte à l'écran est cerclée d'orange (projectedRowId, agendaProgress.ts).
  * « Ajouter des éléments » (tout membre de la séance, séance non terminée, aussi quand la préparation est vide —
  * demande Thomas 2026-11-04) : AddAgendaItemsDialog ; infobulle dans live-window.help.ts (hints). Bouton bleu de la
  * famille « ajout » (ACTION_BUTTON_CLASS.add, constants/actionColors.ts — 2026-12-04).
@@ -28,7 +30,7 @@
 import { useState } from 'react';
 import { BookOpen, Eye, EyeOff, GripVertical, ListPlus, Lock, Play, X } from 'lucide-react';
 import { DndContext, PointerSensor, KeyboardSensor, closestCenter, useSensor, useSensors, type DragEndEvent } from '@dnd-kit/core';
-import { SortableContext, useSortable, verticalListSortingStrategy, sortableKeyboardCoordinates } from '@dnd-kit/sortable';
+import { SortableContext, useSortable, verticalListSortingStrategy, rectSortingStrategy, sortableKeyboardCoordinates } from '@dnd-kit/sortable';
 import { CSS } from '@dnd-kit/utilities';
 import type { LiveAgendaItem, LiveSessionState } from '@spok/shared';
 import { useAuthStore } from '../../stores/auth';
@@ -43,6 +45,8 @@ import { AgendaShareDialog } from './AgendaShareDialog';
 import { PresenterNoteDialog } from './PresenterNoteDialog';
 import { agendaShareSummary, noteShareSummary, showShareSummary } from './agendaShareSummary';
 import { CONFIDENTIAL_STYLE } from './liveStyles';
+import { AgendaCard } from './AgendaCard';
+import { projectedRowId } from './agendaProgress';
 
 /** Diffusion partielle : description réservée ou au moins un contenu non diffusé. */
 export const isPartialShare = (a: LiveAgendaItem) => a.presenterNote || !a.shareDescription || a.hiddenContentIds.length > 0;
@@ -52,9 +56,10 @@ const MAX_INDENT_LEVEL = 6;
 
 const time = (iso: string) => new Date(iso).toLocaleTimeString('fr-FR', { hour: '2-digit', minute: '2-digit' });
 
-interface Props { state: LiveSessionState; live: LiveSessionHandle; compact?: boolean }
+interface Props { state: LiveSessionState; live: LiveSessionHandle; compact?: boolean; readOnly?: boolean; layout?: 'list' | 'cards' }
 
-export function AgendaPanel({ state, live, compact }: Props) {
+export function AgendaPanel({ state, live, compact, readOnly = false, layout = 'list' }: Props) {
+  const cards = layout === 'cards';
   const userId = useAuthStore((s) => s.user?.id) ?? '';
   const [error, setError] = useState<string | null>(null);
   const [adding, setAdding] = useState(false);
@@ -65,13 +70,16 @@ export function AgendaPanel({ state, live, compact }: Props) {
   // Ordre affiché pendant l'envoi d'un déplacement (optimiste) ; null = ordre de la séance
   const [pendingOrder, setPendingOrder] = useState<string[] | null>(null);
   const isHost = state.myRole === 'HOST';
-  const canAdd = state.session.status !== 'ENDED';
+  // Lecture seule (vue participant, 2026-12-13) : ni ajout, ni retrait, ni diffusion, ni ordre
+  const canAdd = !readOnly && state.session.status !== 'ENDED';
   const canReorder = state.myRole !== 'PARTICIPANT' && canAdd;
-  const canDisplay = state.myRole !== 'PARTICIPANT' && state.session.status === 'LIVE';
+  const canDisplay = !readOnly && state.myRole !== 'PARTICIPANT' && state.session.status === 'LIVE';
   const byId = new Map(state.agenda.map((a) => [a.id, a]));
   const agenda = pendingOrder && pendingOrder.every((id) => byId.has(id)) && pendingOrder.length === state.agenda.length
     ? pendingOrder.map((id) => byId.get(id)!)
     : state.agenda;
+  // Ligne à l'écran (régie : carte cerclée d'orange)
+  const projectedId = projectedRowId(state.agenda, state.current);
   // Colonne de vignettes seulement si au moins une ligne en a une (titres alignés entre eux)
   const anyThumbnail = agenda.some((a) => a.thumbnailUrl);
   const sensors = useSensors(
@@ -120,7 +128,29 @@ export function AgendaPanel({ state, live, compact }: Props) {
       {addButton && <div className="mb-1">{addButton}</div>}
       {error && <p className="text-xs text-red-600 mb-1">{error}</p>}
       <DndContext sensors={sensors} collisionDetection={closestCenter} onDragEnd={onDragEnd}>
-        <SortableContext items={agenda.map((a) => a.id)} strategy={verticalListSortingStrategy}>
+        <SortableContext items={agenda.map((a) => a.id)} strategy={cards ? rectSortingStrategy : verticalListSortingStrategy}>
+          {cards ? (
+            <ol className="grid grid-cols-[repeat(auto-fill,minmax(13rem,1fr))] gap-3">
+              {agenda.map((a, i) => (
+                <AgendaCard
+                  key={a.id}
+                  row={a}
+                  index={i}
+                  partial={isPartialShare(a)}
+                  projected={a.id === projectedId}
+                  shareSummary={a.presenterNote ? noteShareSummary(a) : showShareSummary(a, agenda) ? `Diffuse : ${agendaShareSummary(a)}` : null}
+                  draggable={canReorder && canDragRow(a, userId, isHost)}
+                  canRemove={canAdd && (isHost || a.presenter.id === userId)}
+                  canDisplay={canDisplay}
+                  canShare={canAdd && (isHost || a.presenter.id === userId)}
+                  onRemove={() => run(() => live.removeFromAgenda(a.id))}
+                  onDisplay={() => run(() => live.displayAgenda(a.id))}
+                  onShare={() => setSharing(a)}
+                  onView={() => setViewing(a)}
+                />
+              ))}
+            </ol>
+          ) : (
           <ol className={`divide-y divide-border text-sm overflow-auto ${compact ? 'max-h-full' : 'max-h-96'}`}>
             {agenda.map((a, i) => (
               <AgendaRow
@@ -141,6 +171,7 @@ export function AgendaPanel({ state, live, compact }: Props) {
               />
             ))}
           </ol>
+          )}
         </SortableContext>
       </DndContext>
       {viewing && <PresenterNoteDialog sessionId={state.session.id} row={viewing} onClose={() => setViewing(null)} />}

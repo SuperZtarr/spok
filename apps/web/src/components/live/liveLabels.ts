@@ -22,6 +22,15 @@ export const LIVE_LABELS = {
   regenerate: 'Régénérer le compte-rendu',
   suite: 'Préparer la suite',
   current: 'En cours',
+  // Vue participant dans un autre onglet, à caster sur une TV (2026-12-13)
+  participantView: 'Vue participant',
+  openParticipantView: 'Ouvrir la vue participant dans un nouvel onglet (à caster sur un écran)',
+  // Préparation de la vue participant : consultation seule
+  agendaPreview: 'Préparation',
+  // Régie (2026-12-13) : page de pilotage de l'animateur et des présentateurs
+  openRegie: 'Ouvrir la régie',
+  next: 'Suivant',
+  onScreen: 'À l\'écran',
 } as const;
 
 /** Libellé du bouton de la préparation : l'animateur et les présentateurs l'organisent, un participant la consulte et la complète. */

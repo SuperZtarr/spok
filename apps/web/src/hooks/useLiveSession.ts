@@ -142,8 +142,11 @@ export function useLiveSession(spaceId: string | undefined, options: { stream?: 
       setAgenda(agenda);
       return agenda;
     },
+    /** Renvoie la préparation à jour (l'appelant y retrouve les lignes créées : fenêtre Diffuser, 2026-12-13). */
     addToAgendaBulk: async (items: Array<{ sourceItemId: string; includeChildren?: boolean }>, sourceSpaceId?: string, presenterNote = false) => {
-      setAgenda(await liveSessionsApi.addToAgendaBulk(sessionId!, items, sourceSpaceId, presenterNote, lockAllOnAdd()));
+      const agenda = await liveSessionsApi.addToAgendaBulk(sessionId!, items, sourceSpaceId, presenterNote, lockAllOnAdd());
+      setAgenda(agenda);
+      return agenda;
     },
     removeFromAgenda: async (agendaId: string) => { setAgenda(await liveSessionsApi.removeFromAgenda(sessionId!, agendaId)); },
     reorderAgenda: async (ids: string[]) => { setAgenda(await liveSessionsApi.reorderAgenda(sessionId!, ids)); },

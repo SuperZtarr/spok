@@ -73,7 +73,7 @@
  */
 import { FastifyPluginAsync, FastifyReply, FastifyRequest } from 'fastify';
 import { z } from 'zod';
-import { ALL_CONTENTS_HIDDEN, QUESTION_STATUS, isContentHidden } from '@spok/shared';
+import { ALL_CONTENTS_HIDDEN, QUESTION_STATUS, isContentHidden, visibleAgenda } from '@spok/shared';
 import type { LiveAgendaItem, LiveAgendaSource, LivePresenterNote, LiveEvent, LiveSessionEntry, LiveSessionOngoing, LiveSessionState, LiveUser } from '@spok/shared';
 import { checkSpaceAccess } from './items.js';
 import { isAdminModeActive } from './communities.js';
@@ -212,18 +212,7 @@ async function resolveParentRows(prisma: any, userId: string, parentSpaceId: str
   return { rows };
 }
 
-/** Qui regarde la préparation : animateur, présentateur (rôle sans être l'animateur) ou participant. */
-type AgendaViewer = { userId: string; isHost: boolean; hasRole: boolean };
-
-/** Préparation visible : toutes les lignes pour l'animateur/les présentateurs ; pour les participants, celles déjà
- *  présentées et celles qu'ils ont ajoutées (demande Thomas 2026-11-04). Vignette (URL d'un fichier de l'espace source,
- *  que les autres n'ont pas forcément le droit de voir) : animateur = toutes ; présentateur = celles de SES lignes ;
- *  participant = aucune. */
-const visibleAgenda = (agenda: LiveAgendaItem[], viewer: AgendaViewer) => {
-  if (viewer.isHost) return agenda;
-  if (viewer.hasRole) return agenda.map((a) => (a.presenter?.id === viewer.userId ? a : { ...a, thumbnailUrl: null, sharedContentKinds: [] }));
-  return agenda.filter((a) => a.presentedAt || a.presenter?.id === viewer.userId).map((a) => ({ ...a, thumbnailUrl: null, sharedContentKinds: [] }));
-};
+/* visibleAgenda (préparation selon qui regarde) : @spok/shared, partagée avec la vue participant du web (2026-12-13). */
 
 type SourceThumb = { contents: { id?: string; kind: string; url: string | null }[] };
 

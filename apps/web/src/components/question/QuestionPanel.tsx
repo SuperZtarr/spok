@@ -12,7 +12,8 @@
  * facultative, Clore sans conclusion, Arbitrer autrement ; close : bandeau « réponse du groupe / arbitrée par X »,
  * précision, Rouvrir). En séance, pas d'étapes : gros boutons de réponse dans « Conclure ».
  * Props : spaceId / itemId (la question — en séance, la copie verrouillée), variant ('sheet' | 'live').
- * Droits : ceux calculés par l'API dans QuestionView (canVote, canDecide, canEditOptions) — rien n'est recalculé ici.
+ * Droits : ceux calculés par l'API dans QuestionView (canVote, canDecide, canEditOptions) — rien n'est recalculé ici,
+ * sauf participantPreview (vue participant d'une séance, 2026-12-13) qui retire canDecide et canEditOptions.
  * Les votes ne tranchent jamais : l'option en tête est seulement mise en avant (badge « Unanimité » si tous les votants,
  * au moins deux, l'ont choisie — unanimousOptionIds de l'API) ; l'issue se note par les boutons
  * (canDecide). Textes : fiche d'aide 'question' (components/help/question.help.ts), jamais en dur.
@@ -40,6 +41,8 @@ interface Props {
   spaceId: string;
   itemId: string;
   variant?: 'sheet' | 'live';
+  /** Vue participant d'une séance (2026-12-13) : ni issue ni options, même pour l'animateur */
+  participantPreview?: boolean;
 }
 
 const noSubmit = (e: KeyboardEvent<HTMLInputElement>, action?: () => void) => {
@@ -47,14 +50,16 @@ const noSubmit = (e: KeyboardEvent<HTMLInputElement>, action?: () => void) => {
 };
 const errorText = (e: unknown) => (e instanceof Error ? e.message : e ? String(e) : null);
 
-export function QuestionPanel({ spaceId, itemId, variant = 'sheet' }: Props) {
-  const { question, isLoading, vote, setOutcome, saveOptions } = useQuestion(spaceId, itemId);
+export function QuestionPanel({ spaceId, itemId, variant = 'sheet', participantPreview = false }: Props) {
+  const { question: apiQuestion, isLoading, vote, setOutcome, saveOptions } = useQuestion(spaceId, itemId);
   const { data: refData } = useReferentiels(spaceId);
   const statuses = refData?.referentiels?.statuses ?? DEFAULT_STATUSES;
   const statusLabel = (id: string) => statuses.find((s) => s.id === id)?.label ?? DEFAULT_STATUSES.find((s) => s.id === id)?.label ?? id;
   const live = variant === 'live';
 
-  if (isLoading || !question) return null;
+  if (isLoading || !apiQuestion) return null;
+  // Vue participant : les droits de l'API sont ramenés à ceux d'un participant (voter seulement)
+  const question = participantPreview ? { ...apiQuestion, canDecide: false, canEditOptions: false } : apiQuestion;
   const error = errorText(vote.error ?? setOutcome.error ?? saveOptions.error);
   // Fiche : étapes nommées et numérotées dans l'ordre d'usage (réponses possibles → votes → issue, 2026-11-11)
   const editOptions = !live && question.canEditOptions;

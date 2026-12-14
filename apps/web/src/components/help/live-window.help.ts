@@ -15,7 +15,12 @@
    l'élément suivant (2026-12-05) : hint noteSharedContents (AgendaShareDialog), élément diffusion, annonce.
    « Tout verrouiller » à l'ajout et diffusion pièce par pièce en direct (2026-12-06) : hints lockAll (LockAllToggle),
    publishPiece et publishAll (PrivateNotes), élément diffusion, annonce sans date live-lock-all.
-   Zones confidentielles en rouge clair (2026-12-05) : couleur lue dans CONFIDENTIAL_STYLE (élément diffusion), sans annonce. */
+   Zones confidentielles en rouge clair (2026-12-05) : couleur lue dans CONFIDENTIAL_STYLE (élément diffusion), sans annonce.
+   « Choisir ce qui est diffusé » étendu à tous les ajouts (2026-12-13 : arbre à cocher, menu et fiche d'un élément ;
+   réglage mémorisé, chooseShare.ts) : hint addAgendaVersions, élément diffusion, annonce sans date live-choose-share-all.
+   Vue participant dans un nouvel onglet, à caster sur une TV (2026-12-13, LiveParticipantPage) : élément participant
+   et son annonce : déplacés dans la fiche de la régie (pages/help/live-regie.help.ts) le même jour. Régie (2026-12-13) :
+   pour l'animateur et les présentateurs, la fenêtre devient une pastille (élément pastille, zone live-window:pastille). */
 import type { HelpEntry } from '../../help/types';
 import { elementTourSteps, helpFromElements, type HelpElements } from '../../help/elements';
 import { LIVE_LABELS } from '../live/liveLabels';
@@ -54,11 +59,17 @@ const elements: HelpElements = {
       date: '2026-12-04',
     }],
   },
+  pastille: {
+    title: 'Pastille En direct',
+    short: 'Animateur et présentateurs : la séance en cours, et la régie.',
+    text: `Pour l'animateur et les présentateurs, la séance en direct tient dans une pastille en bas à droite, sur toutes les pages : l'élément à l'écran et « ${LIVE_LABELS.openRegie} », qui ouvre la régie en plein écran (préparation en cartes, « ${LIVE_LABELS.next} », ce que voit la salle, vue participant). × quitte le direct sur cet onglet. Les participants gardent la fenêtre décrite ici.`,
+    side: 'left',
+  },
   diffusion: {
     title: 'Diffuser ou réserver',
     short: 'Réservez la description, choisissez les contenus partagés.',
     text: `L'œil d'une ligne de la préparation (son auteur ou l'animateur) règle ce qui sera diffusé quand elle sera affichée : la description et chaque contenu (images, fichiers, liens…). Ce qui est décoché n'est pas copié dans l'espace de la séance : aucun participant ne peut le lire, ni dans la fenêtre, ni dans la fiche. Œil barré = diffusion partielle. Ce qui est confidentiel (réservé au présentateur) est en ${CONFIDENTIAL_STYLE.colorName}. Ce qui est réservé de l'élément affiché reste sous vos yeux, dans un encadré « Réservé au présentateur » : la description et chaque contenu ont leur bouton « Diffuser », qui les publie aussitôt à tous, et « Tout diffuser » publie le reste. Par défaut, tout est diffusé — sauf si « Tout verrouiller » est coché dans la fenêtre d'ajout (réglage mémorisé) : les éléments ajoutés n'en diffusent alors rien tant que vous ne publiez pas en direct ; un élément affiché depuis « Rechercher » diffuse tout, comme les sous-éléments révélés. Une « note du présentateur » (cadenas, ligne en ${CONFIDENTIAL_STYLE.colorName}, réglée à l'ajout ou dans l'œil) n'est jamais affichée :`
-      + ' son contenu vous apparaît dans cet encadré quand vous affichez l\'élément qui la suit ; dans son œil, vous pouvez cocher des contenus de la note (une image) montrés aux participants avec cet élément, le texte restant pour vous. Un même élément peut avoir plusieurs versions (« Ajouter une version »), chacune avec sa diffusion, résumée sous son titre (« Diffuse : … »). Les lignes sont en retrait sous leur élément parent.',
+      + ' son contenu vous apparaît dans cet encadré quand vous affichez l\'élément qui la suit ; dans son œil, vous pouvez cocher des contenus de la note (une image) montrés aux participants avec cet élément, le texte restant pour vous. Avec « Choisir ce qui est diffusé » (coché par défaut, réglage mémorisé), la fenêtre « Diffuser » s\'ouvre après chaque ajout — recherche, éléments cochés, menu ou fiche d\'un élément, sous-éléments compris — sur chaque ligne ajoutée, l\'une après l\'autre (« Passer » garde le réglage, « Tout passer » arrête). Un même élément peut avoir plusieurs versions (« Ajouter une version »), chacune avec sa diffusion, résumée sous son titre (« Diffuse : … »). Les lignes sont en retrait sous leur élément parent.',
     target: '[data-tour="live-agenda-share"]',
     side: 'left',
     changes: [{
@@ -71,6 +82,11 @@ const elements: HelpElements = {
       kind: 'evolution',
       text: 'Séances : « Tout verrouiller » ajoute les éléments à la préparation sans rien en diffuser ; en direct, vous publiez au fil de la présentation leur description et chacune de leurs images ou contenus.',
       date: '2026-12-06',
+    }, {
+      id: 'live-choose-share-all',
+      kind: 'evolution',
+      text: 'Séances : « Choisir ce qui est diffusé » vaut maintenant pour tous les ajouts à la préparation — éléments cochés, menu ou fiche d\'un élément, sous-éléments compris : la fenêtre « Diffuser » s\'ouvre sur chaque ligne ajoutée, l\'une après l\'autre.',
+      date: '2026-12-14',
     }, {
       id: 'live-note-shared-contents',
       kind: 'evolution',
@@ -107,7 +123,7 @@ export const help: HelpEntry = {
     sessionDate:'Date prévue de la séance : elle donne son nom (« Séance AAAA-MM-JJ », suivi de (2) si ce nom existe déjà). Vous pourrez renommer l\'espace de séance ensuite.',
     addAgendaItems: 'Ajouter des éléments : cherchez dans cet espace, la communauté ou tous vos espaces. Ils s\'ajoutent à la fin de la préparation, avec vous comme présentateur. Rien n\'est copié avant l\'affichage ; vous retirez vos lignes avec ×.',
     addAgendaSearch: 'Cherchez un élément, en choisissant où chercher. « Ajouter » le place aussitôt à la fin de la préparation (sans ses sous-éléments) et vous en êtes le présentateur ; « Ajouter une version » ajoute de nouveau un élément déjà présent, juste après lui. Rien n\'est copié avant son affichage en séance.',
-    addAgendaVersions: 'Après chaque ajout, choisissez ce que cette ligne diffusera (description, chaque image ou contenu). Pour présenter un même élément en plusieurs fois — une image, puis une autre, puis la description — ajoutez-le plusieurs fois avec « Ajouter une version » et cochez à chaque fois ce que la version montre.',
+    addAgendaVersions: 'Après chaque ajout — ici, par le menu ou la fiche d\'un élément —, choisissez ce que chaque ligne ajoutée diffusera (description, chaque image ou contenu), l\'une après l\'autre. Réglage mémorisé. Pour présenter un même élément en plusieurs fois — une image, puis une autre, puis la description — ajoutez-le plusieurs fois avec « Ajouter une version » et cochez à chaque fois ce que la version montre.',
     addAgendaPresenterNote: 'Pour un item d\'introduction qui vous guide : il reste à sa place dans la préparation mais n\'est jamais affiché ni copié. Quand vous affichez l\'élément qui le suit, son contenu apparaît pour vous dans l\'encadré « Réservé au présentateur » ; « Voir » l\'ouvre à tout moment. Seuls l\'animateur et vous le voyez.',
     publishPiece: 'Publier maintenant : ajouté à l\'élément affiché, tous les participants le voient aussitôt.',
     publishAll: 'Publier tout ce qui reste réservé de l\'élément affiché (description et contenus) ; une confirmation est demandée.',

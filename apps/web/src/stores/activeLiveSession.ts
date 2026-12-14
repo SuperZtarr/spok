@@ -7,6 +7,8 @@
  * LiveSessionHost (setInfo ; clear sur 403/404 ou « Quitter le direct »). Lire hors React via getState().
  * pendingAdd : question « ajouter aussi les sous-éléments ? » en attente (posée par requestAddToAgenda,
  * affichée par LiveSessionHost via AddChildrenDialog) — non persistée.
+ * shareQueue (2026-12-13) : lignes de préparation venant d'être ajoutées dont on choisit la diffusion (posée par
+ * queueShareOfNewRows, components/live/chooseShare.ts ; affichée par LiveSessionHost via AgendaShareQueue) — non persistée.
  */
 import { create } from 'zustand';
 import { persist } from 'zustand/middleware';
@@ -23,9 +25,11 @@ interface ActiveLiveSessionState {
   spaceId: string | null;
   info: ActiveLiveInfo | null;
   pendingAdd: { itemId: string; count: number } | null;
+  shareQueue: { sessionId: string; rowIds: string[] } | null;
   setActive: (spaceId: string) => void;
   setInfo: (info: ActiveLiveInfo | null) => void;
   setPendingAdd: (pending: { itemId: string; count: number } | null) => void;
+  setShareQueue: (queue: { sessionId: string; rowIds: string[] } | null) => void;
   clear: () => void;
 }
 
@@ -35,10 +39,12 @@ export const useActiveLiveSessionStore = create<ActiveLiveSessionState>()(
       spaceId: null,
       info: null,
       pendingAdd: null,
+      shareQueue: null,
       setActive: (spaceId) => { if (get().spaceId !== spaceId) set({ spaceId, info: null }); },
       setInfo: (info) => set({ info }),
       setPendingAdd: (pendingAdd) => set({ pendingAdd }),
-      clear: () => set({ spaceId: null, info: null, pendingAdd: null }),
+      setShareQueue: (shareQueue) => set({ shareQueue }),
+      clear: () => set({ spaceId: null, info: null, pendingAdd: null, shareQueue: null }),
     }),
     { name: 'spok.activeLiveSession', partialize: (s) => ({ spaceId: s.spaceId }) },
   ),

@@ -11,6 +11,7 @@
  * ligne (plusieurs versions d'un même item, chacune avec son réglage — 2026-12-05).
  * presenterNote (2026-12-05) : ligne « Note du présentateur » — jamais affichée ; LivePrivateNotes.notes = notes qui
  * précèdent la ligne affichée (animateur et auteur de la note seulement).
+ * visibleAgenda (2026-12-13) : préparation selon qui regarde, partagée par l'API et la vue participant du web.
  */
 import type { Item } from './item.js';
 
@@ -94,6 +95,22 @@ export interface LiveAgendaSource {
 export const ALL_CONTENTS_HIDDEN = '*';
 export const isContentHidden = (hiddenContentIds: readonly string[], contentId: string) =>
   hiddenContentIds.includes(ALL_CONTENTS_HIDDEN) || hiddenContentIds.includes(contentId);
+
+/** Qui regarde la préparation (visibleAgenda) : userId null = participant qui n'a rien ajouté (vue participant,
+ *  2026-12-13 : l'animateur voit dans un autre onglet ce que voit la salle). */
+export interface LiveAgendaViewer { userId: string | null; isHost: boolean; hasRole: boolean }
+
+/** Préparation visible — UNE règle pour l'API (état, flux) et la vue participant du web : toutes les lignes pour
+ *  l'animateur/les présentateurs ; pour les participants, celles déjà présentées et celles qu'ils ont ajoutées
+ *  (demande Thomas 2026-11-04). Vignette (URL d'un fichier de l'espace source, que les autres n'ont pas forcément le
+ *  droit de voir) : animateur = toutes ; présentateur = celles de SES lignes ; participant = aucune. */
+export function visibleAgenda(agenda: LiveAgendaItem[], viewer: LiveAgendaViewer): LiveAgendaItem[] {
+  if (viewer.isHost) return agenda;
+  if (viewer.hasRole) return agenda.map((a) => (a.presenter?.id === viewer.userId ? a : { ...a, thumbnailUrl: null, sharedContentKinds: [] }));
+  return agenda
+    .filter((a) => a.presentedAt || (viewer.userId !== null && a.presenter?.id === viewer.userId))
+    .map((a) => ({ ...a, thumbnailUrl: null, sharedContentKinds: [] }));
+}
 
 /** Ce qui est réservé de l'élément affiché (animateur / présentateurs) : description et contenus de la source non
  *  diffusés (2026-12-06 : chacun publiable en direct), et notes du présentateur qui le précèdent. */
