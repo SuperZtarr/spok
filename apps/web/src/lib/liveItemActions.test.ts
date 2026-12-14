@@ -4,7 +4,7 @@ import { describe, it, expect, vi } from 'vitest'
 
 const api = vi.hoisted(() => ({ addToAgenda: vi.fn(async () => []), display: vi.fn(), sourceChildren: vi.fn() }))
 vi.mock('./api', () => ({ liveSessionsApi: api }))
-vi.mock('./queryClient', () => ({ queryClient: { setQueryData: vi.fn() } }))
+vi.mock('./queryClient', () => ({ queryClient: { setQueryData: vi.fn(), getQueryData: vi.fn() } }))
 
 import { buildLiveItemActions, requestAddToAgenda } from './liveItemActions'
 import { useActiveLiveSessionStore } from '../stores/activeLiveSession'
