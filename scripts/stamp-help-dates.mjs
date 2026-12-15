@@ -7,7 +7,7 @@
  *   node scripts/stamp-help-dates.mjs                     liste les annonces sans date, sans rien modifier
  *   node scripts/stamp-help-dates.mjs <fichiers du lot>   date celles de ces fichiers avec la date du jour
  * Ne dater que les fichiers du lot : une annonce du travail en cours d'une autre session recevrait une date trop ancienne.
- * Une date déjà posée n'est jamais modifiée. Sans dépendance ; stampChangeDates et undatedChanges sont testés par
+ * Date du jour = date locale de la machine (pas UTC). Une date déjà posée n'est jamais modifiée. Sans dépendance ; stampChangeDates et undatedChanges sont testés par
  * apps/web/src/help/stampHelpDates.test.ts.
  */
 import { readdirSync, readFileSync, statSync, writeFileSync } from 'node:fs';
@@ -124,7 +124,9 @@ function main() {
     console.log(found.length ? `Annonces sans date :\n${found.join('\n')}` : 'Aucune annonce sans date.');
     return;
   }
-  const today = new Date().toISOString().slice(0, 10);
+  // Date LOCALE : toISOString() est en UTC et donnait la veille entre minuit et 1-2 h (MEP du 2026-12-10)
+  const now = new Date();
+  const today = `${now.getFullYear()}-${String(now.getMonth() + 1).padStart(2, '0')}-${String(now.getDate()).padStart(2, '0')}`;
   for (const file of files) {
     const source = readFileSync(file, 'utf8');
     const stamped = stampChangeDates(source, today);

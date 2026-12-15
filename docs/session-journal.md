@@ -16,6 +16,15 @@
 
 ## EN COURS
 
+- 2026-12-16 — MEP : 4 commits (historique : modification d'élément = champs changés seulement, lot 1/3 — lots 2 et 3 sur accord de Thomas ; copies de séance modifiables en mode admin — item-process, item-question, question.ts, SpacePage, businessRules commités bloc par bloc, sans l'invitation ni les places multiples ; fenêtre en direct sans onglet Rechercher ; script stamp-help-dates : date locale). GARDÉS : « Déplacer ou dupliquer » + reste Déplacer du 404 ; « exemplaires » du Process ; questions / notifications.
+- 2026-12-15 — Volumétrie, lot 1 (historique compacté) : inscrit PRÊT POUR MEP, NON COMMITÉ. Mesure prod : base 397 Mo, 96 Mo d'historique dus à « Plan appartement » (image base64), ~200 Mo d'espace mort (item_views, contributions, audit_logs).
+
+- 2026-12-15 — Copies de séance modifiables en mode admin : inscrit PRÊT POUR MEP, NON COMMITÉ.
+
+- 2026-12-15 — Nettoyage LiveWindow (Rechercher retiré) : inscrit PRÊT POUR MEP, NON COMMITÉ.
+
+- 2026-12-15 — Spec principale « Séances de présentation en direct » cmv27if320005f3dmsfyejatp réécrite (to_validate) : images pleine largeur, régie / pastille / vue participant, « Choisir ce qui est diffusé » pour tous les ajouts. Pas de code.
+
 - 2026-12-15 — MEP : 2 commits séance (images diffusées sur toute la largeur ; régie : images des cartes + encadré réservé toujours visible, annonce live-regie-card-images datée 2026-12-15 ; businessRules : règle live-session-regie seulement). GARDÉS : « Déplacer ou dupliquer » + reste Déplacer du 404 ; « exemplaires » du Process ; questions / notifications.
 - 2026-12-15 — Régie : images des cartes estompées si non diffusées, encadré réservé (Diffuser) visible quel que soit l'onglet : inscrit PRÊT POUR MEP, NON COMMITÉ.
 
