@@ -37,6 +37,11 @@ describe('splitDescriptionSections', () => {
     expect(sections.map((s) => s.title)).toEqual(['6. Encombrement & Port d\'Objets', '<b> A'])
   })
 
+  it('titre : code numérique hors Unicode laissé tel quel, sans lever', () => {
+    const { sections } = splitDescriptionSections('<h2>A &#99999999; B &#xD800; C</h2>')
+    expect(sections.map((s) => s.title)).toEqual(['A &#99999999; B &#xD800; C'])
+  })
+
   it('« Éclater » proposé dès qu\'un H1, H2 ou H3 est présent', () => {
     expect(hasDescriptionHeadings('<p>x</p><h3>t</h3>')).toBe(true)
     expect(hasDescriptionHeadings('<h1>t</h1>')).toBe(true)

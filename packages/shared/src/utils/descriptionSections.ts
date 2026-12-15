@@ -51,7 +51,8 @@ function headingText(html: string): string {
     .replace(/&(#x[0-9a-f]+|#\d+|[a-z]+);/gi, (all, code: string) => {
       if (code[0] !== '#') return NAMED_ENTITIES[code.toLowerCase()] ?? all;
       const n = code[1] === 'x' || code[1] === 'X' ? parseInt(code.slice(2), 16) : parseInt(code.slice(1), 10);
-      return Number.isFinite(n) ? String.fromCodePoint(n) : all;
+      // Hors plage Unicode ou demi-paire : fromCodePoint lèverait (titre « &#99999999; » → Éclater en 500) — code laissé tel quel
+      return Number.isFinite(n) && n > 0 && n <= 0x10ffff && (n < 0xd800 || n > 0xdfff) ? String.fromCodePoint(n) : all;
     })
     .trim();
 }
