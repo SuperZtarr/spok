@@ -6,6 +6,10 @@
  * L'audit sert aussi de sauvegarde : serialize*ForAudit doit capturer tout ce que *RestoreData recrée.
  * Restauration : restoredItemSpaceId (espace d'un élément quand l'entrée a perdu spaceId, FK SetNull) et
  * orderBatchForRestore (parents avant enfants dans un lot) — 2026-12-05.
+ * Modification d'un élément (UPDATE Item avec before et after) : seuls les champs changés sont gardés
+ * (compactItemUpdate, décision Thomas 2026-12-15 — une description de 225 Ko recopiée à chaque changement de statut
+ * a pesé 96 Mo en prod). Le titre reste dans after seul, pour l'affichage ; la restauration ne relit que before,
+ * donc ne touche que les champs réellement changés. CREATE / DELETE gardent la fiche entière (recréation).
  */
 import type { PrismaClient, Prisma } from '@spok/database';
 import type { AuditAction, AuditEntity } from '@spok/shared';
@@ -26,8 +30,35 @@ export interface AuditLogData {
   };
 }
 
+/** Champs jamais gardés dans une modification compactée : changent à chaque écriture, sans valeur de restauration */
+const COMPACT_IGNORED = new Set(['updatedAt']);
+
+const sameAuditValue = (a: unknown, b: unknown) =>
+  JSON.stringify(a instanceof Date ? a.toISOString() : a ?? null) === JSON.stringify(b instanceof Date ? b.toISOString() : b ?? null);
+
+/**
+ * Modification d'un élément réduite aux champs changés : before et after ne portent que ce qui diffère
+ * (champ présent d'un seul côté = changé), after garde en plus le titre pour l'affichage. Pur, testé ;
+ * réutilisé par le script d'allègement de l'historique existant.
+ */
+export function compactItemUpdate(changes: { before: Record<string, unknown>; after: Record<string, unknown> }) {
+  const before: Record<string, unknown> = {};
+  const after: Record<string, unknown> = {};
+  for (const key of new Set([...Object.keys(changes.before), ...Object.keys(changes.after)])) {
+    if (COMPACT_IGNORED.has(key) || sameAuditValue(changes.before[key], changes.after[key])) continue;
+    if (key in changes.before) before[key] = changes.before[key];
+    if (key in changes.after) after[key] = changes.after[key];
+  }
+  if (!('title' in after) && 'title' in changes.after) after.title = changes.after.title;
+  return { before, after };
+}
+
 function toAuditRow(data: AuditLogData) {
   const ctx = getRequestContext();
+  const { before, after } = data.changes;
+  const changes = data.action === 'UPDATE' && data.entity === 'Item' && before && after
+    ? { ...data.changes, ...compactItemUpdate({ before, after }) }
+    : data.changes;
   return {
     action: data.action,
     entity: data.entity,
@@ -35,7 +66,7 @@ function toAuditRow(data: AuditLogData) {
     spaceId: data.spaceId,
     batchId: data.batchId || null,
     userId: data.userId,
-    changes: (ctx ? { ...data.changes, source: { via: ctx.via, tokenId: ctx.tokenId, tokenName: ctx.tokenName } } : data.changes) as any,
+    changes: (ctx ? { ...changes, source: { via: ctx.via, tokenId: ctx.tokenId, tokenName: ctx.tokenName } } : changes) as any,
   };
 }
 

@@ -920,6 +920,13 @@ export const PAGE_BUSINESS_RULES: PageBusinessRule[] = [
     location: 'apps/api/src/routes/auditLogs.ts, apps/web/src/App.tsx, apps/web/src/pages/SpaceToolbar.tsx, apps/web/src/components/ui/ViewToolbar.tsx',
   },
   {
+    id: 'audit-update-changed-fields',
+    page: "Historique d'un espace, historique de la fiche, Journaux d'audit",
+    trigger: "Modification d'un élément (fiche, décalage en cascade, issue d'une question…)",
+    effect: "L'entrée d'historique ne garde que les champs changés (avant / après), plus le titre côté après pour l'affichage ; updatedAt n'est jamais gardé. Restaurer une modification ne rétablit donc que ces champs. Création et suppression gardent la fiche entière (recréation). Décision Thomas 2026-12-15 : une description avec image intégrée recopiée à chaque changement de statut avait pesé 96 Mo en prod",
+    location: 'apps/api/src/utils/audit.ts (compactItemUpdate, appliqué dans toAuditRow)',
+  },
+  {
     id: 'item-history-members',
     page: "Fiche d'un élément (ItemEditModal), section Historique",
     trigger: "Déplier « Historique » en bas de la fiche",
