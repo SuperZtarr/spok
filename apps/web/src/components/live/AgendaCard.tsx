@@ -4,6 +4,8 @@
  * Même contenu et mêmes droits que la ligne de liste (AgendaRow d'AgendaPanel, qui calcule tout) : vignette en grand,
  * titre, espace source · présentateur · « présenté à », résumé de diffusion, note du présentateur en rouge clair
  * (CONFIDENTIAL_STYLE). Sous-éléments : « ↳ » devant le titre, autant que de niveaux (plafonné à 3).
+ * Clic sur la carte hors boutons (2026-12-13) : onSelect — la régie montre son aperçu ; carte choisie cerclée du
+ * jeton primary (l'orange reste à la carte projetée).
  * Actions : poignée de déplacement (draggable), « Projeter » (orange séance en direct, LIVE_ACTION_CLASS), œil
  * « Diffuser », « Voir » (note), retrait. Carte projetée : cadre orange et pastille « À l'écran ».
  * Ne pas y mettre de règle de droits : elles arrivent par les props.
@@ -19,18 +21,21 @@ const time = (iso: string) => new Date(iso).toLocaleTimeString('fr-FR', { hour: 
 export interface AgendaCardProps {
   row: LiveAgendaItem; index: number;
   shareSummary: string | null; partial: boolean; projected: boolean;
+  /** Régie : carte choisie (onglet Aperçu) ; onSelect = clic sur la carte hors boutons */
+  selected?: boolean; onSelect?: () => void;
   draggable: boolean; canRemove: boolean; canDisplay: boolean; canShare: boolean;
   onRemove: () => void; onDisplay: () => void; onShare: () => void; onView: () => void;
 }
 
-export function AgendaCard({ row: a, index, shareSummary, partial, projected, draggable, canRemove, canDisplay, canShare, onRemove, onDisplay, onShare, onView }: AgendaCardProps) {
+export function AgendaCard({ row: a, index, shareSummary, partial, projected, selected, onSelect, draggable, canRemove, canDisplay, canShare, onRemove, onDisplay, onShare, onView }: AgendaCardProps) {
   const note = a.presenterNote;
   const { attributes, listeners, setNodeRef, setActivatorNodeRef, transform, transition, isDragging } = useSortable({ id: a.id, disabled: !draggable });
   const style = { transform: CSS.Transform.toString(transform), transition };
-  const frame = projected ? 'border-orange-500 ring-2 ring-orange-500' : 'border-border';
+  const frame = projected ? 'border-orange-500 ring-2 ring-orange-500' : selected ? 'border-primary ring-2 ring-primary/50' : 'border-border';
   return (
-    <li ref={setNodeRef} style={style} data-testid="agenda-card"
-      className={`relative flex flex-col overflow-hidden rounded-lg border ${frame} ${note ? CONFIDENTIAL_STYLE.row : 'bg-background'} ${a.presentedAt && !projected ? 'opacity-60' : ''} ${isDragging ? 'z-10 shadow-lg' : ''}`}>
+    <li ref={setNodeRef} style={style} data-testid="agenda-card" aria-selected={selected}
+      onClick={(e) => { if (onSelect && !(e.target as HTMLElement).closest('button')) onSelect(); }}
+      className={`relative flex flex-col overflow-hidden rounded-lg border ${frame} ${onSelect ? 'cursor-pointer' : ''} ${note ? CONFIDENTIAL_STYLE.row : 'bg-background'} ${a.presentedAt && !projected ? 'opacity-60' : ''} ${isDragging ? 'z-10 shadow-lg' : ''}`}>
       <div className="relative flex h-32 items-center justify-center bg-muted/40">
         {a.thumbnailUrl
           ? <img src={a.thumbnailUrl} alt="" loading="lazy" className="h-full w-full object-cover" />

@@ -5,8 +5,10 @@
  * registre ITEM_CONTENT_KIND_DEFS (@spok/shared) — ne pas recopier de libellés ici.
  * showShareSummary : résumé affiché si la diffusion est partielle ou si l'item a plusieurs lignes ; jamais pour une note.
  * noteShareSummary : pour une note du présentateur, les contenus montrés avec l'élément suivant (sharedContentKinds).
+ * contentShare / descriptionShared (2026-12-13, onglet « Contenus » de la régie) : sort d'un contenu ou de la
+ * description de l'élément source — diffusé, réservé, ou (note) montré avec l'élément suivant.
  */
-import { ITEM_CONTENT_KIND_DEFS, type LiveAgendaItem } from '@spok/shared';
+import { ITEM_CONTENT_KIND_DEFS, isContentHidden, type LiveAgendaItem } from '@spok/shared';
 
 type Row = Pick<LiveAgendaItem, 'shareDescription' | 'hiddenContentIds' | 'sharedContentKinds' | 'presenterNote' | 'sourceItemId'>;
 
@@ -34,3 +36,15 @@ export function noteShareSummary(a: Pick<LiveAgendaItem, 'presenterNote' | 'shar
 /** Résumé utile : diffusion partielle, ou plusieurs lignes du même item (versions). */
 export const showShareSummary = (a: Row, all: Row[]) =>
   !a.presenterNote && (!a.shareDescription || a.hiddenContentIds.length > 0 || all.filter((b) => b.sourceItemId === a.sourceItemId).length > 1);
+
+type ShareRow = Pick<LiveAgendaItem, 'shareDescription' | 'hiddenContentIds' | 'presenterNote' | 'noteSharedContentIds'>;
+
+/** Sort d'un contenu de l'élément source à l'affichage de la ligne. Note du présentateur : jamais diffusée, ses
+ *  contenus cochés sont montrés avec l'élément suivant. */
+export function contentShare(a: ShareRow, contentId: string): 'shared' | 'reserved' | 'withNext' {
+  if (a.presenterNote) return (a.noteSharedContentIds ?? []).includes(contentId) ? 'withNext' : 'reserved';
+  return isContentHidden(a.hiddenContentIds, contentId) ? 'reserved' : 'shared';
+}
+
+/** La description de l'élément source est-elle diffusée ? (jamais pour une note) */
+export const descriptionShared = (a: ShareRow) => !a.presenterNote && a.shareDescription;

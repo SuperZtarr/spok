@@ -1,6 +1,6 @@
 /* Tests d'agendaShareSummary (2026-12-05) : résumé de diffusion d'une ligne et cas où il s'affiche (versions d'un item). */
 import { describe, it, expect } from 'vitest';
-import { agendaShareSummary, noteShareSummary, showShareSummary } from './agendaShareSummary';
+import { agendaShareSummary, contentShare, descriptionShared, noteShareSummary, showShareSummary } from './agendaShareSummary';
 
 const row = (extra = {}) => ({ sourceItemId: 'i1', shareDescription: true, hiddenContentIds: [] as string[], sharedContentKinds: ['IMAGE', 'IMAGE'], presenterNote: false, ...extra });
 
@@ -24,5 +24,22 @@ describe('agendaShareSummary', () => {
     expect(showShareSummary(row(), [row(), row()])).toBe(true);
     expect(showShareSummary(row({ shareDescription: false }), [row()])).toBe(true);
     expect(showShareSummary(row({ presenterNote: true, shareDescription: false }), [row()])).toBe(false);
+  });
+});
+
+describe('contentShare / descriptionShared (onglet Contenus de la régie)', () => {
+  const base = { shareDescription: true, hiddenContentIds: [] as string[], presenterNote: false, noteSharedContentIds: [] as string[] };
+  it('ligne normale : réservé si masqué, y compris « tout verrouillé »', () => {
+    expect(contentShare({ ...base, hiddenContentIds: ['c2'] }, 'c1')).toBe('shared');
+    expect(contentShare({ ...base, hiddenContentIds: ['c2'] }, 'c2')).toBe('reserved');
+    expect(contentShare({ ...base, hiddenContentIds: ['*'] }, 'c1')).toBe('reserved');
+  });
+  it('note du présentateur : montré avec l\'élément suivant ou réservé ; description jamais diffusée', () => {
+    const note = { ...base, presenterNote: true, noteSharedContentIds: ['c1'] };
+    expect(contentShare(note, 'c1')).toBe('withNext');
+    expect(contentShare(note, 'c2')).toBe('reserved');
+    expect(descriptionShared(note)).toBe(false);
+    expect(descriptionShared({ ...base, shareDescription: false })).toBe(false);
+    expect(descriptionShared(base)).toBe(true);
   });
 });

@@ -3,10 +3,12 @@
    texte par fonction, repris par le « ? » (PageHelpButton), le tour et le mode Aide. Registre help/pageHelp.ts.
    Libellés tirés de components/live/liveLabels.ts. Couleurs : orange = séance en direct (LIVE_ACTION_CLASS).
    Annonces sans date : live-regie (élément preparation), live-participant-view (élément participant, déplacé de
-   live-window le 2026-12-13 avec son bouton). */
+   live-window le 2026-12-13 avec son bouton), live-regie-preview (élément apercu : rendu d'une carte et non-diffusé
+   estompé, 2026-12-13). */
 import type { HelpEntry } from '../../help/types';
 import { elementTourSteps, helpFromElements, type HelpElements } from '../../help/elements';
 import { LIVE_LABELS } from '../../components/live/liveLabels';
+import { CONFIDENTIAL_STYLE } from '../../components/live/liveStyles';
 
 const elements: HelpElements = {
   entete: {
@@ -43,6 +45,18 @@ const elements: HelpElements = {
       kind: 'new',
       text: 'Séances : la régie pilote la séance en plein écran — la préparation en grandes cartes, « Suivant » pour projeter la ligne d\'après, et ce que voit la salle à côté. Elle s\'ouvre depuis le bandeau de la séance ou la pastille « En direct ».',
       date: '2026-12-14',
+    }],
+  },
+  apercu: {
+    title: 'Aperçu d\'une carte',
+    short: 'Le rendu d\'un élément avant de le projeter.',
+    text: `Cliquez sur une carte (hors de ses boutons) : l'onglet « ${LIVE_LABELS.preview} » montre son rendu à l'écran tel que la salle le verra avec son réglage de diffusion actuel — titre, description si elle est diffusée, images et contenus diffusés. En dessous, en ${CONFIDENTIAL_STYLE.colorName} et estompé en gris, ce qu'elle ne diffuse pas, pour vous seul. « Régler la diffusion » ouvre l'œil de la ligne et l'aperçu suit aussitôt ; « Projeter » l'affiche à tous. Une note du présentateur n'est jamais projetée : l'aperçu montre ce qu'elle fait voir avec l'élément suivant. Seuls l'auteur de la ligne et l'animateur voient son contenu.`,
+    side: 'left',
+    changes: [{
+      id: 'live-regie-preview',
+      kind: 'evolution',
+      text: 'Régie : cliquez sur une carte pour voir son rendu à l\'écran avant de la projeter, avec ce qu\'elle ne diffuse pas estompé en gris.',
+      date: '2026-12-15',
     }],
   },
   ecran: {

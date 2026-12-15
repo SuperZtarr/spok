@@ -10,7 +10,7 @@
  * Tout le monde, séance non terminée : Retirer (sa ligne ; l'animateur, toutes). Les participants n'ont pas Afficher.
  * compact = version resserrée pour la fenêtre en direct. readOnly (2026-12-13, vue participant LiveParticipantPage) :
  * la liste seule, sans aucune action. layout="cards" (2026-12-13, régie LiveRegiePage) : grandes cartes en grille
- * (AgendaCard), mêmes droits et mêmes actions ; la carte à l'écran est cerclée d'orange (projectedRowId, agendaProgress.ts).
+ * (AgendaCard), mêmes droits et mêmes actions ; selectedId / onSelect : carte choisie, dont la régie montre l'aperçu ; la carte à l'écran est cerclée d'orange (projectedRowId, agendaProgress.ts).
  * « Ajouter des éléments » (tout membre de la séance, séance non terminée, aussi quand la préparation est vide —
  * demande Thomas 2026-11-04) : AddAgendaItemsDialog ; infobulle dans live-window.help.ts (hints). Bouton bleu de la
  * famille « ajout » (ACTION_BUTTON_CLASS.add, constants/actionColors.ts — 2026-12-04).
@@ -56,9 +56,13 @@ const MAX_INDENT_LEVEL = 6;
 
 const time = (iso: string) => new Date(iso).toLocaleTimeString('fr-FR', { hour: '2-digit', minute: '2-digit' });
 
-interface Props { state: LiveSessionState; live: LiveSessionHandle; compact?: boolean; readOnly?: boolean; layout?: 'list' | 'cards' }
+interface Props {
+  state: LiveSessionState; live: LiveSessionHandle; compact?: boolean; readOnly?: boolean; layout?: 'list' | 'cards';
+  /** Cartes de la régie : carte choisie et choix d'une carte (onglet Aperçu) */
+  selectedId?: string | null; onSelect?: (row: LiveAgendaItem) => void;
+}
 
-export function AgendaPanel({ state, live, compact, readOnly = false, layout = 'list' }: Props) {
+export function AgendaPanel({ state, live, compact, readOnly = false, layout = 'list', selectedId, onSelect }: Props) {
   const cards = layout === 'cards';
   const userId = useAuthStore((s) => s.user?.id) ?? '';
   const [error, setError] = useState<string | null>(null);
@@ -138,6 +142,8 @@ export function AgendaPanel({ state, live, compact, readOnly = false, layout = '
                   index={i}
                   partial={isPartialShare(a)}
                   projected={a.id === projectedId}
+                  selected={a.id === selectedId}
+                  onSelect={onSelect && (() => onSelect(a))}
                   shareSummary={a.presenterNote ? noteShareSummary(a) : showShareSummary(a, agenda) ? `Diffuse : ${agendaShareSummary(a)}` : null}
                   draggable={canReorder && canDragRow(a, userId, isHost)}
                   canRemove={canAdd && (isHost || a.presenter.id === userId)}

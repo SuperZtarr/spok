@@ -44,4 +44,6 @@ export const CONFIDENTIAL_STYLE = {
   text: 'text-red-700 dark:text-red-300',
   row: 'bg-red-50 dark:bg-red-950/30',
   colorName: 'rouge clair',
+  /** Image ou aperçu non diffusé (onglet « Contenus » de la régie, 2026-12-13) : estompé en gris */
+  media: 'grayscale opacity-40',
 } as const;

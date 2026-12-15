@@ -31,6 +31,8 @@ export const LIVE_LABELS = {
   openRegie: 'Ouvrir la régie',
   next: 'Suivant',
   onScreen: 'À l\'écran',
+  // Régie : rendu d'une carte avant projection, et ce qu'elle ne diffuse pas (2026-12-13)
+  preview: 'Aperçu',
 } as const;
 
 /** Libellé du bouton de la préparation : l'animateur et les présentateurs l'organisent, un participant la consulte et la complète. */

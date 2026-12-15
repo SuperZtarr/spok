@@ -16,6 +16,9 @@
 
 ## EN COURS
 
+- 2026-12-15 — MEP : Régie, onglet « Aperçu » d'une carte (annonce live-regie-preview datée 2026-12-15 ; businessRules : règle live-session-regie seulement). GARDÉS : « Déplacer ou dupliquer » + reste Déplacer du 404 ; « exemplaires » du Process ; questions / notifications.
+- 2026-12-15 — Régie : onglet Aperçu (rendu d'une carte, non-diffusé estompé) : inscrit PRÊT POUR MEP, NON COMMITÉ, non vérifié à l'écran.
+
 - 2026-12-15 — MEP : 2 commits (Éclater / Absorber : « &amp; » dans les titres — script de rattrapage fix-title-entities.ts ignoré par git (fix-*.ts), NON LANCÉ ; MCP : règle 5, la description ne répète pas le titre — MCP local à reconstruire). GARDÉS : « Déplacer ou dupliquer » + reste Déplacer du 404 ; « exemplaires » du Process ; questions / notifications.
 - 2026-12-15 — MCP : règle 5 « description sans titre répété » : inscrit PRÊT POUR MEP, NON COMMITÉ. Nettoyage des 9 items Maelstrom FAIT en prod (demande Thomas) par `apps/api/scripts/tmp_strip_chapter_heading.ts` via le tunnel : `<h1>Chapitre …</h1>` de tête retiré, statuts intacts ; écriture Prisma directe = pas d'AuditLog.
 

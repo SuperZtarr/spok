@@ -11,6 +11,9 @@
  * - Colonne « À l'écran » : ce que voit la salle (LiveCurrentContent sur asParticipantView), puis, selon le rôle réel,
  *   l'encadré réservé (PrivateNotes) et « À révéler » (PendingChildren, animateur) ; onglet « Rechercher »
  *   (PresenterPanel) pour projeter un élément hors préparation.
+ * - Onglet « Aperçu » (2026-12-13) : clic sur une carte → son rendu à l'écran avec sa diffusion actuelle, puis ce
+ *   qu'elle ne diffuse pas, estompé (AgendaRowContents) ; Projeter, Régler la diffusion. Contenu source réservé à
+ *   l'auteur de la ligne et à l'animateur : pour une autre ligne, un message.
  * Flux temps réel : la page fait de cette séance la séance active (setActive) ; LiveSessionHost (monté sur cette
  * route, sans fenêtre flottante) tient le seul flux de l'onglet et les fenêtres « avec les sous-éléments ? » /
  * « Diffuser » ; la page lit le cache (useLiveSession sans stream).
@@ -27,6 +30,9 @@ import { LiveCurrentContent } from '../components/live/LiveCurrentContent';
 import { PrivateNotes } from '../components/live/PrivateNotes';
 import { PendingChildren } from '../components/live/PendingChildren';
 import { PresenterPanel } from '../components/live/PresenterPanel';
+import { AgendaRowContents } from '../components/live/AgendaRowContents';
+import { AgendaShareDialog } from '../components/live/AgendaShareDialog';
+import { useAuthStore } from '../stores/auth';
 import { asParticipantView, participantViewUrl } from '../components/live/participantView';
 import { nextRowId, projectedRowId } from '../components/live/agendaProgress';
 import { LIVE_LABELS } from '../components/live/liveLabels';
@@ -35,7 +41,7 @@ import { ConfirmModal } from '../components/ConfirmModal';
 import { PageHelpButton } from '../help/PageHelpButton';
 import { pageHint } from '../help/pageHint';
 
-type Side = 'screen' | 'search';
+type Side = 'screen' | 'preview' | 'search';
 
 export function LiveRegiePage() {
   const { spaceId } = useParams();
@@ -44,6 +50,10 @@ export function LiveRegiePage() {
   const live = useLiveSession(spaceId);
   const state = live.state;
   const [side, setSide] = useState<Side>('screen');
+  const userId = useAuthStore((s) => s.user?.id) ?? '';
+  // Carte choisie : son aperçu (rendu à l'écran, ce qui n'est pas diffusé) dans l'onglet Aperçu
+  const [selectedId, setSelectedId] = useState<string | null>(null);
+  const [sharingId, setSharingId] = useState<string | null>(null);
   const [confirmEnd, setConfirmEnd] = useState(false);
   const [error, setError] = useState<string | null>(null);
   useEffect(() => { document.title = state ? `${state.spaceName} — régie` : 'Régie'; }, [state?.spaceName]); // eslint-disable-line react-hooks/exhaustive-deps
@@ -67,6 +77,9 @@ export function LiveRegiePage() {
   const nextId = isLive ? nextRowId(state.agenda, projectedId) : null;
   const next = nextId ? state.agenda.find((a) => a.id === nextId) : null;
   const current = state.current;
+  const selected = selectedId ? state.agenda.find((a) => a.id === selectedId) ?? null : null;
+  const sharing = sharingId ? state.agenda.find((a) => a.id === sharingId) ?? null : null;
+  const canSee = (row: { presenter: { id: string } }) => isHost || row.presenter.id === userId;
   const tabBtn = (t: Side) => `px-2 py-1 text-xs rounded ${side === t ? 'bg-accent text-foreground font-semibold' : 'text-muted-foreground hover:bg-accent'}`;
 
   return (
@@ -97,15 +110,24 @@ export function LiveRegiePage() {
       </header>
       <div className="flex min-h-0 flex-1 flex-col md:flex-row">
         <main data-help-zone="live-regie:preparation" className="min-w-0 flex-1 overflow-auto">
-          <AgendaPanel state={state} live={live} layout="cards" />
+          <AgendaPanel state={state} live={live} layout="cards" selectedId={selected?.id ?? null}
+            onSelect={(row) => { setSelectedId(row.id); setSide('preview'); }} />
         </main>
         <aside data-help-zone="live-regie:ecran" className="flex w-full shrink-0 flex-col border-t border-border md:w-[26rem] md:border-l md:border-t-0">
           <div className="flex items-center gap-1 border-b border-border px-2 py-1">
             <button type="button" className={tabBtn('screen')} onClick={() => setSide('screen')}>{LIVE_LABELS.onScreen}</button>
+            <button type="button" data-help-zone="live-regie:apercu" className={tabBtn('preview')} onClick={() => setSide('preview')}>{LIVE_LABELS.preview}</button>
             {isLive && <button type="button" className={tabBtn('search')} onClick={() => setSide('search')}>{LIVE_LABELS.search}</button>}
           </div>
           <div className="min-h-0 flex-1 overflow-auto p-3">
-            {side === 'search' && isLive ? (
+            {side === 'preview' ? (
+              !selected
+                ? <p className="text-sm text-muted-foreground">Cliquez sur une carte pour voir son rendu à l'écran et ce qu'elle ne diffuse pas.</p>
+                : !canSee(selected)
+                  ? <p className="text-sm text-muted-foreground">« {selected.title} » est une ligne d'un autre présentateur : seuls son auteur et l'animateur voient son contenu.</p>
+                  : <AgendaRowContents sessionId={state.session.id} row={selected} canDisplay={isLive}
+                      onDisplay={() => run(() => live.displayAgenda(selected.id))} onShare={() => setSharingId(selected.id)} />
+            ) : side === 'search' && isLive ? (
               <PresenterPanel state={state} onDisplay={(sourceSpaceId, itemId) => live.displayItem(itemId, sourceSpaceId)} />
             ) : (
               <>
@@ -126,6 +148,10 @@ export function LiveRegiePage() {
           </div>
         </aside>
       </div>
+      {sharing && (
+        <AgendaShareDialog sessionId={state.session.id} row={sharing}
+          onSave={(share) => live.setAgendaShare(sharing.id, share)} onClose={() => setSharingId(null)} />
+      )}
       {createPortal(
         <ConfirmModal
           isOpen={confirmEnd}
