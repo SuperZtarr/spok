@@ -16,6 +16,11 @@
 
 ## EN COURS
 
+- 2026-12-15 — MEP : 2 commits (Éclater / Absorber : « &amp; » dans les titres — script de rattrapage fix-title-entities.ts ignoré par git (fix-*.ts), NON LANCÉ ; MCP : règle 5, la description ne répète pas le titre — MCP local à reconstruire). GARDÉS : « Déplacer ou dupliquer » + reste Déplacer du 404 ; « exemplaires » du Process ; questions / notifications.
+- 2026-12-15 — MCP : règle 5 « description sans titre répété » : inscrit PRÊT POUR MEP, NON COMMITÉ. Nettoyage des 9 items Maelstrom FAIT en prod (demande Thomas) par `apps/api/scripts/tmp_strip_chapter_heading.ts` via le tunnel : `<h1>Chapitre …</h1>` de tête retiré, statuts intacts ; écriture Prisma directe = pas d'AuditLog.
+
+- 2026-12-14 — Éclater / Absorber : « &amp; » dans les titres corrigé : inscrit PRÊT POUR MEP, NON COMMITÉ.
+
 - 2026-12-14 — MEP : séance, 3 lots en un commit (« Choisir ce qui est diffusé » pour tous les ajouts ; vue participant dans un autre onglet ; régie plein écran + pastille En direct), 3 annonces datées 2026-12-14. QuestionPanel et businessRules commités bloc par bloc (sans « Inviter à répondre »). GARDÉS : « Déplacer ou dupliquer » + reste Déplacer du 404 (test move-to-space.confirmDuplicate rouge) ; « exemplaires » du Process ; questions / notifications.
 - 2026-12-13 — Séance : régie plein écran + pastille En direct : inscrit PRÊT POUR MEP (avec vue participant), NON COMMITÉ, non vérifié à l'écran.
 

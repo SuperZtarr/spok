@@ -5,6 +5,7 @@
  * Tags : portée global, communauté ou espace hérité par les sous-espaces (2026-11-12).
  * Références externes (règle item-external-refs, 2026-11-13) : format « Outil : référence », liste remplacée en entier.
  * Type PROCESS (2026-11-21) : canevas (places, couloirs) non géré par MCP ; ses relations passent par create_relation.
+ * Description sans titre répété (règle 5, 2026-12-15) : sinon le titre se duplique quand on éclate un item.
  * Type SCHEMA (2026-12-03) : même canevas ; conteneur = parent posé (2026-12-04) ; concrétiser = update_item (type + dates).
  */
 export const SPOK_INSTRUCTIONS = `SPOK structure, relie et planifie des informations.
@@ -56,6 +57,9 @@ export const SPOK_INSTRUCTIONS = `SPOK structure, relie et planifie des informat
 3. Dates : AAAA-MM-JJ ou ISO 8601. startDate ≤ endDate. dueDate = échéance d'une tâche.
 4. Priorité : 1 (basse) à 4 (critique), à omettre si non pertinente.
 5. Titres courts et explicites (pas de phrase entière) ; le détail va dans la description.
+   La description ne répète pas le titre de l'item (ni « # Titre », ni première ligne qui le recopie) :
+   elle commence directement par le contenu. Ses intertitres (##) restent : quand l'utilisateur éclate
+   un item en plusieurs, ils deviennent les titres des nouveaux items.
 6. Avant de créer, cherche un doublon (search_items) ; préfère update_item à la création d'un quasi-doublon.
 7. Si un outil renvoie une erreur de convention, corrige la valeur avec la liste fournie et réessaie.
 8. Ne supprime rien sans confirmation explicite de l'utilisateur.
