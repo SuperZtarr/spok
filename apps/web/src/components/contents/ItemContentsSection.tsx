@@ -556,8 +556,9 @@ function DiagramContent({ content, canEdit, diagram }: { content: ItemContent; c
   );
 }
 
-/** Mode Afficher : contenus en grandes vignettes, regroupés dans l'ordre fixe, sans action d'écriture */
-export function ItemContentsRead({ contents }: { contents?: ItemContent[] }) {
+/** Mode Afficher : contenus en grandes vignettes, regroupés dans l'ordre fixe, sans action d'écriture.
+ *  fill (séance, 2026-12-15) : chaque image prend toute la largeur disponible, entière (sans rognage) — clic = en grand. */
+export function ItemContentsRead({ contents, fill = false }: { contents?: ItemContent[]; fill?: boolean }) {
   const [lightbox, setLightbox] = useState<ItemContent | null>(null);
   const groups = groupContents(contents);
   if (groups.length === 0) return null;
@@ -568,7 +569,15 @@ export function ItemContentsRead({ contents }: { contents?: ItemContent[] }) {
           {(groups.length > 1 || list.length > 1) && (
             <h3 className="text-xs font-medium uppercase tracking-wide text-muted-foreground">{KIND_LABELS[kind]}</h3>
           )}
-          {isContact(kind) ? <ul className="space-y-1">{list.map((c) => <ContactRow key={c.id} content={c} />)}</ul> : (
+          {isContact(kind) ? <ul className="space-y-1">{list.map((c) => <ContactRow key={c.id} content={c} />)}</ul> : fill && kind === 'IMAGE' ? (
+          <div className="space-y-3">
+            {list.filter((c) => !!safeHref(c.url)).map((c) => (
+              <button key={c.id} type="button" className="block w-full" onClick={() => setLightbox(c)} aria-label={`Agrandir ${displayName(c) ?? 'l\'image'}`}>
+                <img src={c.url!} alt={displayName(c) ?? ''} loading="lazy" className="mx-auto max-h-[80vh] w-full rounded object-contain" />
+              </button>
+            ))}
+          </div>
+          ) : (
           <div className="flex flex-wrap gap-3">
             {list
               // Image sans adresse sûre : rien à montrer ; fichier ou lien sans adresse sûre : rien à ouvrir

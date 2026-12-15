@@ -4,7 +4,7 @@
  * sous-items révélés, question (QuestionPanel variant="live"). Pour l'animateur / les présentateurs seulement :
  * encadré réservé (PrivateNotes) ; pour l'animateur : « À révéler » (PendingChildren).
  * Extrait de LiveWindow (2026-12-13) pour la vue participant (LiveParticipantPage, onglet casté sur une TV) : une seule
- * mise en page de l'élément présenté.
+ * mise en page de l'élément présenté. Images diffusées sur toute la largeur (ItemContentsRead fill, 2026-12-15).
  * Props : state (déjà ramené au rôle participant pour la vue participant — participantView.ts), live, size ('window' :
  * fenêtre flottante ; 'screen' : grand écran, texte agrandi), participantPreview (question : pas de boutons d'issue,
  * même pour l'animateur). Rendu vide si rien n'est affiché : l'appelant gère l'attente.
@@ -46,7 +46,7 @@ export function LiveCurrentContent({ state, live, size = 'window', participantPr
       {/* Contenus de la copie (images, fichiers, liens, schémas, coordonnées) : même affichage que la fiche en mode Afficher */}
       {!!current.item.contents?.length && (
         <div className={`${screen ? 'mt-6' : 'mt-3'} cursor-default`} onClick={(e) => e.stopPropagation()}>
-          <ItemContentsRead contents={current.item.contents} />
+          <ItemContentsRead contents={current.item.contents} fill />
         </div>
       )}
       {current.children.length > 0 && (

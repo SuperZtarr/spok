@@ -20,7 +20,8 @@
    réglage mémorisé, chooseShare.ts) : hint addAgendaVersions, élément diffusion, annonce sans date live-choose-share-all.
    Vue participant dans un nouvel onglet, à caster sur une TV (2026-12-13, LiveParticipantPage) : élément participant
    et son annonce : déplacés dans la fiche de la régie (pages/help/live-regie.help.ts) le même jour. Régie (2026-12-13) :
-   pour l'animateur et les présentateurs, la fenêtre devient une pastille (élément pastille, zone live-window:pastille). */
+   pour l'animateur et les présentateurs, la fenêtre devient une pastille (élément pastille, zone live-window:pastille).
+   Images diffusées sur toute la largeur (2026-12-15, ItemContentsRead fill) : élément contenu, sans annonce (présentation). */
 import type { HelpEntry } from '../../help/types';
 import { elementTourSteps, helpFromElements, type HelpElements } from '../../help/elements';
 import { LIVE_LABELS } from '../live/liveLabels';
@@ -97,7 +98,7 @@ const elements: HelpElements = {
   contenu: {
     title: 'L\'élément présenté',
     short: 'Cliquez pour ouvrir sa fiche.',
-    text: 'Son titre, qui le présente, sa description, ses contenus (images, fichiers, liens, schémas, coordonnées) et ses sous-éléments révélés. Cliquez sur le texte pour ouvrir sa fiche ; un contenu s\'ouvre directement.',
+    text: 'Son titre, qui le présente, sa description, ses contenus et ses sous-éléments révélés. Les images diffusées prennent toute la largeur de la fenêtre, entières ; un clic en ouvre une en grand. Fichiers, liens, schémas et coordonnées s\'affichent comme dans la fiche. Cliquez sur le texte pour ouvrir la fiche de l\'élément ; un contenu s\'ouvre directement.',
     target: '[data-tour="live-content"]',
     side: 'top',
   },
