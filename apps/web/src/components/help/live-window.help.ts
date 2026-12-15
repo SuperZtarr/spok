@@ -37,11 +37,12 @@ const elements: HelpElements = {
   },
   onglets: {
     title: 'Onglets',
-    short: `${LIVE_LABELS.current}, ${LIVE_LABELS.search} et la préparation.`,
-    text: `« ${LIVE_LABELS.current} » : ce qui est affiché. « ${LIVE_LABELS.search} » (animateur et présentateurs) : les éléments de l'espace absents de la préparation, ou n'importe quel élément cherché, à afficher à tous. Le bouton de la préparation (« ${LIVE_LABELS.agendaOrganize} », ou « ${LIVE_LABELS.agendaParticipant} » pour un participant) affiche ou masque la liste à côté de la fenêtre ; sur un petit écran, c'est un onglet.`,
+    short: `${LIVE_LABELS.current} et la préparation.`,
+    text: `« ${LIVE_LABELS.current} » : ce qui est affiché. Le bouton « ${LIVE_LABELS.agendaParticipant} » affiche ou masque la liste à côté de la fenêtre ; sur un petit écran, c'est un onglet. L'animateur et les présentateurs n'ont pas cette fenêtre : ils pilotent depuis la régie (« ${LIVE_LABELS.openRegie} »).`,
     target: '[data-tour="live-tabs"]',
     side: 'bottom',
   },
+
   preparation: {
     title: 'La préparation, à côté',
     short: 'La liste à présenter, toujours sous les yeux.',

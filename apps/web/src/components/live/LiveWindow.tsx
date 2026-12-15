@@ -1,13 +1,14 @@
 /*
  * LiveWindow — fenêtre flottante « en direct » de la séance active, rendue par LiveSessionHost sur TOUTES les
- * pages tant que la séance est LIVE. Onglet « En cours » : copie présentée (titre, « présenté par », description
- * nettoyée par sanitizeHtml — règle user-html-sanitized —, contenus de la copie par ItemContentsRead comme la fiche
- * en mode Afficher (2026-12-04 ; clics sans ouvrir la fiche), sous-items révélés) + pour l'animateur SEUL la section
- * « À révéler » (PendingChildren). Onglet « Rechercher » (PresenterPanel) pour l'animateur/les présentateurs.
+ * pages tant que la séance est LIVE. Fenêtre des PARTICIPANTS ; l'animateur et les présentateurs n'ont qu'une pastille
+ * qui ouvre la régie (voir plus bas). Onglet « En cours » : élément présenté (LiveCurrentContent : titre, « présenté
+ * par », description diffusée, images sur toute la largeur, autres contenus comme la fiche, sous-items révélés).
+ * Nettoyage 2026-12-15 : onglet « Rechercher » (PresenterPanel) retiré — il ne servait qu'à l'animateur et aux
+ * présentateurs, qui le trouvent dans la régie.
  * Préparation à côté de la fenêtre (demande Thomas 2026-12-04) : sur ordinateur, AgendaPanel compact s'affiche dans
  * un panneau collé à la fenêtre (à droite, sinon à gauche — sidePanelPlacement), qui la suit quand on la déplace ou la
  * redimensionne ; en plein écran, colonne à droite DANS la fenêtre ; masqué quand la fenêtre est réduite. Le bouton
- * « Organiser la préparation (N) » / « Voir et compléter la préparation (N) » (liveLabels) l'affiche ou le masque ;
+ * « Voir et compléter la préparation (N) » (liveLabels) l'affiche ou le masque ;
  * choix mémorisé (geo.agendaOpen). Pas de place des deux côtés, ou écran étroit : la préparation redevient un onglet.
  * Libellés : liveLabels.ts, jamais en dur ici.
  * Déplaçable (barre de titre), redimensionnable (poignée bas-droite), réductible, plein écran ; géométrie
@@ -17,8 +18,8 @@
  * réduit la fenêtre en barre en bas d'écran, « Retour au direct » la rouvre ; chaque nouvel affichage la ramène au premier plan.
  * Question affichée (2026-11-08) : QuestionPanel variant="live" sous le contenu — chacun vote, l'animateur note l'issue
  * en un clic ; décompte relu à chaque événement « question » du flux (useLiveSession). Ses clics n'ouvrent pas la fiche.
- * Description réservée (2026-12-05) : PrivateNotes, encadré « Réservé au présentateur », pour l'animateur et les
- * présentateurs (presenter) seulement — la copie diffusée, elle, n'a pas de description.
+ * Description réservée (2026-12-05) : la copie diffusée n'a pas la description réservée ; l'encadré « Réservé au
+ * présentateur » (PrivateNotes) est dans la régie.
  * Contenu de l'élément affiché : LiveCurrentContent (2026-12-13, partagé avec la vue participant LiveParticipantPage).
  * Régie (2026-12-13, demande Thomas : la fenêtre flottante servait peu en animation) : pour l'animateur et les
  * présentateurs, la fenêtre devient une pastille « En direct : … — Ouvrir la régie » (LiveRegiePage, où sont aussi
@@ -31,7 +32,6 @@ import type { LiveSessionState } from '@spok/shared';
 import type { LiveSessionHandle } from '../../hooks/useLiveSession';
 import { clampGeometry, loadGeometry, saveGeometry, sidePanelPlacement, SIDE_PANEL_WIDTH, type Geometry } from './liveWindowGeometry';
 import { AgendaPanel } from './AgendaPanel';
-import { PresenterPanel } from './PresenterPanel';
 import { LiveCurrentContent } from './LiveCurrentContent';
 import { LIVE_ACTION_CLASS } from './liveStyles';
 import { PageHelpButton } from '../../help/PageHelpButton';
@@ -47,7 +47,7 @@ interface Props {
   onOpenRegie: () => void;
 }
 
-type Tab = 'live' | 'agenda' | 'search';
+type Tab = 'live' | 'agenda';
 
 const viewport = () => ({ width: window.innerWidth, height: window.innerHeight });
 
@@ -219,7 +219,6 @@ export function LiveWindow({ state, live, onOpenItem, onGoToSession, onLeave, on
           <button className={tabBtn('live')} onClick={() => setTab('live')}>{LIVE_LABELS.current}</button>
           {/* Préparation en onglet seulement quand elle ne peut pas s'afficher à côté (mobile, pas de place) */}
           {!sideAvailable && <button className={tabBtn('agenda')} onClick={() => setTab('agenda')}>{agendaText}</button>}
-          {presenter && <button className={tabBtn('search')} onClick={() => setTab('search')}>{LIVE_LABELS.search}</button>}
           {sideAvailable && (
             <button data-tour="live-agenda-toggle" aria-pressed={geo.agendaOpen} onClick={toggleAgenda}
               className={`ml-auto px-2 py-1 text-xs rounded ${geo.agendaOpen ? 'bg-accent text-foreground font-semibold' : 'text-muted-foreground hover:bg-accent'}`}>
@@ -234,12 +233,7 @@ export function LiveWindow({ state, live, onOpenItem, onGoToSession, onLeave, on
             {tab === 'agenda' && !sideAvailable && (
               <div className="flex-1 overflow-auto"><AgendaPanel state={state} live={live} compact /></div>
             )}
-            {tab === 'search' && presenter && (
-              <div className="flex-1 overflow-auto">
-                <PresenterPanel state={state} onDisplay={(spaceId, itemId) => live.displayItem(itemId, spaceId)} />
-              </div>
-            )}
-            {(tab === 'live' || (tab === 'search' && !presenter)) && (
+            {tab === 'live' && (
               <div data-tour="live-content" data-help-zone="live-window:contenu" className="flex-1 overflow-auto p-4 cursor-pointer" onClick={() => current && onOpenItem(current.item.id)}>
                 <LiveCurrentContent state={state} live={live} />
               </div>
