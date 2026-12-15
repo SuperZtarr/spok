@@ -117,6 +117,14 @@ describe('Absorption — enfants choisis (modale « Absorber »)', () => {
     expect(desc).not.toContain('Un')
   })
 
+  it('titre de l\'enfant échappé dans son <h3> (« & » → « &amp; »)', async () => {
+    prisma.item.findMany.mockResolvedValue([item('c1', { parentId: 'parent', title: 'Encombrement & Port <x>' })])
+    const res = await app.inject({ method: 'POST', url: `/spaces/${SPACE_ID}/items/parent/absorb-children`, headers: auth() })
+    expect(res.statusCode).toBe(200)
+    const desc = prisma.item.update.mock.calls.at(-1)[0].data.description
+    expect(desc).toContain('<h3>Encombrement &amp; Port &lt;x&gt;</h3>')
+  })
+
   it('aucun enfant choisi → 400, rien n\'est supprimé', async () => {
     const res = await app.inject({ method: 'POST', url: `/spaces/${SPACE_ID}/items/parent/absorb-children`, headers: auth(),
       payload: { childIds: [] } })

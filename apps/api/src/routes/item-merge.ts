@@ -13,7 +13,8 @@
  * Références externes (règle item-external-refs, 2026-11-13) : cumulées de la même façon sur l'élément gardé (fusion et
  * absorption), doublons sans casse retirés, refus 400 au-delà de 20 AVANT toute écriture (utils/externalRefsMerge.ts).
  * Absorption (2026-11-26) : corps optionnel { childIds } = enfants choisis dans la modale « Absorber » ; les enfants
- * non choisis restent enfants, intacts. Sans corps : tous les enfants directs (MCP, anciens appels).
+ * non choisis restent enfants, intacts. Sans corps : tous les enfants directs (MCP, anciens appels). Le titre de chaque
+ * enfant absorbé devient un <h3> échappé (escapeHtml) : c'est du texte brut inséré dans du HTML.
  * Données sécurisées (2026-11-20) : rattachées à l'élément gardé avant la suppression des éléments réunis, auteur et
  * visibilité inchangés (même espace) — utils/itemSecrets.ts. Pas de plafond appliqué à la fusion.
  * Fichiers (2026-11-26) : doublons écartés et images d'une description non gardée vont à la corbeille du stockage
@@ -29,6 +30,7 @@ import { loadContentMergePlan, applyContentMergePlan, ContentMergeError } from '
 import { loadExternalRefsMerge, applyExternalRefsMerge } from '../utils/externalRefsMerge.js';
 import { moveItemSecrets } from '../utils/itemSecrets.js';
 import { itemFileUrls, trashUnusedFiles } from '../utils/storageTrash.js';
+import { escapeHtml } from '../utils/emailTemplate.js';
 
 const mergeItemSchema = z.object({
   targetItemId: z.string(),
@@ -318,7 +320,8 @@ export const itemMergeRoutes: FastifyPluginAsync = async (fastify) => {
       // Add child content with title as separator
       if (child.title || child.description) {
         let section = '';
-        if (child.title) section += `<h3>${child.title}</h3>\n`;
+        // Titre échappé : texte brut inséré dans du HTML (« A & B », « <x> ») — bug 2026-12-14
+        if (child.title) section += `<h3>${escapeHtml(child.title)}</h3>\n`;
         if (child.description) section += child.description;
         descParts.push(section);
       }

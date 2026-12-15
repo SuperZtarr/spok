@@ -32,6 +32,11 @@ describe('splitDescriptionSections', () => {
     expect(sections.map((s) => s.title)).toEqual(['Enfant A', 'Enfant B'])
   })
 
+  it('titre : entités HTML décodées (« &amp; » → « & »)', () => {
+    const { sections } = splitDescriptionSections('<h2>6. Encombrement &amp; Port d&#39;Objets</h2><h2>&lt;b&gt;&nbsp;&#x41;</h2>')
+    expect(sections.map((s) => s.title)).toEqual(['6. Encombrement & Port d\'Objets', '<b> A'])
+  })
+
   it('« Éclater » proposé dès qu\'un H1, H2 ou H3 est présent', () => {
     expect(hasDescriptionHeadings('<p>x</p><h3>t</h3>')).toBe(true)
     expect(hasDescriptionHeadings('<h1>t</h1>')).toBe(true)

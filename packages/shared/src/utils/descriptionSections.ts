@@ -12,6 +12,7 @@
  *   il devient sous-élément du plus proche titre choisi au-dessus de lui, sinon de l'élément d'origine, et sort du texte ;
  *   non choisi, il reste (titre compris), à sa place, dans le texte de ce même porteur. Le texte avant le premier titre
  *   reste dans la description d'origine.
+ * Le titre d'une section est rendu en texte brut : balises retirées ET entités décodées (« &amp; » → « & »).
  * Fonctions pures, sans dépendance. Règle de gestion : `item-split-sections` (apps/web/src/lib/businessRules.ts).
  */
 
@@ -41,6 +42,20 @@ export function hasDescriptionHeadings(html?: string | null): boolean {
   return !!html && /<h[1-3][\s>]/i.test(html);
 }
 
+const NAMED_ENTITIES: Record<string, string> = { amp: '&', lt: '<', gt: '>', quot: '"', apos: "'", nbsp: ' ' };
+
+/** Titre HTML → texte brut : balises retirées, entités décodées (`&amp;` → `&`, bug 2026-12-14). */
+function headingText(html: string): string {
+  return html
+    .replace(/<[^>]+>/g, '')
+    .replace(/&(#x[0-9a-f]+|#\d+|[a-z]+);/gi, (all, code: string) => {
+      if (code[0] !== '#') return NAMED_ENTITIES[code.toLowerCase()] ?? all;
+      const n = code[1] === 'x' || code[1] === 'X' ? parseInt(code.slice(2), 16) : parseInt(code.slice(1), 10);
+      return Number.isFinite(n) ? String.fromCodePoint(n) : all;
+    })
+    .trim();
+}
+
 /** Coupe `source` au titre le plus haut présent à partir de `minLevel` : texte d'avant + arbre des parties. */
 function buildTree(source: string, minLevel: DescriptionHeadingLevel): { before: string; parts: DescriptionSection[] } {
   const level = ([1, 2, 3] as const).find((l) => l >= minLevel && new RegExp(`<h${l}[\\s>]`, 'i').test(source));
@@ -49,7 +64,7 @@ function buildTree(source: string, minLevel: DescriptionHeadingLevel): { before:
   const matches: { index: number; end: number; title: string; raw: string }[] = [];
   let match: RegExpExecArray | null;
   while ((match = regex.exec(source)) !== null) {
-    matches.push({ index: match.index, end: match.index + match[0].length, title: match[1].replace(/<[^>]+>/g, '').trim(), raw: match[0] });
+    matches.push({ index: match.index, end: match.index + match[0].length, title: headingText(match[1]), raw: match[0] });
   }
   if (matches.length === 0) return { before: source.trim(), parts: [] };
   return {
