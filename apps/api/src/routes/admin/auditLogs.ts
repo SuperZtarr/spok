@@ -13,12 +13,14 @@
  * Lot d'un espace supprimé (bug cmxax2ua500ngdrrwpyde9o2u, 2026-12-09) : membres et tags propres de l'espace
  * (restoreSpaceExtras), relations avec leur commentaire, puis — une fois TOUS les éléments recréés — leurs liens
  * (restoreItemLinks : tags, réf. externes, contributions, Question, blocs d'Article, canevas, url / assignation).
- * Ce qui renvoie à une chose disparue est sauté et signalé dans le message du résultat. */
+ * Ce qui renvoie à une chose disparue est sauté et signalé dans le message du résultat.
+ * Copie de séance (lockedAt) : verrou levé pour un admin global en mode admin (adminLockBypass, 2026-12-15).
+ */
 import { FastifyPluginAsync } from 'fastify';
 import { z } from 'zod';
 import type { AuditAction, AuditEntity } from '@spok/shared';
 import { assignmentStamp } from '../../utils/assignment.js';
-import { isLocked, LOCKED_MESSAGE } from '../../utils/itemLock.js';
+import { adminLockBypass, isLocked, LOCKED_MESSAGE } from '../../utils/itemLock.js';
 import {
   communityRestoreData, orderBatchForRestore, restoredCommunityVisibility, restoredItemSpaceId, spaceRestoreData,
 } from '../../utils/audit.js';
@@ -248,7 +250,7 @@ export const adminAuditLogsRoutes: FastifyPluginAsync = async (fastify) => {
         case 'Item': {
           const existing = await fastify.prisma.item.findUnique({ where: { id: log.entityId } });
           if (!existing) return reply.notFound('Item no longer exists');
-          if (isLocked(existing) && Object.keys(restoreData).some((f) => f !== 'parentId' && f !== 'position')) {
+          if (isLocked(existing) && Object.keys(restoreData).some((f) => f !== 'parentId' && f !== 'position') && !(await adminLockBypass(fastify.prisma, request))) {
             return reply.forbidden(LOCKED_MESSAGE);
           }
           // Restaurer l'assigné = nouvelle assignation (accusé de lecture, utils/assignment.ts)

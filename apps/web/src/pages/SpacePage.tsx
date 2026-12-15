@@ -26,7 +26,7 @@
  * Séances live (useLiveSession, sans flux — le flux et la fenêtre en direct sont dans LiveSessionHost/App.tsx) :
  * ouvrir un espace de séance en fait la séance active (setActive) et affiche LiveSessionBar, passé à SpaceToolbar
  * (liveSessionBarSlot → 3e ligne de la toolbar) ;
- * les copies verrouillées (lockedAt) ne sont pas éditables (canEditItem : OWNER, auteur ou assigné). Dans un espace de communauté
+ * les copies verrouillées (lockedAt) ne sont pas éditables hors mode admin (canEditItem : OWNER, auteur ou assigné). Dans un espace de communauté
  * qui n'est pas une séance, le bouton « Séances » (ParentSessionsButton) est passé à SpaceToolbar, pour un connecté seulement.
  * « Résumer avec l'IA » (AiSummaryButton, 2026-12-02) : passé à SpaceToolbar (aiSummarySlot), pour un connecté seulement.
  * Espace non chargeable (401/403/404, sans nouvelle tentative) : écran SpaceUnavailable à la place de la barre et de la
@@ -221,10 +221,10 @@ const { startViewTour, pulseHelp } = useViewOnboarding(viewMode);
   // (règle assignee-can-manage-item, alignée sur l'API — utils/itemOwnership.ts)
   const canEditItem = useCallback((item: { createdById?: string; assignedToId?: string | null; lockedAt?: string | null }) => {
     if (!canEdit) return false;
-    if (item.lockedAt) return false; // copie de séance : contenu verrouillé (organisation via DnD/tags reste possible)
+    if (item.lockedAt && !adminMode) return false; // copie de séance : contenu verrouillé (organisation via DnD/tags reste possible) ; mode admin : modifiable (2026-12-15)
     if (space?.role === 'OWNER') return true;
     return !!user?.id && (item.createdById === user.id || item.assignedToId === user.id);
-  }, [canEdit, space?.role, user?.id]);
+  }, [canEdit, space?.role, user?.id, adminMode]);
 
   // --- Séances live ---
   const live = useLiveSession(spaceId);

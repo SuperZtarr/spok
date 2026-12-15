@@ -14,12 +14,13 @@
  * seuls les tags d'espace étaient repris, les autres étaient perdus).
  * Données sécurisées (2026-11-20) : vers un autre espace, celles « membres de l'espace » passent « moi seul »
  * (utils/itemSecrets.ts) — les membres de l'espace d'arrivée ne les lisent pas.
+ * Copie de séance (lockedAt) : verrou levé pour un admin global en mode admin (adminLockBypass, 2026-12-15).
  */
 import { FastifyPluginAsync } from 'fastify';
 import { z } from 'zod';
 import { createAuditLog, serializeItemForAudit } from '../utils/audit.js';
 import { checkSpaceAccess } from './items.js';
-import { isLocked, LOCKED_MESSAGE } from '../utils/itemLock.js';
+import { adminLockBypass, isLocked, LOCKED_MESSAGE } from '../utils/itemLock.js';
 import { canMemberManageItem } from '../utils/itemOwnership.js';
 import { privatizeItemSecrets } from '../utils/itemSecrets.js';
 import { parentViolation } from '../utils/itemParent.js';
@@ -230,7 +231,7 @@ export const itemMoveRoutes: FastifyPluginAsync = async (fastify) => {
     if (items.length === 0) {
       return reply.notFound('No items found to move');
     }
-    if (items.some(isLocked)) return reply.forbidden(LOCKED_MESSAGE);
+    if (items.some(isLocked) && !(await adminLockBypass(fastify.prisma, request))) return reply.forbidden(LOCKED_MESSAGE);
 
     if (membership.role === 'MEMBER') {
       const unauthorizedItems = items.filter(i => !canMemberManageItem(i, request.user.userId));

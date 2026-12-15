@@ -15,6 +15,7 @@
  * - notifyLiveQuestion : si l'élément est dans un espace de séance, diffuse { type: 'question', itemId } (les
  *   clients relisent la question) — décompte en direct.
  * Les votes ne tranchent jamais : aucune fonction ici ne change le statut à partir des votes.
+ * canEditOptions d'une copie de séance : admin global en mode admin seulement (viewer.lockBypass, 2026-12-15).
  */
 import { QUESTION_STATUS, isQuestionAnswered, type QuestionView } from '@spok/shared';
 import { liveHub } from './liveHub.js';
@@ -57,7 +58,7 @@ export async function isSessionHostFor(prisma: any, spaceId: string, userId: str
  * Droits du lecteur. canReadSpace (2026-11-12) : peut-il lire un autre espace (élément lié à une réponse) ? Absent =
  * seuls les éléments liés du même espace que la question sont montrés.
  */
-interface ViewerRights { userId?: string; role?: string | null; canReadSpace?: (spaceId: string) => Promise<boolean> }
+interface ViewerRights { userId?: string; role?: string | null; canReadSpace?: (spaceId: string) => Promise<boolean>; lockBypass?: () => Promise<boolean> }
 
 /** Éléments liés aux réponses, lisibles par le lecteur (même espace que la question, ou espace accessible) */
 async function readableRefItems(prisma: any, item: any, options: any[], viewer: ViewerRights) {
@@ -117,7 +118,7 @@ export async function loadQuestionView(prisma: any, item: any, viewer: ViewerRig
     myOptionIds: viewer.userId ? (votes ?? []).filter((v: any) => v.userId === viewer.userId).map((v: any) => v.optionId) : [],
     canVote: !!viewer.userId && isWriter && open,
     canDecide,
-    canEditOptions: !locked && manages,
+    canEditOptions: (!locked || (!!viewer.lockBypass && await viewer.lockBypass())) && manages,
     locked,
   };
 }

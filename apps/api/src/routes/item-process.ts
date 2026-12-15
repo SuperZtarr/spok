@@ -28,6 +28,7 @@
  *   DELETE …/process/lanes/:laneId (places du couloir rendues libres via onDelete SetNull — le client convertit
  *   d'abord leurs coordonnées en absolu).
  * Mise en page : pas d'audit log (comme l'ancienne vue).
+ * Copie de séance (lockedAt) : modifiable par un admin global en mode admin (adminLockBypass, 2026-12-15).
  */
 import { FastifyPluginAsync, FastifyReply, FastifyRequest } from 'fastify';
 import { z } from 'zod';
@@ -36,6 +37,7 @@ import type { ItemType, ProcessCanvasView, ProcessItemView } from '@spok/shared'
 import { checkSpaceAccess, filterReadableSpaceIds, getEffectiveVisibilities } from '../utils/articleAccess.js';
 import { isLessVisible, type VisibilityInfo } from '../utils/articleVisibility.js';
 import { canEditWithRole, statusesBySpace } from './item-article.js';
+import { adminLockBypass } from '../utils/itemLock.js';
 
 /** Champs d'un élément posé, lus pour le résoudre (question : réponses dans l'ordre, réponse retenue) */
 export const PROCESS_ITEM_SELECT = {
@@ -72,6 +74,7 @@ export async function resolveProcessItems(prisma: any, rows: Row[], readerId: st
   for (const adder of adders) adderReadable.set(adder, new Set(await filterReadableSpaceIds(prisma, adder, spaceIds, false)));
   const readerReadable = new Set(await filterReadableSpaceIds(prisma, readerId, spaceIds, isAdminMode));
   const statuses = await statusesBySpace(prisma, spaceIds);
+  const lockBypass = await adminLockBypass(prisma, { isAdminMode, user: { userId: readerId } });
   const readerRole = new Map<string, string | undefined>();
   if (readerId) {
     for (const spaceId of readerReadable) readerRole.set(spaceId, (await checkSpaceAccess(prisma, readerId, spaceId, isAdminMode))?.role);
@@ -94,7 +97,7 @@ export async function resolveProcessItems(prisma: any, rows: Row[], readerId: st
       dueDate: isoOrNull(it.dueDate),
       parentId: it.parentId,
       canOpen,
-      canEdit: canOpen && canEditWithRole(readerRole.get(it.spaceId), it, readerId),
+      canEdit: canOpen && canEditWithRole(readerRole.get(it.spaceId), it, readerId, lockBypass),
       spaceId: canOpen ? it.spaceId : null,
       question: it.type === 'QUESTION'
         ? {
@@ -139,7 +142,7 @@ export async function loadProcessView(prisma: any, spaceId: string, processId: s
     processId,
     spaceId,
     grouping: canvasGrouping(process.type) ?? 'lanes',
-    canEditProcess: !process.lockedAt && (membership.role === 'OWNER' || membership.role === 'MEMBER') && !!readerId,
+    canEditProcess: (!process.lockedAt || await adminLockBypass(prisma, { isAdminMode, user: { userId: readerId } })) && (membership.role === 'OWNER' || membership.role === 'MEMBER') && !!readerId,
     nodes: nodeRows.map((n: any) => ({
       itemId: n.itemId, x: n.x, y: n.y, laneId: n.laneId ?? null,
       container: !!n.container, width: n.width ?? null, height: n.height ?? null,
@@ -209,7 +212,7 @@ export const itemProcessWriteRoutes: FastifyPluginAsync = async (fastify) => {
     if (!membership) { reply.notFound('Process not found'); return null; }
     const process = await prisma.item.findFirst({ where: { id, spaceId }, select: { id: true, type: true, spaceId: true, lockedAt: true } });
     if (!process || !isCanvasType(process.type)) { reply.notFound('Process not found'); return null; }
-    if (process.lockedAt || (membership.role !== 'OWNER' && membership.role !== 'MEMBER')) {
+    if ((process.lockedAt && !(await adminLockBypass(prisma, request))) || (membership.role !== 'OWNER' && membership.role !== 'MEMBER')) {
       reply.forbidden('You cannot edit this process');
       return null;
     }

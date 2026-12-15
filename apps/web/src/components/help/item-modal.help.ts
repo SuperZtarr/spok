@@ -23,7 +23,8 @@
    est sur sa page depuis le 2026-11-26 : son aide est dans pages/help/article.help.ts ; ici seulement composeMode /
    openArticleUnsaved (bouton « Composer » de la fiche). Vocabulaire unique (2026-11-26) : annonce item-modes-common-sheet sans date.
    Annonce item-section-help sans date : la session MEP la date. Annonce `item-types-simplified` (lot 4 contenus multiples) sans date : la session MEP la date. La clé `contentTypes` de l'élément est lue par ItemEditModal : ne pas la renommer.
-   Élément statut : bouton « Passer à … » du menu ⋮ (pas de fiche propre au menu) ; annonce item-menu-next-status sans date (2026-11-20). */
+   Élément statut : bouton « Passer à … » du menu ⋮ (pas de fiche propre au menu) ; annonce item-menu-next-status sans date (2026-11-20).
+   Élément modes : copie de séance verrouillée, modifiable en mode admin (2026-12-15, sans annonce : réservé à l'admin). */
 import type { HelpEntry } from '../../help/types';
 import { elementTourSteps, helpFromElements, type HelpElements } from '../../help/elements';
 import { collapsedModesLabel } from '../../lib/modeTexts';
@@ -50,7 +51,7 @@ export const elements = {
   modes: {
     title: 'Modes de la fiche',
     short: 'Lire, Modifier ou Composer.',
-    text: 'Les trois affichages d\'un élément, avec les mêmes mots partout (fiche, page d\'un article, canevas d\'un process, menu ⋮). Lire présente l\'élément comme un document : description mise en forme, contenus (images, schémas) en grand, prête à copier ou imprimer ; pour un article, Lire montre ses blocs ; pour un process, son canevas en consultation (sans grille). Modifier revient à la fiche complète, avec tous ses champs. Composer ouvre, dans la fiche en plein écran, l\'atelier d\'un article (placer ses blocs à la souris) ou d\'un process (poser et relier des éléments) : la vue et sa barre restent derrière ; il est grisé tant que l\'élément n\'est pas enregistré dans ce type ou qu\'une modification attend. Sans droit de modifier, seul Lire est proposé.',
+    text: 'Les trois affichages d\'un élément, avec les mêmes mots partout (fiche, page d\'un article, canevas d\'un process, menu ⋮). Lire présente l\'élément comme un document : description mise en forme, contenus (images, schémas) en grand, prête à copier ou imprimer ; pour un article, Lire montre ses blocs ; pour un process, son canevas en consultation (sans grille). Modifier revient à la fiche complète, avec tous ses champs. Composer ouvre, dans la fiche en plein écran, l\'atelier d\'un article (placer ses blocs à la souris) ou d\'un process (poser et relier des éléments) : la vue et sa barre restent derrière ; il est grisé tant que l\'élément n\'est pas enregistré dans ce type ou qu\'une modification attend. Sans droit de modifier, seul Lire est proposé. Une copie de séance (bandeau orange en haut) est verrouillée : tags et commentaires seulement — sauf en mode admin, où elle se modifie comme tout élément.',
     target: '[data-tour="item-mode-switch"]',
     noZone: true,
     side: 'bottom',

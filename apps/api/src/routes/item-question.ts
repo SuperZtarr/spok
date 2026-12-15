@@ -21,11 +21,13 @@
  * Vue : un élément lié n'est montré (titre, type, espace) qu'au lecteur qui peut lire son espace (viewerOf).
  * Toute écriture diffuse { type: 'question' } si l'élément est dans un espace de séance (notifyLiveQuestion).
  * Les votes ne tranchent jamais : seule la route outcome change l'issue.
+ * Options d'une question de séance (lockedAt) : modifiables par un admin global en mode admin (adminLockBypass, 2026-12-15) ; l'issue en séance reste à l'animateur (actions d'animation, décision 2026-10-13).
  */
 import { FastifyPluginAsync } from 'fastify';
 import { z } from 'zod';
 import { QUESTION_STATUS, isQuestionAnswered } from '@spok/shared';
 import { checkSpaceAccess } from './items.js';
+import { adminLockBypass } from '../utils/itemLock.js';
 import { canMemberManageItem } from '../utils/itemOwnership.js';
 import { createAuditLog, serializeItemForAudit } from '../utils/audit.js';
 import {
@@ -64,6 +66,7 @@ const viewerOf = (prisma: any, userId: string | undefined, membership: any, isAd
   userId: userId || undefined,
   role: userId ? membership.role : null,
   canReadSpace: async (spaceId: string) => !!(await checkSpaceAccess(prisma, userId, spaceId, isAdminMode)),
+  lockBypass: () => adminLockBypass(prisma, { isAdminMode, user: { userId } }),
 });
 
 /** Lecture (authentification facultative) */
@@ -88,7 +91,7 @@ export const itemQuestionWriteRoutes: FastifyPluginAsync = async (fastify) => {
     if (!membership) return reply.notFound('Space not found');
     const item = await findQuestion(prisma, request.params.spaceId, request.params.id);
     if (!item) return reply.notFound('Question introuvable');
-    if (item.lockedAt) return reply.forbidden('Question de séance verrouillée : ses options ne se modifient pas');
+    if (item.lockedAt && !(await adminLockBypass(prisma, request))) return reply.forbidden('Question de séance verrouillée : ses options ne se modifient pas');
     if (!canManage(membership, item, userId)) return reply.forbidden('Réservé à qui peut modifier la question');
     const body = optionsSchema.parse(request.body);
 

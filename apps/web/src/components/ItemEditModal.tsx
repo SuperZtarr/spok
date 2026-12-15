@@ -64,7 +64,8 @@
  * Aide par section (2026-11-12) : chaque section porte son « ? » (ElementHelp, élément de item-modal.help.ts de même
  * clé) ; le « ? » de l'en-tête est compact (résumé, tutoriel, mode Aide, sans liste). Section ajoutée = son « ? ».
  * Copie de séance live (lockedAt) : lecture seule sauf tags (canEditTags) et contributions ; bandeau d'origine ;
- * l'enregistrement n'envoie alors que tagIds (l'API refuse tout autre champ, cf. utils/itemLock.ts).
+ * l'enregistrement n'envoie alors que tagIds (l'API refuse tout autre champ, cf. utils/itemLock.ts). En mode admin
+ * (2026-12-15) la copie est modifiable comme tout élément ; le bandeau reste, avec « Mode admin : modifiable ».
  * Pied : boutons « Ajouter à la préparation » / « Présenter en séance » si la séance live active le permet (liveItemActions) ;
  * le premier est grisé (« Déjà dans la préparation de … ») quand l'élément y est, d'après le cache de la séance (useLiveSession).
  * Contributions affichées via sanitizeHtml (règle user-html-sanitized) ; liens des contenus : ItemContentsSection (safeHref).
@@ -129,6 +130,7 @@
  * Types à composants (groupe « Compositions » : Article, Question — isComposedType, 2026-11-11) : choisir un de ces types
  * enregistre aussitôt le type seul, fiche ouverte, pour afficher ses composants (règle composed-type-autosave).
  */
+import { useAdminMode } from './DevDbStatus';
 import { useState, useEffect, useMemo, useCallback, useRef } from 'react';
 import { RELATION_TYPE_LIST, getRelationMeta, type OfficialRelationType } from '../constants/relationTypes';
 import { assignmentReceiptLabel } from '../lib/assignmentReceipt';
@@ -414,7 +416,9 @@ export function ItemEditModal({
   const isItemAuthor = !!user && !!item && (item as any).createdById === user.id;
   const isItemAssignee = !!user && !!item && item.assignedToId === user.id;
   // Copie de séance verrouillée : lecture seule (commentaires et tags restent possibles) — cf. itemLock.ts côté API
-  const isLockedCopy = !!item?.lockedAt;
+  // Mode admin (2026-12-15) : une copie de séance redevient modifiable — l'API lève le verrou (adminLockBypass)
+  const adminMode = useAdminMode();
+  const isLockedCopy = !!item?.lockedAt && !adminMode;
   const canEdit = canEditProp && !isLockedCopy && (isNewItem || isSpaceOwner || isItemAuthor || isItemAssignee);
   const canEditTags = canEditProp && (canEdit || isLockedCopy);
   // Séance live active : actions « Ajouter à la préparation » / « Présenter en séance » du pied
@@ -1311,9 +1315,9 @@ export function ItemEditModal({
         <div className="py-8 text-center text-muted-foreground">Chargement...</div>
       ) : item ? (
         <form onSubmit={handleSubmit} className="flex flex-col min-h-0 flex-1">
-          {isLockedCopy && (
+          {!!item.lockedAt && (
             <div className="mb-3 rounded border border-orange-300 bg-orange-50 dark:bg-orange-950/30 px-3 py-2 text-xs">
-              Copie de séance — présentée le {new Date(item!.lockedAt!).toLocaleString('fr-FR')}. Contenu verrouillé ; commentaires et tags possibles.
+              Copie de séance — présentée le {new Date(item.lockedAt).toLocaleString('fr-FR')}. {isLockedCopy ? 'Contenu verrouillé ; commentaires et tags possibles.' : 'Mode admin : modifiable.'}
             </div>
           )}
           {/* En-tête commun (réorganisation, lot 2, 2026-11-13) — même structure dans Modifier, Afficher et Composer :

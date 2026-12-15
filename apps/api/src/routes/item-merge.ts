@@ -19,12 +19,13 @@
  * visibilité inchangés (même espace) — utils/itemSecrets.ts. Pas de plafond appliqué à la fusion.
  * Fichiers (2026-11-26) : doublons écartés et images d'une description non gardée vont à la corbeille du stockage
  * s'ils ne servent plus nulle part (utils/storageTrash.ts, motif MERGE).
+ * Copie de séance (lockedAt) : verrou levé pour un admin global en mode admin (adminLockBypass, 2026-12-15).
  */
 import { FastifyPluginAsync } from 'fastify';
 import { z } from 'zod';
 import { createAuditLog, serializeItemForAudit } from '../utils/audit.js';
 import { checkSpaceAccess } from './items.js';
-import { isLocked, LOCKED_MESSAGE } from '../utils/itemLock.js';
+import { adminLockBypass, isLocked, LOCKED_MESSAGE } from '../utils/itemLock.js';
 import { canMemberManageItem } from '../utils/itemOwnership.js';
 import { loadContentMergePlan, applyContentMergePlan, ContentMergeError } from '../utils/contentMerge.js';
 import { loadExternalRefsMerge, applyExternalRefsMerge } from '../utils/externalRefsMerge.js';
@@ -92,7 +93,7 @@ export const itemMergeRoutes: FastifyPluginAsync = async (fastify) => {
 
     if (!source) return reply.notFound('Source item not found');
     if (!target) return reply.notFound('Target item not found');
-    if (isLocked(source) || isLocked(target)) return reply.forbidden(LOCKED_MESSAGE);
+    if ((isLocked(source) || isLocked(target)) && !(await adminLockBypass(fastify.prisma, request))) return reply.forbidden(LOCKED_MESSAGE);
     if (membership.role === 'MEMBER'
       && !(canMemberManageItem(source, request.user.userId) && canMemberManageItem(target, request.user.userId))) {
       return reply.forbidden('Members can only merge items they created or are assigned to');
@@ -292,7 +293,7 @@ export const itemMergeRoutes: FastifyPluginAsync = async (fastify) => {
     }
     const children = chosen ? allChildren.filter((c) => chosen.has(c.id)) : allChildren;
     if (children.length === 0) return reply.badRequest('No child selected');
-    if (isLocked(parent) || children.some(isLocked)) return reply.forbidden(LOCKED_MESSAGE);
+    if ((isLocked(parent) || children.some(isLocked)) && !(await adminLockBypass(fastify.prisma, request))) return reply.forbidden(LOCKED_MESSAGE);
     if (membership.role === 'MEMBER'
       && ![parent, ...children].every(i => canMemberManageItem(i, request.user.userId))) {
       return reply.forbidden('Members can only absorb items they created or are assigned to');

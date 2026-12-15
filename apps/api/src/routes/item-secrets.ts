@@ -25,6 +25,7 @@
  * libellé seulement, lu par l'historique de la fiche) ; révélation = action READ (changes.after.secretRead) +
  * revealCount / lastRevealedAt. Jamais de valeur, d'identifiant ni de chiffré dans un journal ou un message d'erreur.
  * Règles de gestion : apps/web/src/lib/businessRules.ts (item-secrets).
+ * Copie de séance (lockedAt) : verrou levé pour un admin global en mode admin (adminLockBypass, 2026-12-15).
  */
 import { FastifyPluginAsync } from 'fastify';
 import { randomUUID } from 'node:crypto';
@@ -32,7 +33,7 @@ import { z } from 'zod';
 import { ITEM_SECRETS_MAX, ITEM_SECRET_LIMITS, ITEM_SECRET_VISIBILITIES, type ItemSecretSummary } from '@spok/shared';
 import { checkSpaceAccess, isCommunityOwnerOfSpace } from './items.js';
 import { writableTargetItem } from './item-contents.js';
-import { isLocked, LOCKED_MESSAGE } from '../utils/itemLock.js';
+import { adminLockBypass, isLocked, LOCKED_MESSAGE } from '../utils/itemLock.js';
 import { createAuditLog } from '../utils/audit.js';
 import { getRequestContext } from '../utils/requestContext.js';
 import { isSecretsConfigured, encryptSecret, decryptSecret } from '../utils/secretCrypto.js';
@@ -155,7 +156,7 @@ export const itemSecretRoutes: FastifyPluginAsync = async (fastify) => {
     if (!access.canWrite) return reply.forbidden('Les lecteurs ne peuvent pas ajouter de données sécurisées');
     const item = await itemOf(fastify, request, reply);
     if (!item) return reply;
-    if (isLocked(item)) return reply.forbidden(LOCKED_MESSAGE);
+    if (isLocked(item) && !(await adminLockBypass(fastify.prisma, request))) return reply.forbidden(LOCKED_MESSAGE);
     if (!isSecretsConfigured()) return reply.serviceUnavailable(NOT_CONFIGURED);
     const total = await fastify.prisma.itemSecret.count({ where: { itemId: item.id } });
     if (total >= ITEM_SECRETS_MAX) return reply.conflict(`Un élément porte au plus ${ITEM_SECRETS_MAX} données sécurisées`);
@@ -188,7 +189,7 @@ export const itemSecretRoutes: FastifyPluginAsync = async (fastify) => {
     const secret = await findSecret(fastify.prisma, item.id, request.params.secretId);
     if (!secret || !canSee(access, secret)) return reply.notFound('Donnée introuvable');
     if (secret.createdById !== access.userId) return reply.forbidden("Seul l'auteur modifie une donnée sécurisée");
-    if (isLocked(item)) return reply.forbidden(LOCKED_MESSAGE);
+    if (isLocked(item) && !(await adminLockBypass(fastify.prisma, request))) return reply.forbidden(LOCKED_MESSAGE);
     const touchesCipher = body.value !== undefined || (body.login !== undefined && body.login !== null && body.login !== '');
     if (touchesCipher && !isSecretsConfigured()) return reply.serviceUnavailable(NOT_CONFIGURED);
     const data: Record<string, unknown> = {};
@@ -218,7 +219,7 @@ export const itemSecretRoutes: FastifyPluginAsync = async (fastify) => {
     if (secret.createdById !== access.userId && !access.isAdminMode) {
       return reply.forbidden("Seul l'auteur supprime une donnée sécurisée");
     }
-    if (isLocked(item)) return reply.forbidden(LOCKED_MESSAGE);
+    if (isLocked(item) && !(await adminLockBypass(fastify.prisma, request))) return reply.forbidden(LOCKED_MESSAGE);
     await fastify.prisma.itemSecret.delete({ where: { id: secret.id } });
     await touchItem(fastify.prisma, item.id, access.userId);
     await logSecretChange(fastify.prisma, request, item.id, { op: 'remove', kind: 'SECRET', name: secret.label });
@@ -236,7 +237,7 @@ export const itemSecretRoutes: FastifyPluginAsync = async (fastify) => {
     const secret = await findSecret(fastify.prisma, item.id, request.params.secretId);
     if (!secret || !canSee(access, secret)) return reply.notFound('Donnée introuvable');
     if (secret.createdById !== access.userId || !access.canWrite) return reply.forbidden("Seul l'auteur déplace une donnée sécurisée");
-    if (isLocked(item)) return reply.forbidden(LOCKED_MESSAGE);
+    if (isLocked(item) && !(await adminLockBypass(fastify.prisma, request))) return reply.forbidden(LOCKED_MESSAGE);
     if (targetItemId === item.id) return reply.badRequest('La donnée est déjà sur cet élément');
     const target = await writableTargetItem(fastify, request, reply, targetItemId);
     if (!target) return reply;

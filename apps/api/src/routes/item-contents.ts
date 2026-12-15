@@ -36,13 +36,14 @@
  * (entity Item, entityId = élément) avec changes.after.contentChange = { op, kind, name, previousName?, … } — lue par
  * l'historique de la fiche (utils/itemHistory.ts). Clé ignorée par la restauration admin : pas d'entité ItemContent,
  * que la restauration (auditLogs.ts) traiterait comme un élément. L'aperçu PNG d'un schéma (previewOf) n'est pas tracé.
+ * Copie de séance (lockedAt) : verrou levé pour un admin global en mode admin (adminLockBypass, 2026-12-15).
  */
 import { FastifyPluginAsync } from 'fastify';
 import { z } from 'zod';
 import { ITEM_CONTENTS_MAX, validateUpload, CONTACT_CONTENT_KINDS, CONTACT_VALUE_MAX, PHONE_PATTERN, type ContactContentKind } from '@spok/shared';
 import { isR2Configured, isR2Url, isItemStorageUrl, processImage, uploadImageToR2, uploadFileToR2, deleteFileFromR2 } from '../utils/r2.js';
 import { checkSpaceAccess } from './items.js';
-import { isLocked, LOCKED_MESSAGE } from '../utils/itemLock.js';
+import { adminLockBypass, isLocked, LOCKED_MESSAGE } from '../utils/itemLock.js';
 import { storeFilePreview } from '../utils/filePreview.js';
 import { storeLinkPreview } from '../utils/linkPreview.js';
 import { createAuditLog } from '../utils/audit.js';
@@ -94,7 +95,7 @@ async function writableItem(fastify: any, request: any, reply: any) {
   }
   const item = await fastify.prisma.item.findFirst({ where: { id, spaceId } });
   if (!item) { reply.notFound('Item not found'); return null; }
-  if (isLocked(item)) { reply.forbidden(LOCKED_MESSAGE); return null; }
+  if (isLocked(item) && !(await adminLockBypass(fastify.prisma, request))) { reply.forbidden(LOCKED_MESSAGE); return null; }
   return item;
 }
 
@@ -369,6 +370,6 @@ export async function writableTargetItem(fastify: any, request: any, reply: any,
   const membership = target ? await checkSpaceAccess(fastify.prisma, request.user.userId, target.spaceId, request.isAdminMode) : null;
   if (!target || !membership) { reply.notFound('Élément cible introuvable'); return null; }
   if (membership.role !== 'OWNER' && membership.role !== 'MEMBER') { reply.forbidden("Vous ne pouvez pas modifier l'élément cible"); return null; }
-  if (isLocked(target)) { reply.forbidden(LOCKED_MESSAGE); return null; }
+  if (isLocked(target) && !(await adminLockBypass(fastify.prisma, request))) { reply.forbidden(LOCKED_MESSAGE); return null; }
   return target;
 }

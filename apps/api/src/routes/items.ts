@@ -37,13 +37,14 @@
  * la liste sans xml (poids des schémas). Écriture : item-contents.ts (seule source des médias, plus de pont).
  * Types d'item (z.enum, filtre ?type=) : ITEM_TYPES / isItemType du registre des types (@spok/shared), jamais recopiés.
  * Sous-routes de canevas : article (item-article.ts) et process (item-process.ts, 2026-11-21), lecture anonyme possible.
+ * Copie de séance (lockedAt) : verrou levé pour un admin global en mode admin (adminLockBypass, 2026-12-15).
  */
 import { FastifyPluginAsync } from 'fastify';
 import { statusDateDefaults } from '../utils/statusDates.js';
 import { statusesOfSpace } from '../utils/referentiels.js';
 import { z } from 'zod';
 import { assignmentStamp, computeAssignmentReceipts, exclusiveAssignee } from '../utils/assignment.js';
-import { isLocked, lockedFieldViolations, LOCKED_MESSAGE } from '../utils/itemLock.js';
+import { adminLockBypass, isLocked, lockedFieldViolations, LOCKED_MESSAGE } from '../utils/itemLock.js';
 import { canMemberManageItem } from '../utils/itemOwnership.js';
 import { createAuditLog, serializeItemForAudit } from '../utils/audit.js';
 import { createItemTree } from '../utils/itemTree.js';
@@ -754,7 +755,7 @@ export const itemsRoutes: FastifyPluginAsync = async (fastify) => {
       }
 
       // Copie de sÃ©ance : seule l'organisation (parent, tags) est modifiable, par tout membre
-      if (isLocked(existingItem)) {
+      if (isLocked(existingItem) && !(await adminLockBypass(fastify.prisma, request))) {
         if (lockedFieldViolations(request.body as Record<string, unknown>).length > 0) {
           return reply.forbidden(LOCKED_MESSAGE);
         }
@@ -1014,7 +1015,7 @@ export const itemsRoutes: FastifyPluginAsync = async (fastify) => {
       where: { id: request.params.id, spaceId: request.params.spaceId },
     });
     if (!item) return reply.notFound('Item not found');
-    if (isLocked(item)) return reply.forbidden(LOCKED_MESSAGE);
+    if (isLocked(item) && !(await adminLockBypass(fastify.prisma, request))) return reply.forbidden(LOCKED_MESSAGE);
     // Découpage par arbre de titres (chemins choisis) : source unique partagée avec l'aperçu de la modale
     const path = z.array(z.number().int().min(0)).min(1).max(3);
     const bodyParsed = z.object({

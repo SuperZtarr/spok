@@ -2,12 +2,14 @@
  * Refusé sur copie de séance verrouillée (itemLock). Les places des items migrés dans un process (type PROCESS)
  * ne bougent pas : elles sont rattachées au process, pas à l'espace (2026-11-21).
  * Tags : tagMapping (utils/tagScope.ts, 2026-11-11) — plus de copie en tags d'espace ; tags de communauté et globaux
- * suivent (avant : seuls les tags d'espace étaient repris). */
+ * suivent (avant : seuls les tags d'espace étaient repris).
+ * Copie de séance (lockedAt) : verrou levé pour un admin global en mode admin (adminLockBypass, 2026-12-15).
+ */
 import { FastifyPluginAsync } from 'fastify';
 import { z } from 'zod';
 import { createAuditLog, serializeItemForAudit, serializeSpaceForAudit } from '../utils/audit.js';
 import { checkSpaceAccess } from './items.js';
-import { isLocked, LOCKED_MESSAGE } from '../utils/itemLock.js';
+import { adminLockBypass, isLocked, LOCKED_MESSAGE } from '../utils/itemLock.js';
 import { tagMapping } from '../utils/tagScope.js';
 
 const convertToSpaceSchema = z.object({
@@ -42,7 +44,7 @@ export const itemConvertRoutes: FastifyPluginAsync = async (fastify) => {
     if (!item) {
       return reply.notFound('Item not found');
     }
-    if (isLocked(item)) return reply.forbidden(LOCKED_MESSAGE);
+    if (isLocked(item) && !(await adminLockBypass(fastify.prisma, request))) return reply.forbidden(LOCKED_MESSAGE);
 
     // Get source space for default communityId
     const sourceSpace = await fastify.prisma.space.findUnique({

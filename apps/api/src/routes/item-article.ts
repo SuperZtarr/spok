@@ -37,6 +37,7 @@
  * d'origine, sinon DEFAULT_STATUSES ; 'undefined' → null), priorité et dates ISO : ligne d'infos du rendu par type.
  * Contenus (contenus multiples, lot 3a, 2026-11-08) : chaque bloc disponible porte les contenus de l'élément
  * (images, fichiers, liens, schémas — sans xml, ordre fixe des sortes puis position) : le web rend le bloc selon eux.
+ * Copie de séance (lockedAt) : modifiable par un admin global en mode admin (adminLockBypass, 2026-12-15).
  */
 import { FastifyPluginAsync } from 'fastify';
 import { z } from 'zod';
@@ -51,6 +52,7 @@ import { rankArticleCandidates, type CandidateRow } from '../utils/articleCandid
 import { canMemberManageItem } from '../utils/itemOwnership.js';
 import { isLessVisible, type VisibilityInfo } from '../utils/articleVisibility.js';
 import { blockDepths, loadParentChain } from '../utils/articleHierarchy.js';
+import { adminLockBypass } from '../utils/itemLock.js';
 import { createAuditLog, serializeItemForAudit } from '../utils/audit.js';
 
 type RefItem = {
@@ -90,9 +92,10 @@ export const REF_ITEM_SELECT = {
   },
 } as const;
 
-/** Droit de modifier un élément d'un espace donné, pour un rôle déjà résolu (OWNER libre, MEMBER auteur/assigné). */
-export function canEditWithRole(role: string | undefined, item: { createdById: string | null; assignedToId: string | null; lockedAt: unknown }, userId: string | undefined): boolean {
-  if (!userId || item.lockedAt) return false;
+/** Droit de modifier un élément d'un espace donné, pour un rôle déjà résolu (OWNER libre, MEMBER auteur/assigné).
+ *  lockBypass : admin global vérifié en mode admin (adminLockBypass) — une copie de séance reste alors modifiable. */
+export function canEditWithRole(role: string | undefined, item: { createdById: string | null; assignedToId: string | null; lockedAt: unknown }, userId: string | undefined, lockBypass = false): boolean {
+  if (!userId || (item.lockedAt && !lockBypass)) return false;
   if (role === 'OWNER') return true;
   return role === 'MEMBER' && canMemberManageItem(item, userId);
 }
@@ -107,6 +110,7 @@ export async function resolveBlocks(prisma: any, rows: BlockRow[], readerId: str
   }
   const readerReadable = new Set(await filterReadableSpaceIds(prisma, readerId, spaceIds, isAdminMode));
   const statuses = await statusesBySpace(prisma, spaceIds);
+  const lockBypass = await adminLockBypass(prisma, { isAdminMode, user: { userId: readerId } });
   const readerRole = new Map<string, string | undefined>();
   if (readerId) {
     for (const spaceId of readerReadable) {
@@ -140,7 +144,7 @@ export async function resolveBlocks(prisma: any, rows: BlockRow[], readerId: str
           id: c.id, kind: c.kind as ItemContentKind, url: c.url, name: c.name, mimeType: c.mimeType,
         })),
         canOpen,
-        canEdit: canOpen && canEditWithRole(readerRole.get(r.item.spaceId), r.item, readerId),
+        canEdit: canOpen && canEditWithRole(readerRole.get(r.item.spaceId), r.item, readerId, lockBypass),
         spaceId: canOpen ? r.item.spaceId : null,
       },
     };
@@ -169,7 +173,7 @@ export async function loadArticleView(prisma: any, spaceId: string, articleId: s
   return {
     articleId,
     blocks,
-    canEditArticle: canEditWithRole(membership.role, article, readerId),
+    canEditArticle: canEditWithRole(membership.role, article, readerId, !!article.lockedAt && await adminLockBypass(prisma, { isAdminMode, user: { userId: readerId } })),
   };
 }
 
@@ -209,7 +213,8 @@ async function requireArticleEditor(fastify: any, request: any, reply: any) {
     select: { id: true, type: true, spaceId: true, createdById: true, assignedToId: true, lockedAt: true },
   });
   if (!article || article.type !== 'ARTICLE') { reply.notFound('Article not found'); return null; }
-  if (!canEditWithRole(membership.role, article, userId)) { reply.forbidden('You cannot edit this article'); return null; }
+  const lockBypass = !!article.lockedAt && await adminLockBypass(fastify.prisma, request);
+  if (!canEditWithRole(membership.role, article, userId, lockBypass)) { reply.forbidden('You cannot edit this article'); return null; }
   return { article, userId };
 }
 
