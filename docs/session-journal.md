@@ -16,6 +16,9 @@
 
 ## EN COURS
 
+- 2026-12-15 — MEP : 2 commits séance (images diffusées sur toute la largeur ; régie : images des cartes + encadré réservé toujours visible, annonce live-regie-card-images datée 2026-12-15 ; businessRules : règle live-session-regie seulement). GARDÉS : « Déplacer ou dupliquer » + reste Déplacer du 404 ; « exemplaires » du Process ; questions / notifications.
+- 2026-12-15 — Régie : images des cartes estompées si non diffusées, encadré réservé (Diffuser) visible quel que soit l'onglet : inscrit PRÊT POUR MEP, NON COMMITÉ.
+
 - 2026-12-15 — MEP : Régie, onglet « Aperçu » d'une carte (annonce live-regie-preview datée 2026-12-15 ; businessRules : règle live-session-regie seulement). GARDÉS : « Déplacer ou dupliquer » + reste Déplacer du 404 ; « exemplaires » du Process ; questions / notifications.
 - 2026-12-15 — Régie : onglet Aperçu (rendu d'une carte, non-diffusé estompé) : inscrit PRÊT POUR MEP, NON COMMITÉ, non vérifié à l'écran.
 

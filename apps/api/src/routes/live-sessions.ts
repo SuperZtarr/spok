@@ -70,6 +70,7 @@
  * les participants ne reçoivent que les lignes déjà présentées (visibleAgenda, broadcastEach), sans vignette.
  * Vignette (thumbnailUrl = fichier de l'item source) : l'animateur les voit toutes, un présentateur seulement celles
  * de ses lignes (l'espace source d'un autre présentateur peut lui être fermé) — y compris dans les réponses HTTP.
+ * Même règle pour images (2026-12-15) : toutes les images de la source, diffusées ou non (cartes de la régie).
  */
 import { FastifyPluginAsync, FastifyReply, FastifyRequest } from 'fastify';
 import { z } from 'zod';
@@ -247,6 +248,8 @@ async function loadAgenda(prisma: any, sessionId: string): Promise<LiveAgendaIte
       presentedAt: r.presentedAt ? new Date(r.presentedAt).toISOString() : null,
       // Vignette parmi les contenus DIFFUSÉS seulement (une image réservée ne s'affiche pas en vignette)
       thumbnailUrl: thumbnailOf(shared),
+      // Toutes les images de la source, diffusées ou non (cartes de la régie, 2026-12-15) : même visibilité que la vignette
+      images: (source?.contents ?? []).filter((c) => c.id && c.url && (c.kind === 'IMAGE' || c.kind === 'DIAGRAM')).map((c) => ({ id: c.id!, url: c.url! })),
       depth: depthIn(r.sourceItemId, sourceById),
       shareDescription: r.shareDescription ?? true,
       hiddenContentIds: hidden,

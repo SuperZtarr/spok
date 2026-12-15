@@ -8,8 +8,10 @@
  *   nextRowId — agendaProgress.ts), « Vue participant » (nouvel onglet), Démarrer / Terminer (animateur, avec
  *   confirmation pour Terminer), retour à l'espace de la séance.
  * - Centre : la préparation en grandes cartes (AgendaPanel layout="cards") — projeter, diffuser, ordonner, ajouter.
- * - Colonne « À l'écran » : ce que voit la salle (LiveCurrentContent sur asParticipantView), puis, selon le rôle réel,
- *   l'encadré réservé (PrivateNotes) et « À révéler » (PendingChildren, animateur) ; onglet « Rechercher »
+ * - Colonne de droite : en tête, quel que soit l'onglet (2026-12-15, demande Thomas : les boutons « Diffuser » des
+ *   contenus disparaissaient sur l'onglet Aperçu), l'encadré réservé de l'élément à l'écran (PrivateNotes, Diffuser
+ *   pièce par pièce) et « À révéler » (PendingChildren, animateur) ; onglet « À l'écran » : ce que voit la salle
+ *   (LiveCurrentContent sur asParticipantView) ; onglet « Rechercher »
  *   (PresenterPanel) pour projeter un élément hors préparation.
  * - Onglet « Aperçu » (2026-12-13) : clic sur une carte → son rendu à l'écran avec sa diffusion actuelle, puis ce
  *   qu'elle ne diffuse pas, estompé (AgendaRowContents) ; Projeter, Régler la diffusion. Contenu source réservé à
@@ -120,6 +122,14 @@ export function LiveRegiePage() {
             {isLive && <button type="button" className={tabBtn('search')} onClick={() => setSide('search')}>{LIVE_LABELS.search}</button>}
           </div>
           <div className="min-h-0 flex-1 overflow-auto p-3">
+            {/* Élément à l'écran, pour vous seul et quel que soit l'onglet (2026-12-15) : ce qui reste réservé, avec
+                « Diffuser » pièce par pièce, et les sous-éléments à révéler */}
+            {current && (
+              <div data-help-zone="live-regie:reserve" className="mb-3 space-y-2">
+                <PrivateNotes sessionId={state.session.id} entryId={current.entry.id} />
+                {isHost && <PendingChildren sessionId={state.session.id} entryId={current.entry.id} live={live} />}
+              </div>
+            )}
             {side === 'preview' ? (
               !selected
                 ? <p className="text-sm text-muted-foreground">Cliquez sur une carte pour voir son rendu à l'écran et ce qu'elle ne diffuse pas.</p>
@@ -140,9 +150,6 @@ export function LiveRegiePage() {
                       </>
                     : <p className="text-sm text-muted-foreground">{isLive ? 'Rien à l\'écran pour l\'instant.' : statusStyle.label}</p>}
                 </div>
-                {/* Pour vous seul : ce qui reste réservé, et les sous-éléments à révéler */}
-                {current && <div className="mt-3"><PrivateNotes sessionId={state.session.id} entryId={current.entry.id} /></div>}
-                {current && isHost && <PendingChildren sessionId={state.session.id} entryId={current.entry.id} live={live} />}
               </>
             )}
           </div>

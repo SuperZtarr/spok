@@ -62,6 +62,9 @@ export interface LiveAgendaItem {
   presentedAt: string | null;
   /** Vignette de l'élément SOURCE (image, aperçu de schéma) : animateur/présentateurs seulement, null pour les participants. */
   thumbnailUrl: string | null;
+  /** Images de l'élément SOURCE (images et aperçus de schéma), diffusées ou non, dans l'ordre (2026-12-15 : cartes de la
+   *  régie, l'image non diffusée estompée) — même visibilité que la vignette : vide pour les autres. */
+  images: Array<{ id: string; url: string }>;
   /** Niveau dans l'arbre (2026-12-05) : nombre d'ancêtres de l'élément source eux-mêmes dans la préparation (0 = racine). */
   depth: number;
   /** Diffusion (2026-12-05) : false = description non copiée à l'affichage (réservée au présentateur). */
@@ -106,10 +109,10 @@ export interface LiveAgendaViewer { userId: string | null; isHost: boolean; hasR
  *  droit de voir) : animateur = toutes ; présentateur = celles de SES lignes ; participant = aucune. */
 export function visibleAgenda(agenda: LiveAgendaItem[], viewer: LiveAgendaViewer): LiveAgendaItem[] {
   if (viewer.isHost) return agenda;
-  if (viewer.hasRole) return agenda.map((a) => (a.presenter?.id === viewer.userId ? a : { ...a, thumbnailUrl: null, sharedContentKinds: [] }));
+  if (viewer.hasRole) return agenda.map((a) => (a.presenter?.id === viewer.userId ? a : { ...a, thumbnailUrl: null, images: [], sharedContentKinds: [] }));
   return agenda
     .filter((a) => a.presentedAt || (viewer.userId !== null && a.presenter?.id === viewer.userId))
-    .map((a) => ({ ...a, thumbnailUrl: null, sharedContentKinds: [] }));
+    .map((a) => ({ ...a, thumbnailUrl: null, images: [], sharedContentKinds: [] }));
 }
 
 /** Ce qui est réservé de l'élément affiché (animateur / présentateurs) : description et contenus de la source non

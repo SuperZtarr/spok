@@ -4,7 +4,8 @@
    Libellés tirés de components/live/liveLabels.ts. Couleurs : orange = séance en direct (LIVE_ACTION_CLASS).
    Annonces sans date : live-regie (élément preparation), live-participant-view (élément participant, déplacé de
    live-window le 2026-12-13 avec son bouton), live-regie-preview (élément apercu : rendu d'une carte et non-diffusé
-   estompé, 2026-12-13). */
+   estompé, 2026-12-13). 2026-12-15 : images des cartes, non diffusées estompées (élément preparation, annonce
+   live-regie-card-images) ; encadré réservé en tête de colonne quel que soit l'onglet (élément reserve). */
 import type { HelpEntry } from '../../help/types';
 import { elementTourSteps, helpFromElements, type HelpElements } from '../../help/elements';
 import { LIVE_LABELS } from '../../components/live/liveLabels';
@@ -38,9 +39,14 @@ const elements: HelpElements = {
   preparation: {
     title: 'La préparation en cartes',
     short: 'Chaque élément à projeter, en grand.',
-    text: `Chaque ligne de la préparation est une carte : vignette, titre (↳ pour un sous-élément), espace d'origine, présentateur, heure de présentation et ce qu'elle diffuse. « Projeter » l'affiche à tous ; la carte à l'écran est cerclée d'orange, celles déjà présentées sont pâlies. L'œil règle ce qui est diffusé, × retire la ligne, la poignée la déplace (l'animateur toutes, un présentateur les siennes). « Ajouter des éléments » complète la préparation.`,
+    text: `Chaque ligne de la préparation est une carte : ses images (en grand la première diffusée ; s'il y en a plusieurs, toutes en miniatures dessous — celles qui ne seront pas diffusées sont estompées en gris), titre (↳ pour un sous-élément), espace d'origine, présentateur, heure de présentation et ce qu'elle diffuse. « Projeter » l'affiche à tous ; la carte à l'écran est cerclée d'orange, celles déjà présentées sont pâlies. L'œil règle ce qui est diffusé, × retire la ligne, la poignée la déplace (l'animateur toutes, un présentateur les siennes). « Ajouter des éléments » complète la préparation.`,
     side: 'right',
     changes: [{
+      id: 'live-regie-card-images',
+      kind: 'evolution',
+      text: 'Régie : chaque carte montre toutes les images de l\'élément ; celles qui ne seront pas diffusées sont estompées en gris.',
+      date: '2026-12-15',
+    }, {
       id: 'live-regie',
       kind: 'new',
       text: 'Séances : la régie pilote la séance en plein écran — la préparation en grandes cartes, « Suivant » pour projeter la ligne d\'après, et ce que voit la salle à côté. Elle s\'ouvre depuis le bandeau de la séance ou la pastille « En direct ».',
@@ -61,8 +67,14 @@ const elements: HelpElements = {
   },
   ecran: {
     title: 'À l\'écran',
-    short: 'Ce que voit la salle, et ce qui vous est réservé.',
-    text: `« ${LIVE_LABELS.onScreen} » montre en petit ce que voient les participants. En dessous, pour vous seul : l'encadré « Réservé au présentateur » (description et contenus non diffusés, chacun publiable avec « Diffuser ») et, pour l'animateur, les sous-éléments « À révéler ». En direct, l'onglet « ${LIVE_LABELS.search} » projette un élément absent de la préparation.`,
+    short: 'Ce que voit la salle.',
+    text: `« ${LIVE_LABELS.onScreen} » montre en petit ce que voient les participants. En direct, l'onglet « ${LIVE_LABELS.search} » projette un élément absent de la préparation.`,
+    side: 'left',
+  },
+  reserve: {
+    title: 'Réservé, à diffuser',
+    short: 'Publier en direct ce que l\'élément à l\'écran garde pour vous.',
+    text: `En tête de la colonne de droite, quel que soit l'onglet, tant qu'un élément est à l'écran : l'encadré « Réservé au présentateur », en ${CONFIDENTIAL_STYLE.colorName} — sa description et chacun de ses contenus non diffusés, chacun avec « Diffuser » pour le montrer aussitôt à tous, et « Tout diffuser » ; les notes du présentateur qui le précèdent. Pour l'animateur, les sous-éléments « À révéler ». Rien de réservé : l'encadré n'apparaît pas.`,
     side: 'left',
   },
 };
