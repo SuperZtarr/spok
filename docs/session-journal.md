@@ -16,6 +16,9 @@
 
 ## EN COURS
 
+- 2026-12-16 — MEP : PDF Vue Texte (titres d'éléments mis en avant, hiérarchie indentée). GARDÉS : « Déplacer ou dupliquer » + reste Déplacer du 404 ; « exemplaires » du Process ; questions / notifications.
+- 2026-12-16 — PDF Vue Texte : bandeau gris sous chaque titre d'élément, retrait 8 mm par niveau, intertitres des descriptions plafonnés (masquaient les titres) ; spec TextView cd3af01fc086f3192193c0839 en to_validate : inscrit PRÊT POUR MEP, NON COMMITÉ.
+
 - 2026-12-16 — MEP : 4 commits (historique : modification d'élément = champs changés seulement, lot 1/3 — lots 2 et 3 sur accord de Thomas ; copies de séance modifiables en mode admin — item-process, item-question, question.ts, SpacePage, businessRules commités bloc par bloc, sans l'invitation ni les places multiples ; fenêtre en direct sans onglet Rechercher ; script stamp-help-dates : date locale). GARDÉS : « Déplacer ou dupliquer » + reste Déplacer du 404 ; « exemplaires » du Process ; questions / notifications.
 - 2026-12-15 — Volumétrie, lot 1 (historique compacté) : inscrit PRÊT POUR MEP, NON COMMITÉ. Mesure prod : base 397 Mo, 96 Mo d'historique dus à « Plan appartement » (image base64), ~200 Mo d'espace mort (item_views, contributions, audit_logs).
 

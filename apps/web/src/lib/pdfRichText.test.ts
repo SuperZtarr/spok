@@ -113,6 +113,20 @@ describe('renderRichText', () => {
     expect(calls.some(c => c.op === 'rect')).toBe(true);
   });
 
+  it('maxHeadingSize : H1 plafonné, niveaux échelonnés entre texte et plafond (Vue Texte)', () => {
+    const { doc, calls } = fakeDoc();
+    renderRichText(doc, '<h1>Un</h1><h2>Deux</h2><h3>Trois</h3>', { x: 0, y: 20, width: 100, fontSize: 9, maxHeadingSize: 10.5 });
+    const sizeBefore = (word: string) => {
+      const i = calls.findIndex(c => c.op === 'text' && c.args[0] === word);
+      return calls.slice(0, i).filter(c => c.op === 'size').pop()?.args[0] as number;
+    };
+    const [h1, h2, h3] = ['Un', 'Deux', 'Trois'].map(sizeBefore);
+    expect(h1).toBeCloseTo(10.5);
+    expect(h2).toBeLessThan(h1);
+    expect(h3).toBeLessThan(h2);
+    expect(h3).toBeGreaterThan(9);
+  });
+
   it('tableau dessiné en vrai (jsPDF) : texte des cellules, en-tête répété, texte suivant sous le tableau', () => {
     const doc = new jsPDF({ unit: 'mm', format: 'a4' });
     const rows = Array.from({ length: 80 }, (_, i) => `<tr><td>ligne ${i}</td><td>v${i}</td></tr>`).join('');

@@ -11,6 +11,10 @@
  * 2026-12-04 : exportTextDocumentPDF asynchrone (images des descriptions chargées d'abord, statut après le titre dans sa
  * couleur) ; PDF données : type / statut / priorité dans leur couleur (référentiels par défaut) ; en-têtes de tableaux
  * PDF_TABLE_HEAD_STYLES (violet, source unique dans pdfRichText).
+ * 2026-12-16 : PDF Vue Texte — titres d'éléments agrandis (ITEM_TITLE_PT / SUB_ITEM_TITLE_PT), intertitres des
+ * descriptions plafonnés en dessous (TEXT_DOC_MAX_HEADING_PT) — les intertitres bleus masquaient les titres
+ * d'éléments ; chaque titre sur un bandeau gris clair (plus foncé au premier niveau) qui part du retrait de son niveau
+ * (TEXT_DOC_INDENT_MM par niveau) : la hiérarchie se lit aux débuts des bandeaux.
  */
 import * as XLSX from 'xlsx';
 import { jsPDF } from 'jspdf';
@@ -187,6 +191,14 @@ export function exportDataPDF(items: Item[], filename: string, spaceName: string
   doc.save(`${filename}.pdf`);
 }
 
+/** Hiérarchie typographique du PDF Vue Texte : titre d'élément > titre de sous-élément > intertitre de description.
+ *  Les intertitres (bleus) restent toujours plus petits que les titres d'éléments (noirs), sinon ils les masquent. */
+export const ITEM_TITLE_PT = 14;
+export const SUB_ITEM_TITLE_PT = 12;
+export const TEXT_DOC_MAX_HEADING_PT = 10.5;
+/** Retrait par niveau d'arborescence (mm) : titre, bandeau, description et contributions de l'élément. */
+export const TEXT_DOC_INDENT_MM = 8;
+
 interface TextDocContribution {
   content: string;
   createdAt: string;
@@ -255,34 +267,45 @@ export async function exportTextDocumentPDF(
 
   const writeItem = (item: TextDocItem) => {
     const depth = item._depth || 0;
-    const indent = marginX + depth * 6;
-    const width = maxWidth - depth * 6;
+    const indent = marginX + depth * TEXT_DOC_INDENT_MM;
+    const width = maxWidth - depth * TEXT_DOC_INDENT_MM;
+    const titleLineH = depth === 0 ? 7 : 6.5;
+    const pad = 1.5;
 
-    doc.setFontSize(depth === 0 ? 13 : 11);
+    // Titre mis en avant : bandeau gris clair (plus foncé au premier niveau) qui commence au retrait du niveau,
+    // jusqu'à la marge droite — l'arborescence se lit aux débuts des bandeaux
+    y += depth === 0 ? 2 : 1;
+    const band = () => {
+      doc.setFillColor(...(depth === 0 ? [226, 232, 240] : [241, 245, 249]) as [number, number, number]);
+      doc.rect(indent - pad, y - titleLineH * 0.72, width + pad, titleLineH, 'F');
+    };
+    doc.setFontSize(depth === 0 ? ITEM_TITLE_PT : SUB_ITEM_TITLE_PT);
     doc.setFont('helvetica', 'bold');
     doc.setTextColor(0);
     const statusLabel = item.status ? pdfSafeText(statusLabels[item.status] || '') : '';
-    const titleLines: string[] = doc.splitTextToSize(pdfSafeText(item.title), width);
+    const titleLines: string[] = doc.splitTextToSize(pdfSafeText(item.title), width - pad);
     titleLines.forEach((line, i) => {
-      ensureSpace(6);
+      ensureSpace(titleLineH);
+      band();
       doc.text(line, indent, y);
       // Statut entre crochets, dans sa couleur, après la dernière ligne du titre (ou dessous s'il ne tient pas)
       if (i === titleLines.length - 1 && statusLabel) {
         const tag = `[${statusLabel}]`;
         let sx = indent + doc.getTextWidth(line) + 2.5;
-        if (sx + doc.getTextWidth(tag) > indent + width) { y += 6; ensureSpace(6); sx = indent; }
+        if (sx + doc.getTextWidth(tag) > indent + width - pad) { y += titleLineH; ensureSpace(titleLineH); band(); sx = indent; }
         doc.setTextColor(...hexToRgb(getStatusHex(item.status, statuses)));
         doc.text(tag, sx, y);
         doc.setTextColor(0);
       }
-      y += 6;
+      y += titleLineH;
     });
+    y += 1;
     doc.setFont('helvetica', 'normal');
 
     // Description et contributions : mise en forme conservée, saut de page ligne par ligne (pdfRichText)
     const richPage = { pageTop: 15, pageBottom: pageHeight - marginBottom };
     if (item.description?.trim()) {
-      y = renderRichText(doc, item.description, { x: indent, y, width, fontSize: 9, color: 60, images, ...richPage });
+      y = renderRichText(doc, item.description, { x: indent, y, width, fontSize: 9, color: 60, images, maxHeadingSize: TEXT_DOC_MAX_HEADING_PT, ...richPage });
     }
 
     for (const c of item.contributions || []) {
@@ -291,7 +314,7 @@ export async function exportTextDocumentPDF(
       doc.setTextColor(100);
       doc.text(`${c.author.name} — ${formatDate(c.createdAt)}`, indent + 3, y);
       y += 4.5;
-      y = renderRichText(doc, c.content, { x: indent + 3, y, width: width - 3, fontSize: 8.5, color: 40, images, ...richPage });
+      y = renderRichText(doc, c.content, { x: indent + 3, y, width: width - 3, fontSize: 8.5, color: 40, images, maxHeadingSize: TEXT_DOC_MAX_HEADING_PT, ...richPage });
     }
     y += 3;
   };

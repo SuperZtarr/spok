@@ -12,6 +12,8 @@
  *   ligne mot par mot sur opts.width, change de page dès qu'une ligne dépasserait opts.pageBottom ; renvoie le y suivant.
  * Lisibilité (retour de test cmx8179nx00bv12q42v3f89f1, 2026-12-03) : titres en bleu comme à l'écran, nettement plus
  * grands (H1 ×1,78, H2 ×1,5, H3 ×1,28) et aérés ; paragraphes espacés d'une demi-ligne ; surlignage (mark) = fond jaune.
+ * opts.maxHeadingSize (2026-12-16) : plafonne les intertitres sous les titres d'éléments écrits à part (Vue Texte, où
+ * les intertitres bleus des descriptions masquaient les titres d'éléments).
  * - pdfSafeText(s) : police helvetica / courier = jeu WinAnsi. Les caractères courants hors de ce jeu sont remplacés
  *   (flèches → « -> », coches → « [x] », ≤ ≥ ≠, espaces fines) ; les autres (emoji…) sont retirés plutôt qu'imprimés
  *   en caractères illisibles. À utiliser aussi pour tout texte écrit à part dans le PDF (titres des éléments).
@@ -399,6 +401,10 @@ export interface RichTextOptions {
   pageBottom?: number;
   /** Images déjà chargées (loadPdfImages), par src ; absente ou incomplète → mention « [Image : …] » */
   images?: Map<string, PdfImage>;
+  /** Taille maximale (pt) des intertitres : H1 la prend, les autres niveaux s'échelonnent entre fontSize et elle.
+   *  Pour un document où des titres d'éléments sont écrits à part (Vue Texte) : les intertitres doivent rester plus
+   *  petits qu'eux. Absente : échelle HEADING_SCALE pleine (fiche d'un seul élément). */
+  maxHeadingSize?: number;
 }
 
 const PT_TO_MM = 0.3528;
@@ -471,7 +477,9 @@ export function renderRichText(doc: PdfDoc, html: string | null | undefined, opt
 
   const bodyLineH = fontSize * PT_TO_MM * 1.35;
   blocks.forEach((block, bi) => {
-    const size = fontSize * block.scale;
+    const size = block.heading && opts.maxHeadingSize && opts.maxHeadingSize < fontSize * HEADING_SCALE.h1
+      ? fontSize + (block.scale - 1) / (HEADING_SCALE.h1 - 1) * Math.max(0, opts.maxHeadingSize - fontSize)
+      : fontSize * block.scale;
     const lineH = size * PT_TO_MM * 1.35;
     // Espacement : titres aérés, paragraphes séparés d'une demi-ligne, éléments de liste plus serrés
     const prev = blocks[bi - 1];
