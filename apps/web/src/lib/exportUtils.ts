@@ -14,7 +14,9 @@
  * 2026-12-16 : PDF Vue Texte — titres d'éléments agrandis (ITEM_TITLE_PT / SUB_ITEM_TITLE_PT), intertitres des
  * descriptions plafonnés en dessous (TEXT_DOC_MAX_HEADING_PT) — les intertitres bleus masquaient les titres
  * d'éléments ; chaque titre sur un bandeau gris clair (plus foncé au premier niveau) qui part du retrait de son niveau
- * (TEXT_DOC_INDENT_MM par niveau) : la hiérarchie se lit aux débuts des bandeaux.
+ * (TEXT_DOC_INDENT_MM par niveau) : la hiérarchie se lit aux débuts des bandeaux. Description et contributions dans un
+ * encadré gris fin décalé sous le titre (ouvert aux sauts de page) ; intertitre de tête qui redit le titre de l'élément
+ * omis (stripRepeatedTitleHeading) — les intertitres numérotés des descriptions se confondaient avec les titres.
  */
 import * as XLSX from 'xlsx';
 import { jsPDF } from 'jspdf';
@@ -195,9 +197,37 @@ export function exportDataPDF(items: Item[], filename: string, spaceName: string
  *  Les intertitres (bleus) restent toujours plus petits que les titres d'éléments (noirs), sinon ils les masquent. */
 export const ITEM_TITLE_PT = 14;
 export const SUB_ITEM_TITLE_PT = 12;
-export const TEXT_DOC_MAX_HEADING_PT = 10.5;
+export const TEXT_DOC_MAX_HEADING_PT = 10;
 /** Retrait par niveau d'arborescence (mm) : titre, bandeau, description et contributions de l'élément. */
 export const TEXT_DOC_INDENT_MM = 8;
+/** Encadré de la description et des contributions : décalage sous le titre et marge intérieure (mm). */
+const TEXT_DOC_FRAME_OFFSET_MM = 3;
+const TEXT_DOC_FRAME_PAD_MM = 3;
+
+/** Texte d'un titre ramené à l'essentiel pour comparaison : sans « Chapitre / Partie », numéro ni ponctuation de tête,
+ *  casse, apostrophes et espaces uniformisées. */
+function normalizeTitleForCompare(s: string): string {
+  return s.toLowerCase().replace(/[’‘]/g, "'").replace(/\s+/g, ' ').trim()
+    // « Chapitre 1 : », « Partie IV - » … puis numéro seul suivi d'un séparateur (« 1 : », « 2.3. », « IV) »)
+    .replace(/^(chapitre|chap\.?|partie|section)\s+(\d+(\.\d+)*|[ivxlc]+)\b\s*[:.\-–—)]?\s*/, '')
+    .replace(/^(\d+(\.\d+)*|[ivxlc]+)\s*[:.\-–—)]\s*/, '').trim();
+}
+
+/** Description sans son intertitre de tête quand il redit le titre de l'élément (ex. titre « 1 : Personnages »,
+ *  description qui commence par « <h1>Chapitre 1 : Personnages</h1> ») — l'élément n'est pas modifié, seul le PDF
+ *  l'omet. Sans intertitre de tête équivalent : description inchangée. */
+export function stripRepeatedTitleHeading(html: string | null | undefined, title: string): string {
+  if (!html?.trim()) return '';
+  const doc = new DOMParser().parseFromString(html, 'text/html');
+  const first = doc.body.firstElementChild;
+  if (!first || !/^H[1-6]$/.test(first.tagName)) return html;
+  // Du texte avant l'intertitre : ce n'est pas un intertitre de tête
+  if ((first.previousSibling?.textContent ?? '').trim()) return html;
+  const t = normalizeTitleForCompare(title);
+  if (!t || normalizeTitleForCompare(first.textContent || '') !== t) return html;
+  first.remove();
+  return doc.body.innerHTML;
+}
 
 interface TextDocContribution {
   content: string;
@@ -302,19 +332,50 @@ export async function exportTextDocumentPDF(
     y += 1;
     doc.setFont('helvetica', 'normal');
 
-    // Description et contributions : mise en forme conservée, saut de page ligne par ligne (pdfRichText)
+    // Description et contributions dans un encadré gris fin, décalé sous le titre : leurs intertitres (même numérotés)
+    // se lisent comme du contenu de l'élément, jamais comme un autre élément. Mise en forme conservée, saut de page
+    // ligne par ligne (pdfRichText) ; l'encadré reste ouvert aux sauts de page.
     const richPage = { pageTop: 15, pageBottom: pageHeight - marginBottom };
-    if (item.description?.trim()) {
-      y = renderRichText(doc, item.description, { x: indent, y, width, fontSize: 9, color: 60, images, maxHeadingSize: TEXT_DOC_MAX_HEADING_PT, ...richPage });
-    }
-
-    for (const c of item.contributions || []) {
-      ensureSpace(5);
-      doc.setFontSize(8);
-      doc.setTextColor(100);
-      doc.text(`${c.author.name} — ${formatDate(c.createdAt)}`, indent + 3, y);
-      y += 4.5;
-      y = renderRichText(doc, c.content, { x: indent + 3, y, width: width - 3, fontSize: 8.5, color: 40, images, maxHeadingSize: TEXT_DOC_MAX_HEADING_PT, ...richPage });
+    const description = stripRepeatedTitleHeading(item.description, item.title);
+    const contributions = item.contributions || [];
+    if (description.trim() || contributions.length) {
+      const frameLeft = indent + TEXT_DOC_FRAME_OFFSET_MM;
+      const frameRight = indent + width;
+      const innerX = frameLeft + TEXT_DOC_FRAME_PAD_MM;
+      const innerW = frameRight - TEXT_DOC_FRAME_PAD_MM - innerX;
+      ensureSpace(12);
+      const startPage = doc.getCurrentPageInfo().pageNumber;
+      const frameTop = y - 4.5;
+      y += 1;
+      if (description.trim()) {
+        y = renderRichText(doc, description, { x: innerX, y, width: innerW, fontSize: 9, color: 60, images, maxHeadingSize: TEXT_DOC_MAX_HEADING_PT, ...richPage });
+      }
+      contributions.forEach((c, ci) => {
+        if (ci > 0 || description.trim()) y += 1.5;
+        ensureSpace(5);
+        doc.setFontSize(8);
+        doc.setTextColor(100);
+        doc.text(pdfSafeText(`${c.author.name} — ${formatDate(c.createdAt)}`), innerX, y);
+        doc.setTextColor(0);
+        y += 4.5;
+        y = renderRichText(doc, c.content, { x: innerX + 3, y, width: innerW - 3, fontSize: 8.5, color: 40, images, maxHeadingSize: TEXT_DOC_MAX_HEADING_PT, ...richPage });
+      });
+      const frameBottom = y - 2;
+      const endPage = doc.getCurrentPageInfo().pageNumber;
+      for (let p = startPage; p <= endPage; p++) {
+        doc.setPage(p);
+        // Couleur et épaisseur s'écrivent dans la page courante : les reposer sur chaque page
+        doc.setDrawColor(203, 213, 225);
+        doc.setLineWidth(0.3);
+        const top = p === startPage ? frameTop : richPage.pageTop - 6;
+        const bottom = p === endPage ? frameBottom : richPage.pageBottom + 3;
+        doc.line(frameLeft, top, frameLeft, bottom);
+        doc.line(frameRight, top, frameRight, bottom);
+        if (p === startPage) doc.line(frameLeft, top, frameRight, top);
+        if (p === endPage) doc.line(frameLeft, bottom, frameRight, bottom);
+      }
+      doc.setPage(endPage);
+      y += 1;
     }
     y += 3;
   };

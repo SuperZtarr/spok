@@ -4,7 +4,22 @@
 import { describe, it, expect } from 'vitest';
 import type { Item } from '@spok/shared';
 import { EXPORT_FIELD_REGISTRY, EXPORT_FIELD_IDS, normalizeExportFields } from '@spok/shared';
-import { buildItemRows, EXPORT_FIELD_VALUES } from './exportUtils';
+import { buildItemRows, EXPORT_FIELD_VALUES, stripRepeatedTitleHeading } from './exportUtils';
+
+describe('stripRepeatedTitleHeading (PDF Vue Texte)', () => {
+  it('retire l\'intertitre de tête qui redit le titre, numéros et « Chapitre » ignorés', () => {
+    const html = '<h1>Chapitre 1 : Personnages &amp; Progression (Vue d’Ensemble)</h1><p>Texte</p>';
+    expect(stripRepeatedTitleHeading(html, "1 : Personnages & Progression (Vue d'Ensemble)")).toBe('<p>Texte</p>');
+  });
+  it('garde un intertitre différent, ou qui n\'est pas en tête', () => {
+    expect(stripRepeatedTitleHeading('<h2>1. Du Niveau 0</h2><p>x</p>', '1 : Personnages')).toContain('<h2>');
+    expect(stripRepeatedTitleHeading('<p>avant</p><h1>Personnages</h1>', 'Personnages')).toContain('<h1>');
+    expect(stripRepeatedTitleHeading('<h1>Civilisation</h1>', 'Ilisation')).toContain('<h1>');
+  });
+  it('description vide → chaîne vide', () => {
+    expect(stripRepeatedTitleHeading(null, 'x')).toBe('');
+  });
+});
 
 const items = [
   { id: 'p', title: 'Projet', type: 'PROJECT', status: 'todo', priority: 2, parentId: null, description: '<p>Desc <b>riche</b></p>', createdAt: '2026-11-01T10:00:00Z', updatedAt: '2026-11-02T10:00:00Z' },
