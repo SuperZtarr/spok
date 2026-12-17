@@ -75,7 +75,7 @@ export const help: HelpEntry = {
     editContactConfirm: 'Enregistre la coordonnée modifiée tout de suite, sans attendre « Enregistrer » de la fiche. Les membres de l\'espace voient la nouvelle valeur.',
     addDIAGRAM: 'Crée un schéma vide, enregistré tout de suite : cliquez « Modifier » pour le dessiner dans draw.io.',
     addSECRET: `Range un mot de passe ou un code sur l'élément, chiffré et masqué (${ITEM_SECRETS_MAX} au plus). Vous choisissez qui peut l'afficher.`,
-    secretReveal: 'Affiche la valeur 30 secondes, puis la masque. La consultation est enregistrée.',
+    secretReveal: 'Affiche la valeur 30 secondes, puis la masque (Échap la masque tout de suite, sans fermer la fiche). La consultation est enregistrée.',
     secretCopy: 'Copie la valeur dans le presse-papiers ; il est vidé au bout de 30 secondes. La consultation est enregistrée.',
     secretEdit: 'Modifier le libellé, l\'identifiant, la valeur ou la visibilité (seul l\'auteur le peut).',
     secretRemoveHint: 'Retirer cette donnée sécurisée (une confirmation est demandée).',

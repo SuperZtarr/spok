@@ -191,6 +191,14 @@ export const ITEM_BUSINESS_RULES: ItemBusinessRule[] = [
     location: 'apps/api/src/routes/item-contents.ts (move, writableTargetItem), apps/api/src/routes/item-secrets.ts (move), apps/api/src/routes/items.ts (DELETE), apps/api/src/routes/auditLogs.ts, apps/api/src/routes/admin/auditLogs.ts, apps/api/src/utils/itemContentCopy.ts, apps/api/src/utils/itemSecrets.ts, apps/api/src/utils/itemLinksBackup.ts, apps/api/src/utils/spaceDeletion.ts, apps/web/src/components/contents/MoveToItemDialog.tsx',
   },
   {
+    id: 'escape-layer',
+    category: 'type',
+    appliesToValues: [],
+    trigger: "Touche Échap alors que plusieurs choses sont ouvertes l'une sur l'autre (fiche d'élément, image agrandie, diaporama, modale par-dessus une modale, formulaire ou valeur de donnée sécurisée)",
+    effect: "Échap ne ferme que ce qui a été ouvert en dernier : image agrandie, modale du dessus, formulaire de donnée sécurisée annulé, valeur re-masquée. La fiche ou la modale dessous reste ouverte ; un second Échap la ferme. Pile commune à toute l'appli (hook useEscapeLayer) ; les menus et champs qui arrêtent eux-mêmes Échap restent prioritaires.",
+    location: 'apps/web/src/hooks/useEscapeLayer.ts, apps/web/src/components/ui/Modal.tsx, apps/web/src/components/ui/Slideshow.tsx, apps/web/src/components/contents/ItemContentsSection.tsx (Lightbox), apps/web/src/components/contents/ItemSecretsSection.tsx',
+  },
+  {
     id: 'item-secrets',
     category: 'type',
     appliesToValues: [],

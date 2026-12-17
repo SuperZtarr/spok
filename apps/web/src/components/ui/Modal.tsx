@@ -1,4 +1,5 @@
 /* Modale de base : overlay, Escape, tailles, focus — socle de toutes les modales.
+ * Escape passe par useEscapeLayer : il ne ferme la modale que si rien n'est ouvert par-dessus (image, autre modale…).
  * Pas de portail : rendue là où elle est appelée, donc souvent dans <main>. data-modal-root et role="dialog" marquent
  * sa limite pour DevZoneInspector ; data-dev-name lui donne son nom (devName).
  * Focus (useDialogFocus) : à l'ouverture, champ en autoFocus ou élément `data-autofocus` du contenu,
@@ -8,6 +9,7 @@ import { X } from 'lucide-react';
 import { cn } from '../../lib/utils';
 import { useDevMode } from '../DevDbStatus';
 import { useDialogFocus } from '../../hooks/useDialogFocus';
+import { useEscapeLayer } from '../../hooks/useEscapeLayer';
 
 export interface ModalProps {
   isOpen: boolean;
@@ -24,23 +26,12 @@ export function Modal({ isOpen, onClose, title, children, className, size = 'def
   const devMode = useDevMode();
   const panelRef = useRef<HTMLDivElement>(null);
   useDialogFocus(panelRef, isOpen);
+  // Escape : seulement si rien n'est ouvert par-dessus (image, autre modale, formulaire en ligne)
+  useEscapeLayer(onClose, isOpen);
   useEffect(() => {
-    const handleEscape = (e: KeyboardEvent) => {
-      if (e.key === 'Escape') {
-        onClose();
-      }
-    };
-
-    if (isOpen) {
-      document.addEventListener('keydown', handleEscape);
-      document.body.style.overflow = 'hidden';
-    }
-
-    return () => {
-      document.removeEventListener('keydown', handleEscape);
-      document.body.style.overflow = 'unset';
-    };
-  }, [isOpen, onClose]);
+    if (isOpen) document.body.style.overflow = 'hidden';
+    return () => { document.body.style.overflow = 'unset'; };
+  }, [isOpen]);
 
   if (!isOpen) return null;
 

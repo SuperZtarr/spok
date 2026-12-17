@@ -2,7 +2,7 @@
  * Slideshow — diaporama plein écran d'une liste d'images (page « Diaporama », GlobalSlideshowPage ; élément SPOK
  * cmxcacdnx00cgoiib8n1vhzj2). Défilement automatique toutes les `intervalSec` secondes, en boucle (après la dernière
  * image, retour à la première) ; pause / reprise, précédent / suivant.
- * Clavier : ← → (image précédente / suivante), Espace (pause), Échap (fermer).
+ * Clavier : ← → (image précédente / suivante), Espace (pause), Échap (fermer — via useEscapeLayer, ne ferme que le diaporama).
  * Plein écran du navigateur demandé à l'ouverture (Fullscreen API) ; refusé ou indisponible → simple calque fixe.
  * Quitter le plein écran du navigateur (Échap géré par le navigateur) ferme aussi le diaporama.
  * Props : images (url + légende + élément et espace porteurs), startIndex, intervalSec, onClose.
@@ -14,6 +14,7 @@ import { useCallback, useEffect, useRef, useState } from 'react';
 import { Link } from 'react-router-dom';
 import { ChevronLeft, ChevronRight, Pause, Play, X } from 'lucide-react';
 import { useDialogFocus } from '../../hooks/useDialogFocus';
+import { useEscapeLayer } from '../../hooks/useEscapeLayer';
 import { DevModalBadge } from './DevModalBadge';
 
 /** Une image du diaporama = un contenu Image d'un élément. */
@@ -69,14 +70,15 @@ export function Slideshow({ images, startIndex, intervalSec, onClose }: Slidesho
 
   useEffect(() => {
     const onKey = (e: KeyboardEvent) => {
-      if (e.key === 'Escape') { e.preventDefault(); onClose(); }
-      else if (e.key === 'ArrowRight') { e.preventDefault(); next(); }
+      if (e.key === 'ArrowRight') { e.preventDefault(); next(); }
       else if (e.key === 'ArrowLeft') { e.preventDefault(); prev(); }
       else if (e.key === ' ') { e.preventDefault(); setPlaying((p) => !p); }
     };
     window.addEventListener('keydown', onKey);
     return () => window.removeEventListener('keydown', onKey);
-  }, [next, prev, onClose]);
+  }, [next, prev]);
+  // Échap : couche du sommet (useEscapeLayer), ne ferme rien d'autre que le diaporama
+  useEscapeLayer(onClose);
 
   // Préchargement de l'image suivante (pas de blanc au changement)
   useEffect(() => {

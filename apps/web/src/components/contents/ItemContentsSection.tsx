@@ -30,8 +30,10 @@
  * Aperçu des liens (2026-11-25) : image du site (previewUrl, rangée par l'API) en haut de la vignette d'un lien ; bouton
  * « Actualiser l'aperçu » (↻) au pied ; fiche relue 6 s après l'ajout d'un lien (aperçu cherché en tâche de fond).
  * « Déplacer vers… » (2026-11-21) : bouton → au pied de chaque vignette, MoveToItemDialog (choix de l'élément cible).
+ * Image agrandie (Lightbox) : Escape la ferme sans fermer la fiche dessous (useEscapeLayer, 2026-12-17).
  */
 import { useEffect, useRef, useState } from 'react';
+import { useEscapeLayer } from '../../hooks/useEscapeLayer';
 import { Plus, Trash2, MoveRight, RefreshCw, ChevronLeft, ChevronRight, Pencil, ExternalLink, Check, X } from 'lucide-react';
 import { fileExtension, hostOf } from '../../lib/itemFace';
 import { ITEM_CONTENT_KINDS, ITEM_CONTENT_KIND_DEFS, CONTACT_CONTENT_KINDS, CONTACT_VALUE_MAX, PHONE_PATTERN, contactHref, sortItemContents, type ItemContent, type ItemContentKind, type ItemContentSection, type ContactContentKind } from '@spok/shared';
@@ -83,8 +85,9 @@ export function groupContents(contents: ItemContent[] | undefined): Array<[ItemC
 
 const displayName = (c: ItemContent) => c.name?.trim() || (c.kind === 'LINK' ? c.url : null) || c.value || KIND_LABELS[c.kind];
 
-/** Image en plein écran (clic pour fermer) — aussi utilisée par les blocs d'article (ArticleBlock) */
+/** Image en plein écran (clic ou Escape pour fermer, sans fermer la fiche dessous) — aussi utilisée par les blocs d'article (ArticleBlock) */
 export function Lightbox({ url, alt, onClose }: { url: string; alt: string; onClose: () => void }) {
+  useEscapeLayer(onClose);
   return (
     <div className="fixed inset-0 z-[100] flex items-center justify-center bg-black/70 cursor-pointer" onClick={onClose}>
       <img src={url} alt={alt} className="max-w-[95vw] max-h-[95vh] object-contain rounded-lg shadow-2xl" />

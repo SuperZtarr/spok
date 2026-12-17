@@ -13,8 +13,10 @@
  * Droits décidés par l'API (canReveal / canEdit / canDelete). Aide : components/help/item-contents.help.ts (élément
  * secrets, rappels secretReveal / secretCopy / secretEdit / secretRemove, champs secretValue / secretVisibility).
  * Règle de gestion : item-secrets.
+ * Escape (useEscapeLayer, 2026-12-17) : re-masque une valeur affichée, annule le formulaire ouvert — sans fermer la fiche.
  */
 import { useEffect, useRef, useState } from 'react';
+import { useEscapeLayer } from '../../hooks/useEscapeLayer';
 import { Lock, Eye, EyeOff, Copy, Pencil, Trash2, X, MoveRight } from 'lucide-react';
 import { MoveToItemDialog } from './MoveToItemDialog';
 import { ITEM_SECRET_LIMITS, ITEM_SECRET_VISIBILITIES, type ItemSecretSummary, type ItemSecretVisibility } from '@spok/shared';
@@ -108,6 +110,8 @@ function SecretRow({ spaceId, itemId, secret: s, readOnly, updating, onUpdate, o
 
   // Démontage (fiche fermée, autre élément) : valeur effacée, minuteurs arrêtés
   useEffect(() => () => { clearTimeout(hideTimer.current); clearTimeout(clipTimer.current); }, []);
+  // Escape pendant que la valeur est affichée : la re-masque, sans fermer la fiche
+  useEscapeLayer(() => { clearTimeout(hideTimer.current); setRevealed(null); }, !!revealed && !editing);
 
   const fetchValue = async () => {
     setFailure(null);
@@ -221,6 +225,8 @@ function SecretForm({ initial, pending, onCancel, onSubmit }: FormProps) {
   const [value, setValue] = useState('');
   const [visibility, setVisibility] = useState<ItemSecretVisibility>(initial?.visibility ?? 'PRIVATE');
   const editing = !!initial;
+  // Escape : annule le formulaire (rien d'enregistré), sans fermer la fiche
+  useEscapeLayer(onCancel);
   const valid = label.trim().length > 0 && (editing || value.length > 0);
 
   const submit = () => {
