@@ -385,8 +385,15 @@ export const PAGE_BUSINESS_RULES: PageBusinessRule[] = [
     id: 'search-item-contents',
     page: 'Recherche (/search) et recherche du header',
     trigger: "Recherche d'un mot",
-    effect: "Un élément est trouvé aussi par le nom d'un de ses contenus (nom de fichier, nom donné à un lien ou à un schéma) ou par l'adresse d'un de ses liens et fichiers. Mot exclu : l'élément est écarté si l'un de ses contenus le contient (contenus multiples, lot 3a, 2026-11-08)",
-    location: 'apps/api/src/utils/searchWhere.ts (relation contents), apps/api/src/routes/search.ts (GET / et /advanced)',
+    effect: "Un élément est trouvé aussi par le nom d'un de ses contenus (nom de fichier, nom donné à un lien ou à un schéma) ou par l'adresse d'un de ses liens et fichiers. Mot exclu : l'élément est écarté si l'un de ses contenus le contient (contenus multiples, lot 3a, 2026-11-08). Depuis le 2026-12-17 : aussi par le début du texte de ses fichiers (extrait enregistré à l'envoi : page 1 d'un PDF, début d'un docx ou d'un texte, 500 caractères) et, dans la page Recherche et le header, par le texte de ses schémas (xml brut). Barre de recherche d'un espace : extrait compris, schémas non (xml non chargé dans la liste). Le texte complet des fichiers n'est pas cherché",
+    location: 'apps/api/src/utils/searchWhere.ts (relation contents), apps/api/src/routes/search.ts (GET / et /advanced), apps/web/src/lib/itemHighlight.ts (matchesSearchText)',
+  },
+  {
+    id: 'search-content-kind-filter',
+    page: 'Recherche (/search)',
+    trigger: 'Choix d\'une sorte dans le filtre « Contenu »',
+    effect: "Ne garde que les éléments qui portent au moins un contenu de cette sorte (registre ITEM_CONTENT_KIND_DEFS), et les contributions de ces éléments. C'est un filtre d'élément comme le type, le statut et le tag : il lance la recherche sans terme et retire les sections communautés, espaces et utilisateurs. Sorte inconnue ignorée par l'API (2026-12-17)",
+    location: 'apps/api/src/routes/search.ts (contentKind), apps/web/src/pages/SearchPage.tsx',
   },
   {
     id: 'search-word-presence',

@@ -11,7 +11,8 @@
  * - plusieurs mots : chacun obligatoire par défaut, dans n'importe quel ordre ; any (répétable) = au moins un de ces mots,
  *   not (répétable) = mot exclu ; "guillemets" = expression exacte (searchWords, @spok/shared ; searchWhere, utils) ;
  * - items et contributions triés communauté › espace › récence (regroupés à l'affichage, groupes contigus) ;
- * - filtres d'items (type, statut, priorité, tags) : appliqués aux items ET aux contributions (via leur item) ;
+ * - filtres d'items (type, statut, priorité, tags, contentKind = sorte de contenu du registre ITEM_CONTENT_KIND_DEFS,
+ *   2026-12-17 : au moins un contenu de cette sorte, valeur inconnue ignorée) : appliqués aux items ET aux contributions (via leur item) ;
  *   seules les sections gardées sous filtre d'item sont alors cherchées (itemFiltersActive dans la réponse) ;
  * - catégories (?types=), sections gardées sous filtre d'item et réservées aux connectés : registre
  *   SEARCH_CATEGORY_REGISTRY (@spok/shared, searchCategoriesShown) — ne pas les réénumérer ici ;
@@ -23,11 +24,14 @@
  *   réponse complète. Ne pas élargir sans décision : la colonne email ne se cherche jamais hors mode admin.
  * Items (les deux routes) : titre, description, et contenus de l'élément — noms de fichiers et adresses des liens
  * (contenus multiples, lot 3a, 2026-11-08 ; plus d'ancien champ url depuis le lot 4), et références externes
- * (« Application : référence », règle item-external-refs, 2026-11-12).
+ * (« Application : référence », règle item-external-refs, 2026-11-12). Depuis le 2026-12-17 : aussi le début du texte
+ * des fichiers (excerpt : page 1 d'un PDF, début d'un docx ou d'un texte, 500 caractères — filePreview.ts) et le xml
+ * brut des schémas (libellés compris ; balises et styles aussi, d'où de rares faux positifs sur des mots techniques).
+ * Le texte complet des fichiers n'est stocké nulle part : il n'est pas cherché.
  * Communauté publique = visibility !== 'PRIVATE' uniquement (colonne isPublic supprimée le 2026-10-16).
  */
 import { FastifyPluginAsync } from 'fastify';
-import { resolveSearchWords, searchCategoriesShown, searchCanRun, DEFAULT_SEARCH_TYPES } from '@spok/shared';
+import { resolveSearchWords, searchCategoriesShown, searchCanRun, DEFAULT_SEARCH_TYPES, itemContentKindDef } from '@spok/shared';
 import { allReadableSpaceIds } from './items.js';
 import { buildWordsWhere } from '../utils/searchWhere.js';
 
@@ -42,6 +46,7 @@ interface AdvancedSearchQuery {
   itemStatus?: string;
   itemPriority?: string;
   tagIds?: string;
+  contentKind?: string; // sorte de contenu (registre ITEM_CONTENT_KIND_DEFS) : éléments qui en ont au moins un
   page?: string;
   pageSize?: string;
 }
@@ -74,14 +79,16 @@ export const searchRoutes: FastifyPluginAsync = async (fastify) => {
   // ── Advanced search (multiple entity types) ──
   fastify.get<{ Querystring: AdvancedSearchQuery }>('/advanced', { preHandler: [fastify.optionalAuthenticate] }, async (request, reply) => {
     const { q, any: anyWords, not: notWords, types: typesParam, communityId, spaceId, itemType, itemStatus, itemPriority, tagIds: tagIdsParam } = request.query;
+    // Sorte de contenu inconnue du registre : ignorée (comme un id de catégorie inconnu)
+    const contentKind = request.query.contentKind && itemContentKindDef(request.query.contentKind) ? request.query.contentKind : '';
 
     const words = resolveSearchWords(q ?? '', ([] as string[]).concat(anyWords ?? []), ([] as string[]).concat(notWords ?? []));
     // Filtres d'items actifs : seules les sections items et contributions (filtrées via leur item) ont un sens
-    const itemFiltersActive = !!(itemType || itemStatus || itemPriority || tagIdsParam);
+    const itemFiltersActive = !!(itemType || itemStatus || itemPriority || tagIdsParam || contentKind);
     const hasWords = words.length > 0;
     // Dès 1 caractère, ou sans mot si un filtre d'item est actif (recherche par filtres seuls, 2026-12-10)
     if (!searchCanRun({ hasWords, itemFiltersActive })) {
-      return reply.status(400).send({ statusCode: 400, message: 'Saisissez un terme ou choisissez un type, un statut ou un tag' });
+      return reply.status(400).send({ statusCode: 400, message: 'Saisissez un terme ou choisissez un type, un statut, un tag ou un contenu' });
     }
 
     const page = Math.max(1, parseInt(request.query.page || '1', 10));
@@ -138,6 +145,9 @@ export const searchRoutes: FastifyPluginAsync = async (fastify) => {
         itemFilterWhere.tags = { some: { tag: { OR: [{ id: { in: tagValues } }, { name: { in: tagValues } }] } } };
       }
     }
+    // Filtre Contenu (2026-12-17) : au moins un contenu de cette sorte. Hors de itemFilterWhere : la condition va dans
+    // le AND de chaque section (celui des items porte déjà les mots, buildWordsWhere — Object.assign l'écraserait).
+    const contentKindWhere = contentKind ? { contents: { some: { kind: contentKind } } } : null;
 
     const truncate = (text: string | null, maxLen = 200) => {
       if (!text) return null;
@@ -220,7 +230,8 @@ export const searchRoutes: FastifyPluginAsync = async (fastify) => {
       const itemWhere: Record<string, unknown> = buildWordsWhere(words, [
         { name: 'title' }, { name: 'description', nullable: true },
         // Contenus multiples (lot 3a) : noms des fichiers / contenus et adresses des liens
-        { relation: 'contents', fields: ['name', 'url', 'value'] },
+        // + début du texte des fichiers (excerpt) et xml des schémas (2026-12-17, règle search-item-contents)
+        { relation: 'contents', fields: ['name', 'url', 'value', 'excerpt', 'xml'] },
         // Références externes « Application : référence » (règle item-external-refs)
         { relation: 'externalRefs', fields: ['value'] },
       ]);
@@ -228,6 +239,7 @@ export const searchRoutes: FastifyPluginAsync = async (fastify) => {
       else if (spaceFilter) itemWhere.spaceId = spaceFilter;
       if (communityId && !spaceId) itemWhere.space = { communityId };
       Object.assign(itemWhere, itemFilterWhere);
+      if (contentKindWhere) itemWhere.AND = [...(itemWhere.AND as unknown[]), contentKindWhere];
 
       const [rows, count] = await Promise.all([
         fastify.prisma.item.findMany({
@@ -321,6 +333,7 @@ export const searchRoutes: FastifyPluginAsync = async (fastify) => {
       else if (spaceFilter) contribItem.spaceId = spaceFilter;
       if (communityId && !spaceId) contribItem.space = { communityId };
       Object.assign(contribItem, itemFilterWhere);
+      if (contentKindWhere) Object.assign(contribItem, contentKindWhere);
       if (Object.keys(contribItem).length > 0) contribWhere.item = contribItem;
 
       const [rows, count] = await Promise.all([
@@ -421,6 +434,8 @@ export const searchRoutes: FastifyPluginAsync = async (fastify) => {
           { name: { contains: query, mode: 'insensitive' as const } },
           { url: { contains: query, mode: 'insensitive' as const } },
           { value: { contains: query, mode: 'insensitive' as const } },
+          { excerpt: { contains: query, mode: 'insensitive' as const } },
+          { xml: { contains: query, mode: 'insensitive' as const } },
         ] } } },
         { externalRefs: { some: { value: { contains: query, mode: 'insensitive' as const } } } },
       ],

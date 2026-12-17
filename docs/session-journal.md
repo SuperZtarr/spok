@@ -16,6 +16,15 @@
 
 ## EN COURS
 
+- 2026-12-17 — MEP : 3 commits (PDF Vue Texte : descriptions encadrées, intertitres réduits, titre répété omis ; Échap ne ferme que la fenêtre du dessus ; Recherche : texte des fichiers et des schémas + filtre « Contenu », 2 annonces datées 2026-12-17). api.ts et businessRules commités bloc par bloc. GARDÉS : « Déplacer ou dupliquer » + reste Déplacer du 404 ; « exemplaires » du Process ; questions / notifications.
+- 2026-12-17 — PDF Vue Texte : description et contributions encadrées, intertitres à 10 pt, intertitre de tête qui redit le titre omis : inscrit PRÊT POUR MEP, NON COMMITÉ.
+
+- 2026-12-17 — Recherche : filtre « Contenu » (?contentKind=, page Recherche seulement), fusionné au lot « Recherche : texte des fichiers… » : PRÊT POUR MEP, NON COMMITÉ, non vu à l'écran.
+
+- 2026-12-17 — Échap dans la fiche : pile de couches (useEscapeLayer) — image, mot de passe, modale empilée ne ferment plus la fiche : inscrit PRÊT POUR MEP, NON COMMITÉ, non vu à l'écran.
+
+- 2026-12-17 — Recherche : extrait des fichiers + xml des schémas cherchés (barre d'espace : extrait seul) ; spec en to_validate : inscrit PRÊT POUR MEP, NON COMMITÉ. Demande suivante en attente de plan : filtre par type de contenu.
+
 - 2026-12-16 — MEP : PDF Vue Texte (titres d'éléments mis en avant, hiérarchie indentée). GARDÉS : « Déplacer ou dupliquer » + reste Déplacer du 404 ; « exemplaires » du Process ; questions / notifications.
 - 2026-12-16 — PDF Vue Texte : bandeau gris sous chaque titre d'élément, retrait 8 mm par niveau, intertitres des descriptions plafonnés (masquaient les titres) ; spec TextView cd3af01fc086f3192193c0839 en to_validate : inscrit PRÊT POUR MEP, NON COMMITÉ.
 

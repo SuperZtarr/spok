@@ -49,7 +49,7 @@ describe('matchesSearchText', () => {
   const item = {
     title: 'Réunion',
     description: '<p>Ordre du jour</p>',
-    contents: [{ name: 'budget-2027.xlsx', url: 'https://files/x' }, { url: 'https://exemple.org/page' }, { value: '06 12 34 56 78' }],
+    contents: [{ name: 'budget-2027.xlsx', url: 'https://files/x' }, { name: 'cr.pdf', excerpt: 'Compte rendu du comité' },{ url: 'https://exemple.org/page' }, { value: '06 12 34 56 78' }],
     externalRefs: ['Jira : PROJ-12'],
   };
   it('titre, description, nom / adresse / valeur d un contenu, référence externe', () => {
@@ -59,6 +59,7 @@ describe('matchesSearchText', () => {
     expect(matchesSearchText('exemple.org', item)).toBe(true);
     expect(matchesSearchText('06 12', item)).toBe(true);
     expect(matchesSearchText('proj-12', item)).toBe(true);
+    expect(matchesSearchText('comité', item)).toBe(true); // début du texte d'un fichier (excerpt)
     expect(matchesSearchText('absent', item)).toBe(false);
   });
   it('texte vide : tout correspond', () => {

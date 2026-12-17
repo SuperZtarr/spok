@@ -320,6 +320,28 @@ describe('Search routes', () => {
       expect(prisma.contribution.findMany).not.toHaveBeenCalled()
     })
 
+    it('filtre Contenu : au moins un contenu de la sorte, ajouté aux mots sans les écraser, contributions via leur item', async () => {
+      mockPublicCommunity()
+      const res = await app.inject({
+        method: 'GET', url: '/search/advanced?q=plan&contentKind=DIAGRAM',
+        headers: { authorization: `Bearer ${token}` },
+      })
+      expect(res.json().itemFiltersActive).toBe(true)
+      const where = prisma.item.findMany.mock.calls[0][0].where
+      expect(where.AND).toHaveLength(2)
+      expect(where.AND[1]).toEqual({ contents: { some: { kind: 'DIAGRAM' } } })
+      expect(prisma.contribution.findMany.mock.calls[0][0].where.item).toMatchObject({ contents: { some: { kind: 'DIAGRAM' } } })
+    })
+
+    it('filtre Contenu seul : lance la recherche ; sorte inconnue ignorée (400 sans mot)', async () => {
+      mockPublicCommunity()
+      const ok = await app.inject({ method: 'GET', url: '/search/advanced?contentKind=FILE', headers: { authorization: `Bearer ${token}` } })
+      expect(ok.statusCode).toBe(200)
+      expect(prisma.item.findMany.mock.calls[0][0].where.AND).toEqual([{ contents: { some: { kind: 'FILE' } } }])
+      const bad = await app.inject({ method: 'GET', url: '/search/advanced?contentKind=NOPE', headers: { authorization: `Bearer ${token}` } })
+      expect(bad.statusCode).toBe(400)
+    })
+
     it('accepte 1 caractère, 10 résultats par page par défaut', async () => {
       mockPublicCommunity()
       const res = await app.inject({ method: 'GET', url: '/search/advanced?q=a&types=items', headers: { authorization: `Bearer ${token}` } })

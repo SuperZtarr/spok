@@ -2,14 +2,16 @@
    « ? » (PageHelpButton), le tour et le mode Aide. `fields` : ligne d'aide sous le champ (FieldHelp, visible aussi sur téléphone,
    contrairement aux hints). Registre help/pageHelp.ts.
    Contenus multiples (lot 3a, 2026-11-08) : un élément se trouve aussi par le nom de ses fichiers et l'adresse de ses liens
-   (texte de `terme`) ; annonce search-item-contents (sans date, datée à la MEP).
+   (texte de `terme`) ; annonce search-item-contents. 2026-12-17 : début du texte des fichiers et texte des schémas
+   (annonce search-file-text, sans date, datée à la MEP).
    `suite` : bouton « Voir les … autres » et bandeau « Toutes les catégories » (zone search:suite, présente seulement quand
    une catégorie est tronquée ou après la bascule) ; annonce search-voir-suite (sans date, datée à la MEP).
    `filtres` : le tag se choisit aussi sans espace, et un type, un statut ou un tag lance la recherche sans terme
-   (2026-12-10) ; annonce search-filtres-seuls (sans date, datée à la MEP).
+   (2026-12-10) ; annonce search-filtres-seuls. Filtre Contenu (2026-12-17) : sortes listées depuis ITEM_CONTENT_KIND_DEFS ;
+   annonce search-filtre-contenu (sans date, datée à la MEP).
    Les textes qui énumèrent les catégories (summary, filtres) sont générés par searchCategoriesPhrase (registre
    SEARCH_CATEGORY_REGISTRY, @spok/shared) : ne jamais réécrire la liste à la main. */
-import { searchCategoriesPhrase } from '@spok/shared';
+import { searchCategoriesPhrase, ITEM_CONTENT_KIND_DEFS } from '@spok/shared';
 import type { HelpEntry } from '../../help/types';
 import { elementTourSteps, helpFromElements, type HelpElements } from '../../help/elements';
 
@@ -17,10 +19,13 @@ const elements: HelpElements = {
   terme: {
     title: 'Le terme',
     short: 'Les résultats arrivent dès la première lettre.',
-    text: 'Tapez : les résultats arrivent dès la première lettre. Un élément est trouvé par son titre, son texte, mais aussi par le nom de ses fichiers et l\'adresse de ses liens. Entre guillemets, "plan projet" cherche l\'expression exacte.',
+    text: 'Tapez : les résultats arrivent dès la première lettre. Un élément est trouvé par son titre, son texte, mais aussi par le nom de ses fichiers, le début de leur texte (première page d\'un PDF, début d\'un document Word ou d\'un texte), le texte de ses schémas et l\'adresse de ses liens. Entre guillemets, "plan projet" cherche l\'expression exacte.',
     target: '[data-tour="search-input"]',
     side: 'bottom',
-    changes: [{ id: 'search-item-contents', kind: 'evolution', text: 'La recherche trouve aussi un élément par le nom de ses fichiers et l\'adresse de ses liens.', date: '2026-11-11' }],
+    changes: [
+      { id: 'search-item-contents', kind: 'evolution', text: 'La recherche trouve aussi un élément par le nom de ses fichiers et l\'adresse de ses liens.', date: '2026-11-11' },
+      { id: 'search-file-text', kind: 'evolution', text: 'La recherche trouve aussi un élément par le début du texte de ses fichiers et le texte de ses schémas.', date: '2026-12-17' },
+    ],
   },
   mots: {
     title: 'Présence des mots',
@@ -58,8 +63,8 @@ const elements: HelpElements = {
   },
   filtres: {
     title: 'Filtres',
-    short: 'Communauté, espace, type, statut, tag.',
-    text: `Communauté, espace, type, statut, tag. Le tag se choisit avec ou sans espace : les tags de l'espace choisi, sinon ceux utilisés dans la communauté choisie ou dans tous vos espaces. Un filtre d'élément ne garde que les ${searchCategoriesPhrase((c) => c.keptUnderItemFilter)}. Sans terme saisi, choisir un type, un statut ou un tag suffit à lancer la recherche : elle liste alors les ${searchCategoriesPhrase((c) => c.listedWithoutWords)} correspondants. Sur téléphone, touchez « Filtres » pour les déplier ; le chiffre indique les filtres actifs.`,
+    short: 'Communauté, espace, type, statut, tag, contenu.',
+    text: `Communauté, espace, type, statut, tag, contenu. Contenu : ne garde que les éléments qui portent au moins un contenu de cette sorte (${ITEM_CONTENT_KIND_DEFS.map((k) => k.lowerPlural).join(', ')}). Le tag se choisit avec ou sans espace : les tags de l'espace choisi, sinon ceux utilisés dans la communauté choisie ou dans tous vos espaces. Un filtre d'élément ne garde que les ${searchCategoriesPhrase((c) => c.keptUnderItemFilter)}. Sans terme saisi, choisir un type, un statut, un tag ou un contenu suffit à lancer la recherche : elle liste alors les ${searchCategoriesPhrase((c) => c.listedWithoutWords)} correspondants. Sur téléphone, touchez « Filtres » pour les déplier ; le chiffre indique les filtres actifs.`,
     target: '[data-tour="search-filters"]',
     side: 'bottom',
     changes: [{
@@ -67,6 +72,11 @@ const elements: HelpElements = {
       kind: 'new',
       text: 'Recherchez sans saisir de terme : choisir un type, un statut ou un tag liste les éléments correspondants. Le tag se choisit aussi sans espace.',
       date: '2026-12-10',
+    }, {
+      id: 'search-filtre-contenu',
+      kind: 'new',
+      text: 'Nouveau filtre « Contenu » : retrouvez les éléments qui ont une image, un fichier, un lien, un schéma ou une coordonnée, avec ou sans terme saisi.',
+      date: '2026-12-17',
     }],
   },
 };

@@ -15,7 +15,9 @@
  * bascule sur cette section en gardant les catégories d'avant dans ?from= ; un bandeau propose alors
  * « Toutes les catégories » (les restaure). Cocher/décocher une catégorie à la main efface ?from= ;
  * une seule section → chevrons. Filtres d'items (type, statut, tags) : l'API ne renvoie plus que Items et
- * Contributions (itemFiltersActive). Recherche par filtres seuls (2026-12-10) : sans mot, un type, un statut ou un tag
+ * Contributions (itemFiltersActive). Filtre Contenu (?contentKind=, 2026-12-17) : éléments ayant au moins un contenu de
+ * cette sorte, options tirées du registre ITEM_CONTENT_KIND_DEFS (@spok/shared) — ne pas réécrire la liste ici.
+ * Recherche par filtres seuls (2026-12-10) : sans mot, un type, un statut, un tag ou un contenu
  * lance la recherche (searchCanRun) et seuls les items sont listés (listedWithoutWords du registre). Filtre Tag toujours actif, valeur = NOM du tag (?tagIds=nom) : tags visibles
  * de l'espace choisi, sinon tags utilisés dans les espaces lisibles de la communauté ou de partout (GET /search/tags).
  * Items et contributions regroupés sous des en-têtes « Communauté › Espace » (groupBySpace) : l'API les trie
@@ -32,7 +34,7 @@ import { Search, X, Building2, FolderKanban, Globe, Shield, ChevronLeft, Chevron
 import {
   ITEM_TYPES, DEFAULT_TYPE_LABELS, DEFAULT_STATUSES, nextSearchWordMode, resolveSearchWords,
   SEARCH_CATEGORY_REGISTRY, DEFAULT_SEARCH_TYPES, getSearchCategory, searchCategoriesShown, searchCategoriesPhrase,
-  searchCanRun,
+  searchCanRun, ITEM_CONTENT_KIND_DEFS,
 } from '@spok/shared';
 import type { SearchWord, SearchWordMode, SearchCategory } from '@spok/shared';
 import { getViewIcon } from '../constants/viewIcons';
@@ -138,6 +140,7 @@ export function SearchPage() {
   const itemTypeParam = searchParams.get('itemType') || '';
   const itemStatusParam = searchParams.get('itemStatus') || '';
   const tagIdsParam = searchParams.get('tagIds') || '';
+  const contentKindParam = searchParams.get('contentKind') || '';
   const pageParam = parseInt(searchParams.get('page') || '1', 10);
   // Clés de cache et d'effet stables : getAll renvoie un nouveau tableau à chaque rendu
   const anyKey = searchParams.getAll('any').join('\n');
@@ -278,8 +281,8 @@ export function SearchPage() {
   }, [spaceIdParam, spaceTags, searchTags, tagIdsParam]);
 
   // Sections réellement affichées : les filtres d'items ne laissent que Items et Contributions
-  const itemFiltersActive = !!(itemTypeParam || itemStatusParam || tagIdsParam);
-  const activeFilterCount = [effectiveCommunityId, spaceIdParam, itemTypeParam, itemStatusParam, tagIdsParam].filter(Boolean).length;
+  const itemFiltersActive = !!(itemTypeParam || itemStatusParam || tagIdsParam || contentKindParam);
+  const activeFilterCount = [effectiveCommunityId, spaceIdParam, itemTypeParam, itemStatusParam, tagIdsParam, contentKindParam].filter(Boolean).length;
   // Recherche par filtres seuls (2026-12-10) : sans mot, un filtre d'item suffit ; seuls les items sont listés
   const hasWords = words.length > 0;
   const canSearch = searchCanRun({ hasWords, itemFiltersActive });
@@ -293,7 +296,7 @@ export function SearchPage() {
 
   // Search query
   const { data, isLoading } = useQuery({
-    queryKey: ['advanced-search', qParam, anyKey, notKey, typesParam, effectiveCommunityId, spaceIdParam, itemTypeParam, itemStatusParam, tagIdsParam, effectivePage],
+    queryKey: ['advanced-search', qParam, anyKey, notKey, typesParam, effectiveCommunityId, spaceIdParam, itemTypeParam, itemStatusParam, tagIdsParam, contentKindParam, effectivePage],
     queryFn: () => searchApi.advanced({
       q: qParam,
       any: words.filter(w => w.mode === 'any').map(w => w.text),
@@ -304,6 +307,7 @@ export function SearchPage() {
       itemType: itemTypeParam || undefined,
       itemStatus: itemStatusParam || undefined,
       tagIds: tagIdsParam || undefined,
+      contentKind: contentKindParam || undefined,
       page: effectivePage,
       pageSize: PAGE_SIZE,
     }),
@@ -537,6 +541,17 @@ export function SearchPage() {
               />
             </div>
           )}
+          {enabledTypes.has('items') && (
+            <div className="flex items-center gap-2">
+              <label className="text-xs text-muted-foreground">Contenu :</label>
+              <Select
+                value={contentKindParam}
+                onChange={e => updateParam('contentKind', e.target.value)}
+                options={[{ value: '', label: 'Tous' }, ...ITEM_CONTENT_KIND_DEFS.map(k => ({ value: k.id, label: k.label }))]}
+                className="w-36 h-8 text-sm"
+              />
+            </div>
+          )}
         </div>
         </div>
         {itemFiltersActive && shownTypes.length < enabledTypes.size && (
@@ -550,7 +565,7 @@ export function SearchPage() {
       {!canSearch ? (
         <div className="text-center py-16 text-muted-foreground">
           <Search className="w-12 h-12 mx-auto mb-4 opacity-30" />
-          <p>Saisissez un terme ou choisissez un type, un statut ou un tag</p>
+          <p>Saisissez un terme ou choisissez un type, un statut, un tag ou un contenu</p>
         </div>
       ) : isLoading ? (
         <div className="text-center py-16 text-muted-foreground">Recherche en cours...</div>

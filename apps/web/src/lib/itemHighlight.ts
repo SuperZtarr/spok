@@ -57,18 +57,19 @@ export function matchesPriorities(priorities: string[] | undefined, priority: nu
 export type SearchableItem = {
   title: string;
   description?: string | null;
-  contents?: Array<{ name?: string | null; url?: string | null; value?: string | null }> | null;
+  contents?: Array<{ name?: string | null; url?: string | null; value?: string | null; excerpt?: string | null }> | null;
   externalRefs?: string[] | null;
 };
 
 /** Recherche de la barre d'espace (2026-12-02) : titre, description, puis noms, adresses et valeurs des contenus
- *  (fichiers, images, liens, coordonnées, schémas) et références externes — comme la recherche globale (search.ts).
+ *  (fichiers, images, liens, coordonnées, schémas), début du texte des fichiers (excerpt, 2026-12-17) et références
+ *  externes — comme la recherche globale (search.ts), sauf le texte des schémas : la liste ne charge pas leur xml.
  *  Les données sécurisées ne figurent jamais dans les contenus listés. query : texte déjà mis en minuscules. */
 export function matchesSearchText(query: string, item: SearchableItem): boolean {
   if (!query) return true;
   const has = (s: string | null | undefined) => !!s && s.toLowerCase().includes(query);
   if (has(item.title) || has(stripMarkup(item.description || ''))) return true;
-  if (item.contents?.some((c) => has(c.name) || has(c.url) || has(c.value))) return true;
+  if (item.contents?.some((c) => has(c.name) || has(c.url) || has(c.value) || has(c.excerpt))) return true;
   return !!item.externalRefs?.some(has);
 }
 

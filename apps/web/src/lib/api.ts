@@ -1549,6 +1549,8 @@ export interface AdvancedSearchParams {
   itemStatus?: string;
   itemPriority?: string;
   tagIds?: string;
+  /** Sorte de contenu (registre ITEM_CONTENT_KIND_DEFS) : éléments qui en ont au moins un */
+  contentKind?: string;
   page?: number;
   pageSize?: number;
 }
@@ -1585,6 +1587,7 @@ export const searchApi = {
     if (params.itemStatus) sp.set('itemStatus', params.itemStatus);
     if (params.itemPriority) sp.set('itemPriority', params.itemPriority);
     if (params.tagIds) sp.set('tagIds', params.tagIds);
+    if (params.contentKind) sp.set('contentKind', params.contentKind);
     if (params.page) sp.set('page', params.page.toString());
     if (params.pageSize) sp.set('pageSize', params.pageSize.toString());
     return fetchApi<AdvancedSearchResponse>(`/search/advanced?${sp.toString()}`);
