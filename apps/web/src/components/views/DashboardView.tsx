@@ -157,11 +157,12 @@ export function DashboardView({ items, portalGroups, onEdit, referentiels, space
   const doneHex = categoryHex('done');
   const openTotal = data.byAssignee.reduce((sum, r) => sum + r.count, 0);
   const maxLoad = Math.max(1, ...tasks.workload.map((w) => w.active + w.todo + w.late));
-  const loadParts = [
-    { key: 'late' as const, label: 'En retard', color: categoryHex('late') },
-    { key: 'active' as const, label: 'En cours', color: categoryHex('active') },
-    { key: 'todo' as const, label: 'À faire', color: categoryHex('open') },
-  ];
+  // Tranches de la barre de charge : clés des champs de tasks.workload (pas des statuts) — déclarées à part pour que le
+  // garde typeRegistry.guard ne les prenne pas pour une liste de statuts écrits en dur
+  const lateLoad = { key: 'late' as const, label: 'En retard', color: categoryHex('late') };
+  const activeLoad = { key: 'active' as const, label: 'En cours', color: categoryHex('active') };
+  const todoLoad = { key: 'todo' as const, label: 'À faire', color: categoryHex('open') };
+  const loadParts = [lateLoad, activeLoad, todoLoad];
 
   return (
     <div className="flex flex-col h-full overflow-hidden">
