@@ -15,6 +15,8 @@
  * (gérée par ProcessView). Masquées si !canEdit. Clic = ouvrir l'élément : géré par ProcessView (onNodeClick) ;
  * le double-clic est seulement arrêté pour ne pas créer de note sur le canevas.
  * Toutes les données/actions arrivent par `data` (ProcessNodeData), construites par ProcessView.
+ * Places multiples (2026-12-09) : un élément posé plusieurs fois montre sur chaque exemplaire une pastille « ×n »
+ * (copies = nombre de places, copiesHint = infobulle tirée de process.help.ts) ; rien si une seule place.
  */
 import { memo } from 'react';
 import { Handle, Position, type NodeProps, type Node } from '@xyflow/react';
@@ -29,12 +31,25 @@ export type ProcessNodeData = {
   dimmed: boolean;
   canEdit: boolean;
   menuGroups: ItemActionGroup[];
+  /** Nombre de places de cet élément sur le canevas (pastille « ×n » si plus d'une) */
+  copies?: number;
+  copiesHint?: string;
 };
 
 export type ProcessFlowNode = Node<ProcessNodeData, 'process'>;
 
 function ProcessNodeComponent({ data }: NodeProps<ProcessFlowNode>) {
-  const { item, statusHex, dimmed, canEdit, menuGroups } = data;
+  const { item, statusHex, dimmed, canEdit, menuGroups, copies = 1, copiesHint } = data;
+  // Pastille « ×n » : couleurs neutres (jetons), coin haut-gauche, hors de la boîte commune
+  const copiesBadge = copies > 1 && (
+    <span
+      className="absolute -top-2 -left-2 z-10 rounded-full border border-border bg-background px-1.5 text-[10px] font-semibold leading-4 text-muted-foreground shadow-sm"
+      title={copiesHint}
+      data-help-zone="process:exemplaires"
+    >
+      ×{copies}
+    </span>
+  );
   const Icon = getTypeIcon(item.type);
   const handleClass = `!w-2.5 !h-2.5 !bg-slate-400 !border-white ${canEdit ? '' : '!opacity-0 !pointer-events-none'}`;
   const menu = (
@@ -53,6 +68,7 @@ function ProcessNodeComponent({ data }: NodeProps<ProcessFlowNode>) {
       >
         <Handle type="target" position={Position.Left} className="!opacity-0 !pointer-events-none" isConnectable={false} />
         <div className="flex items-start gap-1.5">
+          {copiesBadge}
           <EyeOff className="w-3.5 h-3.5 mt-0.5 flex-shrink-0" />
           <span className="flex-1 min-w-0 text-xs italic leading-snug">{item.title}</span>
           {menu}
@@ -88,6 +104,7 @@ function ProcessNodeComponent({ data }: NodeProps<ProcessFlowNode>) {
           </span>
         </div>
         <div className="absolute right-1 top-1">{menu}</div>
+        {copiesBadge}
         <Handle type="source" position={Position.Right} className={handleClass} isConnectable={canEdit} />
         {q.options.length > 0 && (
           <ul className="absolute left-0 right-0 flex flex-wrap justify-center gap-1 pointer-events-none" style={{ top: PROCESS_NODE_HEIGHT + 2 }}>
@@ -118,6 +135,7 @@ function ProcessNodeComponent({ data }: NodeProps<ProcessFlowNode>) {
       data-help-zone="process:noeud"
     >
       <Handle type="target" position={Position.Left} className={handleClass} isConnectable={canEdit} />
+      {copiesBadge}
       <div className="flex items-start gap-1.5">
         <Icon className="w-3.5 h-3.5 mt-0.5 flex-shrink-0 text-slate-600" />
         <span className="flex-1 min-w-0 text-xs font-medium leading-snug line-clamp-2 break-words">

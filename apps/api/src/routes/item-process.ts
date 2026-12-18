@@ -14,16 +14,19 @@
  * verrouillé ; mode admin = OWNER via checkSpaceAccess.
  * GET /spaces/:spaceId/items/:id/process (itemProcessReadRoutes, authentification facultative) → ProcessCanvasView.
  * Écritures (itemProcessWriteRoutes, portée authentifiée d'itemsRoutes), toutes sous canEditProcess :
- * - PUT …/process/nodes/:itemId { x, y, laneId?, container?, width?, height?, confirmLessVisible? } : pose ou déplace
- *   (container / width / height : conteneur d'un Schéma, absents = inchangés). Nouvelle place : 400 si
- *   l'élément est le process lui-même, 403 s'il est illisible pour le demandeur (hors mode admin), 409 IS_LANE s'il est
- *   déjà un couloir, 409 LESS_VISIBLE s'il est moins visible que le process (sans confirmLessVisible). laneId : couloir
- *   du process (sinon 400) → x/y relatifs ; null → libre ; absent → inchangé.
- * - PUT …/process/nodes { positions } : enregistrement groupé (Réorganiser, retrait d'un couloir) des places EXISTANTES
- *   seulement (les autres ids sont ignorés), une transaction.
- * - DELETE …/process/nodes/:itemId : retire du process (l'élément n'est pas supprimé), idempotent.
- * - POST …/process/lanes { itemId, confirmLessVisible? } : l'élément devient couloir (en dernier) et cesse d'être une
- *   place ; mêmes contrôles qu'une nouvelle place s'il n'était pas déjà posé ; 409 s'il est déjà couloir.
+ * Places multiples (2026-12-09, élément SPOK cmvr6xz220012w0k312jy1p67) : sur un Process, un même élément peut être posé
+ * plusieurs fois ; une place se désigne par son id (ProcessNode.id). Sur un Schéma, une seule place par élément.
+ * - POST …/process/nodes { itemId, x, y, laneId?, container?, width?, height?, confirmLessVisible? } : nouvelle place
+ *   (201). 400 si l'élément est le process lui-même, 403 s'il est illisible pour le demandeur (hors mode admin),
+ *   409 IS_LANE s'il est un couloir, 409 LESS_VISIBLE s'il est moins visible que le process (sans confirmLessVisible),
+ *   409 ALREADY_PLACED sur un Schéma s'il est déjà posé. Élément déjà posé (Process) : pas de nouveau contrôle.
+ * - PUT …/process/nodes/:nodeId { x, y, laneId?, container?, width?, height? } : déplace une place (404 si absente).
+ *   laneId : couloir du process (sinon 400) → x/y relatifs ; null → libre ; absent → inchangé.
+ * - PUT …/process/nodes { positions: [{ id, x, y, laneId? }] } : enregistrement groupé (Réorganiser, retrait d'un
+ *   couloir) des places EXISTANTES seulement (les autres ids sont ignorés), une transaction.
+ * - DELETE …/process/nodes/:nodeId : retire cette place (l'élément n'est pas supprimé, ses autres places restent), idempotent.
+ * - POST …/process/lanes { itemId, confirmLessVisible? } : l'élément devient couloir (en dernier) et cesse d'être posé
+ *   (toutes ses places) ; mêmes contrôles qu'une nouvelle place s'il n'était pas déjà posé ; 409 s'il est déjà couloir.
  * - PUT …/process/lanes/order { ids } ; PUT …/process/lanes/layout { lanes: [{ id, x, y }] } (x/y null = pile) ;
  *   DELETE …/process/lanes/:laneId (places du couloir rendues libres via onDelete SetNull — le client convertit
  *   d'abord leurs coordonnées en absolu).
@@ -144,7 +147,7 @@ export async function loadProcessView(prisma: any, spaceId: string, processId: s
     grouping: canvasGrouping(process.type) ?? 'lanes',
     canEditProcess: (!process.lockedAt || await adminLockBypass(prisma, { isAdminMode, user: { userId: readerId } })) && (membership.role === 'OWNER' || membership.role === 'MEMBER') && !!readerId,
     nodes: nodeRows.map((n: any) => ({
-      itemId: n.itemId, x: n.x, y: n.y, laneId: n.laneId ?? null,
+      id: n.id, itemId: n.itemId, x: n.x, y: n.y, laneId: n.laneId ?? null,
       container: !!n.container, width: n.width ?? null, height: n.height ?? null,
       available: !!resolved.get(n.itemId), item: resolved.get(n.itemId) ?? null,
     })),
@@ -173,11 +176,12 @@ const positionSchema = z.object({
   container: z.boolean().optional(),
   width: sizeSchema,
   height: sizeSchema,
-  confirmLessVisible: z.boolean().optional(),
 });
+const newPlaceSchema = positionSchema.extend({ itemId: z.string().min(1), confirmLessVisible: z.boolean().optional() });
+// Places désignées par leur id (2026-12-09 : un élément peut avoir plusieurs places)
 const bulkSchema = z.object({
   positions: z.array(z.object({
-    itemId: z.string().min(1), x: z.number().finite(), y: z.number().finite(), laneId: z.string().min(1).nullable().optional(),
+    id: z.string().min(1), x: z.number().finite(), y: z.number().finite(), laneId: z.string().min(1).nullable().optional(),
   })).max(2000),
 });
 const addLaneSchema = z.object({ itemId: z.string().min(1), confirmLessVisible: z.boolean().optional() });
@@ -186,11 +190,11 @@ const laneLayoutSchema = z.object({
   lanes: z.array(z.object({ id: z.string().min(1), x: z.number().finite().nullable(), y: z.number().finite().nullable() })).max(500),
 });
 
-const NODE_SELECT = { itemId: true, x: true, y: true, laneId: true, container: true, width: true, height: true } as const;
+const NODE_SELECT = { id: true, itemId: true, x: true, y: true, laneId: true, container: true, width: true, height: true } as const;
 const LANE_SELECT = { id: true, itemId: true, position: true, x: true, y: true } as const;
 
 type Params = { spaceId: string; id: string };
-type Ctx = { process: { id: string; spaceId: string }; userId: string };
+type Ctx = { process: { id: string; spaceId: string; type: string }; userId: string };
 
 const visibilityOf = (map: Map<string, any>, spaceId: string): VisibilityInfo => {
   const v = map.get(spaceId);
@@ -244,34 +248,48 @@ export const itemProcessWriteRoutes: FastifyPluginAsync = async (fastify) => {
     return found.length === unique.length;
   }
 
-  fastify.put<{ Params: Params & { itemId: string } }>('/:id/process/nodes/:itemId', async (request, reply) => {
+  const attrsOf = (p: { laneId?: string | null; container?: boolean; width?: number | null; height?: number | null }) => ({
+    ...(p.laneId === undefined ? {} : { laneId: p.laneId }),
+    ...(p.container === undefined ? {} : { container: p.container }),
+    ...(p.width === undefined ? {} : { width: p.width }),
+    ...(p.height === undefined ? {} : { height: p.height }),
+  });
+
+  // Nouvelle place (2026-12-09) : un même élément peut être posé plusieurs fois sur un Process ; sur un Schéma, une
+  // seule place par élément (409 ALREADY_PLACED : un parent posé entoure ses enfants, deux exemplaires seraient ambigus)
+  fastify.post<{ Params: Params }>('/:id/process/nodes', async (request, reply) => {
     const ctx = await requireProcessEditor(request, reply);
     if (!ctx) return reply;
-    const { itemId } = request.params;
-    const { x, y, laneId, container, width, height, confirmLessVisible } = positionSchema.parse(request.body);
+    const { itemId, x, y, laneId, container, width, height, confirmLessVisible } = newPlaceSchema.parse(request.body);
     if (laneId && !(await lanesBelong(ctx.process.id, [laneId]))) return reply.badRequest('Lane not found in process');
-    const lane = {
-      ...(laneId === undefined ? {} : { laneId }),
-      ...(container === undefined ? {} : { container }),
-      ...(width === undefined ? {} : { width }),
-      ...(height === undefined ? {} : { height }),
-    };
-    const existing = await prisma.processNode.findUnique({ where: { processId_itemId: { processId: ctx.process.id, itemId } }, select: { id: true } });
-    if (existing) {
-      return prisma.processNode.update({ where: { id: existing.id }, data: { x, y, ...lane }, select: NODE_SELECT });
-    }
     if (await prisma.processLane.findFirst({ where: { processId: ctx.process.id, itemId }, select: { id: true } })) {
       return reply.status(409).send({ statusCode: 409, code: 'IS_LANE', message: 'Item is a lane of this process' });
     }
-    if (!(await checkNewEntry(ctx, itemId, confirmLessVisible, reply))) return reply;
+    const already = await prisma.processNode.findFirst({ where: { processId: ctx.process.id, itemId }, select: { id: true } });
+    if (already && canvasGrouping(ctx.process.type) === 'containers') {
+      return reply.status(409).send({ statusCode: 409, code: 'ALREADY_PLACED', message: 'Item is already on this schema' });
+    }
+    // Élément déjà posé : contrôlé à sa première pose (lisible, visibilité confirmée)
+    if (!already && !(await checkNewEntry(ctx, itemId, confirmLessVisible, reply))) return reply;
     const created = await prisma.processNode.create({
-      data: { processId: ctx.process.id, itemId, x, y, addedById: ctx.userId, ...lane },
+      data: { processId: ctx.process.id, itemId, x, y, addedById: ctx.userId, ...attrsOf({ laneId, container, width, height }) },
       select: NODE_SELECT,
     });
     return reply.status(201).send(created);
   });
 
-  // Enregistrement groupé (Réorganiser, retrait d'un couloir) : places existantes seulement, un seul appel
+  // Déplace une place existante (désignée par son id)
+  fastify.put<{ Params: Params & { nodeId: string } }>('/:id/process/nodes/:nodeId', async (request, reply) => {
+    const ctx = await requireProcessEditor(request, reply);
+    if (!ctx) return reply;
+    const { x, y, laneId, container, width, height } = positionSchema.parse(request.body);
+    if (laneId && !(await lanesBelong(ctx.process.id, [laneId]))) return reply.badRequest('Lane not found in process');
+    const existing = await prisma.processNode.findFirst({ where: { id: request.params.nodeId, processId: ctx.process.id }, select: { id: true } });
+    if (!existing) return reply.notFound('Place not found in process');
+    return prisma.processNode.update({ where: { id: existing.id }, data: { x, y, ...attrsOf({ laneId, container, width, height }) }, select: NODE_SELECT });
+  });
+
+  // Enregistrement groupé (Réorganiser, retrait d'un couloir) : places existantes seulement (par id), un seul appel
   fastify.put<{ Params: Params }>('/:id/process/nodes', async (request, reply) => {
     const ctx = await requireProcessEditor(request, reply);
     if (!ctx) return reply;
@@ -279,9 +297,9 @@ export const itemProcessWriteRoutes: FastifyPluginAsync = async (fastify) => {
     const laneIds = positions.map((p) => p.laneId).filter((l): l is string => !!l);
     if (!(await lanesBelong(ctx.process.id, laneIds))) return reply.badRequest('Lane not found in process');
     return prisma.$transaction(async (tx: any) => {
-      for (const { itemId, x, y, laneId } of positions) {
+      for (const { id, x, y, laneId } of positions) {
         await tx.processNode.updateMany({
-          where: { processId: ctx.process.id, itemId },
+          where: { id, processId: ctx.process.id },
           data: { x, y, ...(laneId === undefined ? {} : { laneId }) },
         });
       }
@@ -289,10 +307,11 @@ export const itemProcessWriteRoutes: FastifyPluginAsync = async (fastify) => {
     });
   });
 
-  fastify.delete<{ Params: Params & { itemId: string } }>('/:id/process/nodes/:itemId', async (request, reply) => {
+  // Retire une place (les autres places du même élément restent), idempotent
+  fastify.delete<{ Params: Params & { nodeId: string } }>('/:id/process/nodes/:nodeId', async (request, reply) => {
     const ctx = await requireProcessEditor(request, reply);
     if (!ctx) return reply;
-    await prisma.processNode.deleteMany({ where: { processId: ctx.process.id, itemId: request.params.itemId } });
+    await prisma.processNode.deleteMany({ where: { id: request.params.nodeId, processId: ctx.process.id } });
     return reply.status(204).send();
   });
 
@@ -305,15 +324,16 @@ export const itemProcessWriteRoutes: FastifyPluginAsync = async (fastify) => {
     if (await prisma.processLane.findFirst({ where: { processId: ctx.process.id, itemId }, select: { id: true } })) {
       return reply.conflict('Item is already a lane');
     }
-    const node = await prisma.processNode.findUnique({
-      where: { processId_itemId: { processId: ctx.process.id, itemId } }, select: { id: true, addedById: true },
+    const node = await prisma.processNode.findFirst({
+      where: { processId: ctx.process.id, itemId }, select: { id: true, addedById: true },
     });
     // Déjà posé : contrôlé à la pose, la personne qui l'avait posé reste celle dont les droits comptent
     if (!node && !(await checkNewEntry(ctx, itemId, confirmLessVisible, reply))) return reply;
     const max = await prisma.processLane.aggregate({ where: { processId: ctx.process.id }, _max: { position: true } });
     const position = (max._max.position ?? -1) + 1;
     const lane = await prisma.$transaction(async (tx: any) => {
-      if (node) await tx.processNode.delete({ where: { id: node.id } });
+      // Toutes ses places disparaissent : un couloir n'est jamais aussi une place
+      if (node) await tx.processNode.deleteMany({ where: { processId: ctx.process.id, itemId } });
       return tx.processLane.create({
         data: { processId: ctx.process.id, itemId, position, addedById: node?.addedById ?? ctx.userId },
         select: LANE_SELECT,

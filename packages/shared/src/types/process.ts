@@ -8,6 +8,8 @@
  * Le lecteur voit le contenu sans accès à l'élément source : spaceId seulement si canOpen.
  * Question posée sur le canevas : question.options (réponses possibles) — refItemId seulement si l'élément visé est
  * lui-même montré sur le canevas (branche dessinée du losange vers lui), chosenOptionId = réponse retenue.
+ * Places multiples (2026-12-09) : sur un Process, un élément peut avoir plusieurs places (ProcessNodeView.id) ; sur un
+ * Schéma, une seule. Une relation se dessine entre les deux exemplaires les plus proches (process-utils, web).
  */
 import type { ItemType } from './item.js';
 
@@ -38,6 +40,8 @@ export type ProcessItemView = {
 };
 
 export type ProcessNodeView = {
+  /** Identifiant de la place (2026-12-09) : un élément peut être posé plusieurs fois sur un Process */
+  id: string;
   itemId: string;
   x: number;
   y: number;

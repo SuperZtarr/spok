@@ -502,6 +502,13 @@ export const PAGE_BUSINESS_RULES: PageBusinessRule[] = [
     location: 'apps/web/src/components/views/ProcessView.tsx, ProcessesView.tsx, ProcessNode.tsx, process-utils.ts (layoutAsProcess, buildQuestionEdges), ProcessUnplacedPanel.tsx ; apps/web/src/hooks/useProcessCanvas.ts ; apps/api/src/routes/item-process.ts',
   },
   {
+    id: 'process-multi-place',
+    page: 'Espace → vue Process (canevas d\'un process)',
+    trigger: '« Poser une autre fois » ; « Retirer cet exemplaire » ; relation entre éléments posés plusieurs fois',
+    effect: "Sur un Process, un même élément peut être posé plusieurs fois (2026-12-09) : chaque place a son id, porte la pastille « ×n » et se déplace ou se retire seule ; fiche, statut et relations restent communs. Une relation est dessinée une seule fois, entre les deux exemplaires les plus proches. Un Schéma garde un seul exemplaire par élément (409 ALREADY_PLACED : un parent posé y entoure ses enfants).",
+    location: 'apps/api/src/routes/item-process.ts (POST/PUT/DELETE …/process/nodes), apps/web/src/components/views/process-utils.ts (closestPair), ProcessNode.tsx, ProcessView.tsx, apps/web/src/hooks/useProcessCanvas.ts',
+  },
+  {
     id: 'schema-canvas',
     page: 'Espace → vue Process (« Nouveau schéma », canevas d\'un schéma)',
     trigger: 'Créer un schéma ; glisser une case dans ou hors d\'un conteneur ; poser un élément ; déplacer ou redimensionner un conteneur ; « Concrétiser… » une case',

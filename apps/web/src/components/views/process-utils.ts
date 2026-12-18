@@ -13,14 +13,18 @@
  *   autres liens qui ne reculent pas (processLayoutGraph, 2026-12-02).
  * - Couloirs (2026-10-21) : computeLaneLayout (empilement, hauteur selon les membres, largeur commune),
  *   findLaneAt (couloir sous un point). Un membre a des x/y relatifs à son couloir, un item libre des x/y absolus.
+ * - Places multiples (2026-12-09) : sur un Process, un élément peut être posé plusieurs fois ; chaque place a sa clé
+ *   (PlacedItem.key = id de la place, id du nœud xyflow). Une relation (ou une branche de Question) se dessine entre
+ *   les deux exemplaires les plus proches (closestPair) : endpointsOf(itemId) donne les nœuds qui représentent un
+ *   élément, avec leur centre. layoutAsProcess range chaque place.
  */
 import { MarkerType, type Edge } from '@xyflow/react';
 import type { Item, ItemRelation, ProcessCanvasView, ProcessItemView, ProcessQuestionView } from '@spok/shared';
 import { getRelationMeta, isOfficialRelationType, isOrderingRelation } from '../../constants/relationTypes';
 import { buildPertGraph, computePertRanks } from './pert-utils';
 
-/** Position d'un nœud : laneId null/absent = libre (x/y absolus) ; sinon x/y relatifs au couloir. */
-export type ProcessPosition = { itemId: string; x: number; y: number; laneId?: string | null };
+/** Position d'une place (key = id de la place) : laneId null/absent = libre (x/y absolus) ; sinon x/y relatifs au couloir. */
+export type ProcessPosition = { key: string; x: number; y: number; laneId?: string | null };
 /**
  * Couloir : bande nommée par un item (itemId), position = ordre d'empilement de haut en bas.
  * x/y : position libre (couloir déplacé à la main) ; null/absent = empilé automatiquement.
@@ -43,7 +47,26 @@ export type CanvasItem = {
   spaceId: string | null;
   question: ProcessQuestionView | null;
 };
-export type PlacedItem = { item: CanvasItem; x: number; y: number; laneId?: string | null };
+/** Place d'un élément sur le canevas ; key = id de la place (un élément peut avoir plusieurs places sur un Process) */
+export type PlacedItem = { key: string; item: CanvasItem; x: number; y: number; laneId?: string | null };
+/** Nœud qui représente un élément (sa place, son couloir, un couloir ou conteneur replié), avec son centre absolu */
+export type EdgeEndpoint = { nodeId: string; x: number; y: number };
+
+/**
+ * Paire d'exemplaires la plus proche (distance entre centres) entre deux listes de nœuds, en ignorant une paire qui
+ * tombe sur le même nœud (lien interne d'un couloir replié) ; null si aucune.
+ */
+export function closestPair(from: EdgeEndpoint[], to: EdgeEndpoint[]): { source: string; target: string } | null {
+  let best: { source: string; target: string; d: number } | null = null;
+  for (const a of from) {
+    for (const b of to) {
+      if (a.nodeId === b.nodeId) continue;
+      const d = (a.x - b.x) ** 2 + (a.y - b.y) ** 2;
+      if (!best || d < best.d) best = { source: a.nodeId, target: b.nodeId, d };
+    }
+  }
+  return best && { source: best.source, target: best.target };
+}
 
 export const UNAVAILABLE_TITLE = 'Élément indisponible';
 
@@ -62,7 +85,7 @@ export function placedFromView(view: ProcessCanvasView | undefined): PlacedItem[
   if (!view) return [];
   const laneIds = new Set(view.lanes.map((l) => l.id));
   return view.nodes.map((n) => ({
-    item: canvasItemOf(n.itemId, n.item), x: n.x, y: n.y, laneId: n.laneId && laneIds.has(n.laneId) ? n.laneId : null,
+    key: n.id, item: canvasItemOf(n.itemId, n.item), x: n.x, y: n.y, laneId: n.laneId && laneIds.has(n.laneId) ? n.laneId : null,
   }));
 }
 
@@ -76,23 +99,27 @@ export function unplacedItems(spaceItems: Item[], view: ProcessCanvasView | unde
  * Branches d'une Question posée sur le canevas : une flèche en pointillés vers chaque élément posé auquel renvoie une
  * réponse (refItemId, déjà limité par l'API aux éléments montrés), étiquetée par la réponse ; la réponse retenue
  * (question tranchée) est pleine et plus épaisse. Ce ne sont pas des relations : ni modifiables ni supprimables ici.
- * endpoint : nœud qui représente un élément (lui-même, son couloir, un couloir replié) ou null s'il n'est pas affiché.
+ * endpointsOf : nœuds qui représentent un élément (ses places, son couloir, un couloir replié), vide s'il n'est pas
+ * affiché ; une branche relie les deux exemplaires les plus proches (une seule flèche par réponse).
  */
 export const QUESTION_BRANCH_HEX = '#6366f1';
 export const QUESTION_CHOSEN_HEX = '#16a34a';
 export function buildQuestionEdges(
   placed: PlacedItem[],
-  endpoint: (itemId: string) => string | null,
+  endpointsOf: (itemId: string) => EdgeEndpoint[],
 ): Edge[] {
   const edges: Edge[] = [];
+  const seen = new Set<string>();
   for (const { item } of placed) {
     const q = item.question;
-    if (!q) continue;
-    const source = endpoint(item.id);
-    if (!source) continue;
+    if (!q || seen.has(item.id)) continue;
+    seen.add(item.id);
+    const sources = endpointsOf(item.id);
+    if (!sources.length) continue;
     for (const o of q.options) {
-      const target = o.refItemId ? endpoint(o.refItemId) : null;
-      if (!target || target === source) continue;
+      const pair = o.refItemId ? closestPair(sources, endpointsOf(o.refItemId)) : null;
+      if (!pair) continue;
+      const { source, target } = pair;
       const chosen = q.chosenOptionId === o.id;
       const color = chosen ? QUESTION_CHOSEN_HEX : QUESTION_BRANCH_HEX;
       edges.push({
@@ -331,22 +358,21 @@ export function findLaneAt(layout: LaneLayout, point: { x: number; y: number }):
 export type ProcessEdgeRelation = Pick<ItemRelation, 'id' | 'fromItemId' | 'toItemId' | 'type'> & { label?: string | null };
 
 /**
- * endpointOverrides : item → nœud qui le représente à la place de son propre nœud (2026-10-21) — titre d'un couloir
- * (le lien est gardé, relié au couloir comme à un sous-processus) ou membre d'un couloir replié. Un lien dont les
- * deux extrémités tombent sur le même nœud (lien interne d'un couloir replié) est masqué.
+ * endpointsOf : nœuds qui représentent un élément (2026-10-21, places multiples 2026-12-09) — ses places, le titre de
+ * son couloir (le lien est gardé, relié au couloir comme à un sous-processus) ou le couloir replié qui contient une
+ * place. La flèche relie les deux exemplaires les plus proches (closestPair) ; un lien dont les deux extrémités ne
+ * tombent que sur le même nœud (lien interne d'un couloir replié) est masqué.
  */
 export function buildProcessEdges(
   relations: ProcessEdgeRelation[],
-  placedIds: Set<string>,
-  endpointOverrides: Map<string, string> = new Map(),
+  endpointsOf: (itemId: string) => EdgeEndpoint[],
   titleOf: (itemId: string) => string = () => '',
 ): Edge[] {
-  const endpoint = (itemId: string) => endpointOverrides.get(itemId) ?? (placedIds.has(itemId) ? itemId : null);
   return relations
     .filter((r) => isOfficialRelationType(r.type))
-    .map((r) => ({ r, source: endpoint(r.fromItemId), target: endpoint(r.toItemId) }))
-    .filter((e): e is { r: ProcessEdgeRelation; source: string; target: string } => !!e.source && !!e.target && e.source !== e.target)
-    .map(({ r, source, target }) => {
+    .map((r) => ({ r, pair: closestPair(endpointsOf(r.fromItemId), endpointsOf(r.toItemId)) }))
+    .filter((e): e is { r: ProcessEdgeRelation; pair: { source: string; target: string } } => !!e.pair)
+    .map(({ r, pair: { source, target } }) => {
       const color = getRelationMeta(r.type).hex;
       return {
         id: `rel-${r.id}`,
@@ -384,19 +410,20 @@ export const PROCESS_ROW_GAP = 90;
  * LANE_CONTENT_X) ; chaque item reste dans son couloir et ses branches y sont rangées (seuls les prédécesseurs du
  * même couloir comptent pour la hauteur) ; les items libres sont rangés sous le dernier couloir.
  * Sans couloir : comportement d'origine (colonnes à partir de x = 0, lignes à partir de y = 0).
+ * Places multiples (2026-12-09) : rangs calculés par élément ; chaque place d'un élément est rangée dans sa colonne.
  */
 export function layoutAsProcess(
   placed: PlacedItem[],
   relations: Array<Pick<ItemRelation, 'fromItemId' | 'toItemId' | 'type'>>,
   lanes: ProcessLane[] = [],
 ): ProcessPosition[] {
-  // Le graphe PERT ne lit que les identifiants : un CanvasItem suffit
-  const items = placed.map((p) => p.item) as unknown as Item[];
+  // Le graphe PERT ne lit que les identifiants : un CanvasItem suffit (un élément une seule fois, même posé plusieurs fois)
+  const items = [...new Map(placed.map((p) => [p.item.id, p.item])).values()] as unknown as Item[];
   const { predecessors, successors } = processLayoutGraph(items, relations);
   const ranks = computePertRanks(items, predecessors, successors);
 
   if (lanes.length === 0) {
-    return rowsByBranch(placed, ranks, predecessors).map(({ p, rank, y }) => ({ itemId: p.item.id, x: rank * PROCESS_COLUMN_GAP, y }));
+    return rowsByBranch(placed, ranks, predecessors).map(({ p, rank, y }) => ({ key: p.key, x: rank * PROCESS_COLUMN_GAP, y }));
   }
 
   // Réorganiser remet tous les couloirs dans la pile (positions libres effacées par l'appelant)
@@ -407,13 +434,13 @@ export function layoutAsProcess(
   for (const lane of lanes) {
     const own = placed.filter((p) => groupOf(p) === lane.id);
     for (const { p, rank, y } of rowsByBranch(own, ranks, predecessors)) {
-      result.push({ itemId: p.item.id, x: LANE_CONTENT_X + rank * PROCESS_COLUMN_GAP, y: LANE_PADDING + y, laneId: lane.id });
+      result.push({ key: p.key, x: LANE_CONTENT_X + rank * PROCESS_COLUMN_GAP, y: LANE_PADDING + y, laneId: lane.id });
     }
   }
   // Items libres : sous les couloirs tels qu'ils seront une fois rangés
   const freeTop = computeLaneLayout(lanes, result).bottom + 2 * LANE_GAP;
   for (const { p, rank, y } of rowsByBranch(placed.filter((p) => groupOf(p) === null), ranks, predecessors)) {
-    result.push({ itemId: p.item.id, x: LANE_CONTENT_X + rank * PROCESS_COLUMN_GAP, y: freeTop + y, laneId: null });
+    result.push({ key: p.key, x: LANE_CONTENT_X + rank * PROCESS_COLUMN_GAP, y: freeTop + y, laneId: null });
   }
   return result;
 }
@@ -459,6 +486,7 @@ function processLayoutGraph(
  * Lignes d'un groupe (un couloir, ou les items libres) : colonne par colonne, chaque item à la hauteur moyenne de
  * ses prédécesseurs déjà rangés dans le groupe (première colonne : pile dans l'ordre vertical actuel), décalé vers
  * le bas d'un PROCESS_ROW_GAP en cas de conflit. Hauteurs relatives au groupe, à partir de 0.
+ * Hauteur souhaitée par place (key) ; la hauteur d'un élément pour ses successeurs = celle de sa première place rangée.
  */
 function rowsByBranch(
   group: PlacedItem[],
@@ -478,15 +506,15 @@ function rowsByBranch(
     const wanted = new Map<string, number>();
     for (const p of columns.get(rank)!) {
       const predYs = (predecessors.get(p.item.id) ?? []).map((id) => newY.get(id)).filter((y): y is number => y !== undefined);
-      wanted.set(p.item.id, predYs.length ? predYs.reduce((s, y) => s + y, 0) / predYs.length : -Infinity);
+      wanted.set(p.key, predYs.length ? predYs.reduce((s, y) => s + y, 0) / predYs.length : -Infinity);
     }
     const column = columns.get(rank)!.sort((a, b) =>
-      wanted.get(a.item.id)! - wanted.get(b.item.id)! || a.y - b.y || a.x - b.x);
+      wanted.get(a.key)! - wanted.get(b.key)! || a.y - b.y || a.x - b.x);
 
     let prevY = -Infinity;
     for (const p of column) {
-      const y = Math.max(wanted.get(p.item.id)!, prevY + PROCESS_ROW_GAP, 0);
-      newY.set(p.item.id, y);
+      const y = Math.max(wanted.get(p.key)!, prevY + PROCESS_ROW_GAP, 0);
+      if (!newY.has(p.item.id)) newY.set(p.item.id, y);
       prevY = y;
       out.push({ p, rank, y });
     }

@@ -2,7 +2,8 @@
  * TNR du canevas d'un élément Process (routes/item-process.ts, 2026-11-21) : lecture (droits de la personne qui a posé,
  * rien de divulgué d'un élément indisponible, liens limités aux éléments montrés, réponses d'une Question), écritures
  * (contrôles d'une nouvelle place, « moins visible », couloirs, refus sans aucune écriture) ; Schéma : regroupement en
- * conteneurs, drapeau et taille d'un conteneur sur la place (2026-12-04).
+ * conteneurs, drapeau et taille d'un conteneur sur la place (2026-12-04) ; places multiples d'un même élément sur un
+ * Process, désignées par leur id, une seule sur un Schéma (2026-12-09).
  * Droits simulés par utils/articleAccess.js (comme item-article.test.ts).
  */
 import { describe, it, expect, beforeEach, vi } from 'vitest'
@@ -53,11 +54,11 @@ describe('Process — canevas', () => {
   describe('lecture', () => {
     it('élément devenu illisible pour la personne qui l’a posé : rien de son contenu n’est envoyé', async () => {
       prisma.processNode.findMany.mockResolvedValue([
-        { itemId: 'secret', x: 1, y: 2, laneId: null, addedById: 'adder', item: item('secret', 'priv') },
+        { id: 'p1', itemId: 'secret', x: 1, y: 2, laneId: null, addedById: 'adder', item: item('secret', 'priv') },
       ])
       const res = await get()
       expect(res.statusCode).toBe(200)
-      expect(res.json().nodes).toEqual([{ itemId: 'secret', x: 1, y: 2, laneId: null, container: false, width: null, height: null, available: false, item: null }])
+      expect(res.json().nodes).toEqual([{ id: 'p1', itemId: 'secret', x: 1, y: 2, laneId: null, container: false, width: null, height: null, available: false, item: null }])
       expect(res.body).not.toContain('Titre secret')
       expect(res.body).not.toContain('priv')
     })
@@ -125,28 +126,55 @@ describe('Process — canevas', () => {
   })
 
   describe('écritures', () => {
-    const put = (itemId: string, payload: Record<string, unknown>) =>
-      app.inject({ method: 'PUT', url: url(`/nodes/${itemId}`), headers: auth(), payload })
+    // Places existantes simulées : id de place → élément (processNode.findFirst par id, ou par élément)
+    let places: Record<string, string> = {}
+    const post = (itemId: string, payload: Record<string, unknown>) =>
+      app.inject({ method: 'POST', url: url('/nodes'), headers: auth(), payload: { itemId, ...payload } })
+    const put = (nodeId: string, payload: Record<string, unknown>) =>
+      app.inject({ method: 'PUT', url: url(`/nodes/${nodeId}`), headers: auth(), payload })
 
     beforeEach(() => {
-      prisma.processNode.findUnique.mockResolvedValue(null)
+      places = {}
+      prisma.processNode.findFirst.mockImplementation(async ({ where }: any) => {
+        if (where.id) return places[where.id] ? { id: where.id, addedById: 'adder' } : null
+        const id = Object.keys(places).find((k) => places[k] === where.itemId)
+        return id ? { id, addedById: 'adder' } : null
+      })
       prisma.processLane.findFirst.mockResolvedValue(null)
       prisma.item.findUnique.mockImplementation(async ({ where }: any) => ({ s2el: { id: 's2el', spaceId: 's2' }, privel: { id: 'privel', spaceId: 'priv' } } as any)[where.id] ?? null)
-      prisma.processNode.create.mockImplementation(async ({ data }: any) => ({ itemId: data.itemId, x: data.x, y: data.y, laneId: data.laneId ?? null }))
+      prisma.processNode.create.mockImplementation(async ({ data }: any) => ({ id: 'new', itemId: data.itemId, x: data.x, y: data.y, laneId: data.laneId ?? null }))
     })
 
     it('nouvelle place d’un autre espace : posée avec la personne qui l’a posée', async () => {
-      const res = await put('s2el', { x: 10, y: 20 })
+      const res = await post('s2el', { x: 10, y: 20 })
       expect(res.statusCode).toBe(201)
+      expect(res.json().id).toBe('new')
       expect(prisma.processNode.create.mock.calls[0][0].data).toEqual({ processId: 'proc', itemId: 's2el', x: 10, y: 20, addedById: USER })
+    })
+
+    it('élément déjà posé sur un Process : une deuxième place, sans nouveau contrôle (2026-12-09)', async () => {
+      places = { n1: 'privel' }
+      readableBy[USER] = []
+      const res = await post('privel', { x: 300, y: 20 })
+      expect(res.statusCode).toBe(201)
+      expect(prisma.processNode.create).toHaveBeenCalledOnce()
+    })
+
+    it('élément déjà posé sur un Schéma : 409 ALREADY_PLACED, rien créé', async () => {
+      prisma.item.findFirst.mockResolvedValue({ ...PROCESS, type: 'SCHEMA' })
+      places = { n1: 's2el' }
+      const res = await post('s2el', { x: 0, y: 0 })
+      expect(res.statusCode).toBe(409)
+      expect(res.json().code).toBe('ALREADY_PLACED')
+      expect(prisma.processNode.create).not.toHaveBeenCalled()
     })
 
     it('élément illisible → 403 ; le process lui-même → 400 ; déjà couloir → 409 IS_LANE ; rien créé', async () => {
       readableBy[USER] = [SPACE]
-      expect((await put('s2el', { x: 0, y: 0 })).statusCode).toBe(403)
-      expect((await put('proc', { x: 0, y: 0 })).statusCode).toBe(400)
+      expect((await post('s2el', { x: 0, y: 0 })).statusCode).toBe(403)
+      expect((await post('proc', { x: 0, y: 0 })).statusCode).toBe(400)
       prisma.processLane.findFirst.mockResolvedValue({ id: 'L1' })
-      const lane = await put('s2el', { x: 0, y: 0 })
+      const lane = await post('s2el', { x: 0, y: 0 })
       expect(lane.statusCode).toBe(409)
       expect(lane.json().code).toBe('IS_LANE')
       expect(prisma.processNode.create).not.toHaveBeenCalled()
@@ -154,41 +182,48 @@ describe('Process — canevas', () => {
 
     it('moins visible que le process : 409 LESS_VISIBLE, puis posé sur confirmation', async () => {
       readableBy[USER] = [SPACE, 'priv']
-      const refused = await put('privel', { x: 0, y: 0 })
+      const refused = await post('privel', { x: 0, y: 0 })
       expect(refused.statusCode).toBe(409)
       expect(refused.json().code).toBe('LESS_VISIBLE')
-      expect((await put('privel', { x: 0, y: 0, confirmLessVisible: true })).statusCode).toBe(201)
+      expect((await post('privel', { x: 0, y: 0, confirmLessVisible: true })).statusCode).toBe(201)
     })
 
-    it('place existante : simple déplacement, sans contrôle d’ajout', async () => {
+    it('déplacement d’une place par son id, sans contrôle d’ajout ; place inconnue → 404', async () => {
       readableBy[USER] = []
-      prisma.processNode.findUnique.mockResolvedValue({ id: 'row' })
-      prisma.processNode.update.mockResolvedValue({ itemId: 'privel', x: 5, y: 6, laneId: null })
-      const res = await put('privel', { x: 5, y: 6, laneId: null })
+      places = { row: 'privel' }
+      prisma.processNode.update.mockResolvedValue({ id: 'row', itemId: 'privel', x: 5, y: 6, laneId: null })
+      const res = await put('row', { x: 5, y: 6, laneId: null })
       expect(res.statusCode).toBe(200)
       expect(prisma.processNode.update.mock.calls[0][0]).toMatchObject({ where: { id: 'row' }, data: { x: 5, y: 6, laneId: null } })
+      expect((await put('ailleurs', { x: 1, y: 1 })).statusCode).toBe(404)
+    })
+
+    it('retrait d’une place : les autres places du même élément restent', async () => {
+      const res = await app.inject({ method: 'DELETE', url: url('/nodes/n2'), headers: auth() })
+      expect(res.statusCode).toBe(204)
+      expect(prisma.processNode.deleteMany).toHaveBeenCalledWith({ where: { id: 'n2', processId: 'proc' } })
     })
 
     it('couloir d’un autre process → 400', async () => {
       prisma.processLane.findMany.mockResolvedValue([])
-      expect((await put('s2el', { x: 0, y: 0, laneId: 'L9' })).statusCode).toBe(400)
+      expect((await post('s2el', { x: 0, y: 0, laneId: 'L9' })).statusCode).toBe(400)
     })
 
-    it('enregistrement groupé : places existantes du process seulement', async () => {
+    it('enregistrement groupé : places existantes du process seulement, par id', async () => {
       prisma.processLane.findMany.mockResolvedValue([{ id: 'L1' }])
-      const res = await app.inject({ method: 'PUT', url: url('/nodes'), headers: auth(), payload: { positions: [{ itemId: 'a', x: 1, y: 2, laneId: 'L1' }] } })
+      const res = await app.inject({ method: 'PUT', url: url('/nodes'), headers: auth(), payload: { positions: [{ id: 'n1', x: 1, y: 2, laneId: 'L1' }] } })
       expect(res.statusCode).toBe(200)
-      expect(prisma.processNode.updateMany).toHaveBeenCalledWith({ where: { processId: 'proc', itemId: 'a' }, data: { x: 1, y: 2, laneId: 'L1' } })
+      expect(prisma.processNode.updateMany).toHaveBeenCalledWith({ where: { id: 'n1', processId: 'proc' }, data: { x: 1, y: 2, laneId: 'L1' } })
       expect(prisma.processNode.create).not.toHaveBeenCalled()
     })
 
-    it('élément posé devenu couloir : sa place disparaît, la personne qui l’a posé est gardée', async () => {
-      prisma.processNode.findUnique.mockResolvedValue({ id: 'row', addedById: 'adder' })
+    it('élément posé devenu couloir : toutes ses places disparaissent, la personne qui l’a posé est gardée', async () => {
+      places = { row: 's2el', row2: 's2el' }
       prisma.processLane.aggregate.mockResolvedValue({ _max: { position: 1 } })
       prisma.processLane.create.mockResolvedValue({ id: 'L2', itemId: 's2el', position: 2, x: null, y: null })
       const res = await app.inject({ method: 'POST', url: url('/lanes'), headers: auth(), payload: { itemId: 's2el' } })
       expect(res.statusCode).toBe(201)
-      expect(prisma.processNode.delete).toHaveBeenCalledWith({ where: { id: 'row' } })
+      expect(prisma.processNode.deleteMany).toHaveBeenCalledWith({ where: { processId: 'proc', itemId: 's2el' } })
       expect(prisma.processLane.create.mock.calls[0][0].data).toEqual({ processId: 'proc', itemId: 's2el', position: 2, addedById: 'adder' })
     })
 
@@ -203,12 +238,12 @@ describe('Process — canevas', () => {
 
     it('conteneur de Schéma : drapeau et taille enregistrés avec la place, absents = inchangés', async () => {
       prisma.item.findFirst.mockResolvedValue({ ...PROCESS, type: 'SCHEMA' })
-      prisma.processNode.findUnique.mockResolvedValue({ id: 'n1' })
-      await put('a', { x: 5, y: 6, container: true, width: 500, height: 280 })
+      places = { n1: 'a' }
+      await put('n1', { x: 5, y: 6, container: true, width: 500, height: 280 })
       expect(prisma.processNode.update).toHaveBeenLastCalledWith(expect.objectContaining({ data: { x: 5, y: 6, container: true, width: 500, height: 280 } }))
-      await put('a', { x: 7, y: 8 })
+      await put('n1', { x: 7, y: 8 })
       expect(prisma.processNode.update).toHaveBeenLastCalledWith(expect.objectContaining({ data: { x: 7, y: 8 } }))
-      expect((await put('a', { x: 7, y: 8, width: -1 })).statusCode).toBe(400)
+      expect((await put('n1', { x: 7, y: 8, width: -1 })).statusCode).toBe(400)
     })
 
     it.each([
@@ -218,8 +253,9 @@ describe('Process — canevas', () => {
       access.checkSpaceAccess.mockResolvedValue(role)
       prisma.item.findFirst.mockResolvedValue(proc)
       const calls = [
-        put('s2el', { x: 1, y: 2 }),
-        app.inject({ method: 'PUT', url: url('/nodes'), headers: auth(), payload: { positions: [{ itemId: 'a', x: 1, y: 2 }] } }),
+        post('s2el', { x: 1, y: 2 }),
+        put('n1', { x: 1, y: 2 }),
+        app.inject({ method: 'PUT', url: url('/nodes'), headers: auth(), payload: { positions: [{ id: 'n1', x: 1, y: 2 }] } }),
         app.inject({ method: 'DELETE', url: url('/nodes/a'), headers: auth() }),
         app.inject({ method: 'POST', url: url('/lanes'), headers: auth(), payload: { itemId: 's2el' } }),
         app.inject({ method: 'DELETE', url: url('/lanes/L1'), headers: auth() }),

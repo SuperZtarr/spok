@@ -24,8 +24,13 @@
  *   RelationEditDialog (modifier / supprimer), même règle.
  * - Question (type QUESTION, demande Thomas 2026-11-21) : losange (ProcessNode) ; ses réponses qui renvoient à un
  *   élément posé sont des flèches en pointillés étiquetées (buildQuestionEdges), réponse retenue en vert — non modifiables ici.
- * - Menu ⋯ d'un nœud : Lire (fiche en lecture, si le lecteur peut l'ouvrir ; registre itemActions), Définir comme couloir, Retirer du process (l'élément n'est
- *   pas supprimé). Les autres actions (statut, déplacement…) se font depuis la fiche : l'élément peut venir d'un autre espace.
+ * - Menu ⋯ d'un nœud : Lire (fiche en lecture, si le lecteur peut l'ouvrir ; registre itemActions), Poser une autre fois
+ *   (Process), Définir comme couloir, Retirer du process / Retirer cet exemplaire (l'élément n'est pas supprimé). Les
+ *   autres actions (statut, déplacement…) se font depuis la fiche : l'élément peut venir d'un autre espace.
+ * - Places multiples (2026-12-09, élément SPOK cmvr6xz220012w0k312jy1p67) : sur un Process, un élément peut être posé
+ *   plusieurs fois ; le nœud xyflow d'une place a pour id celui de la place (PlacedItem.key), pastille « ×n » sur chaque
+ *   exemplaire ; une relation se dessine entre les deux exemplaires les plus proches (endpointsByItem → closestPair).
+ *   Schéma : une seule place par élément, nœud = id de l'élément (keyOf retrouve sa place).
  * - Clic sur un élément : onOpenItem (SpacePage : fiche dans l'espace courant, ou nouvel onglet pour un autre espace).
  * - Filtres type/statut et recherche de la barre d'espace : surbrillance (dim), jamais de retrait de nœud.
  * - Zoom au pincement du pad à vitesse normale hors macOS : useTrackpadPinchZoom (mêmes bornes que <ReactFlow>).
@@ -56,7 +61,7 @@ import {
   type Connection, type Edge, type NodeChange,
 } from '@xyflow/react';
 import '@xyflow/react/dist/style.css';
-import { CalendarCheck, Group, Rows3, Undo2, Wand2, X } from 'lucide-react';
+import { CalendarCheck, Copy, Group, Rows3, Undo2, Wand2, X } from 'lucide-react';
 import { ACTION_BUTTON_CLASS } from '../../constants/actionColors';
 import { HelpHint } from '../../help/HelpHint';
 import { NewTitleInput } from '../ElementTray';
@@ -80,7 +85,7 @@ import { getStatusColor, tailwindBgToHex } from './mindmap-utils';
 import {
   buildProcessEdges, buildQuestionEdges, canvasItemOf, layoutAsProcess, computeLaneLayout, findLaneAt, assignEdgeChannels,
   placedFromView, unplacedItems,
-  PROCESS_NODE_WIDTH, PROCESS_NODE_HEIGHT, type CanvasItem, type PlacedItem, type ProcessPosition, type NodeBox,
+  PROCESS_NODE_WIDTH, PROCESS_NODE_HEIGHT, type CanvasItem, type PlacedItem, type ProcessPosition, type NodeBox, type EdgeEndpoint,
 } from './process-utils';
 import { ProcessNode, type ProcessFlowNode } from './ProcessNode';
 import { ProcessLaneNode, type ProcessLaneFlowNode } from './ProcessLaneNode';
@@ -184,6 +189,14 @@ function ProcessCanvas({
     return map;
   }, [placed, lanes]);
   const takenIds = useMemo(() => new Set([processId, ...itemById.keys()]), [processId, itemById]);
+  // Nombre de places de chaque élément (pastille « ×n ») ; place d'un élément sur un Schéma (une seule) : keyOf
+  const copiesOf = useMemo(() => {
+    const m = new Map<string, number>();
+    for (const p of placed) m.set(p.item.id, (m.get(p.item.id) ?? 0) + 1);
+    return m;
+  }, [placed]);
+  const keyOfItem = useMemo(() => new Map(placed.map((p) => [p.item.id, p.key])), [placed]);
+  const keyOf = useCallback((itemId: string) => keyOfItem.get(itemId) ?? itemId, [keyOfItem]);
 
   // Couloirs repliés : préférence locale (par process et par navigateur), non partagée entre membres
   const collapsedKey = `process-collapsed-lanes:${processId}`;
@@ -210,24 +223,10 @@ function ProcessCanvas({
   // Origine de chaque couloir sur le canevas (empilé ou déplacé) : les membres y sont relatifs
   const laneOriginById = useMemo(() => new Map(laneLayout.lanes.map((l) => [l.id, { x: l.x, y: l.y }])), [laneLayout]);
   const laneOrigin = useCallback((laneId: string | null | undefined) => (laneId && laneOriginById.get(laneId)) || { x: 0, y: 0 }, [laneOriginById]);
-  const placedIds = useMemo(() => new Set(placed.map((p) => p.item.id)), [placed]);
   // Membres des couloirs repliés : masqués, leurs liens rattachés au couloir
   const isHidden = useCallback((p: PlacedItem) => (containers
     ? !!schemaBoxes.get(p.item.id)?.hidden
     : !!p.laneId && collapsedLaneIds.has(p.laneId)), [containers, schemaBoxes, collapsedLaneIds]);
-  // Extrémités de lien représentées par un couloir : son élément (sous-processus) et les membres d'un couloir replié
-  const endpointOverrides = useMemo(() => {
-    const map = new Map<string, string>(lanes.map((l) => [l.itemId, laneNodeId(l.id)]));
-    for (const p of placed) {
-      if (!isHidden(p)) continue;
-      if (!containers) { map.set(p.item.id, laneNodeId(p.laneId!)); continue; }
-      // Schéma : le conteneur replié le plus haut qui l'englobe
-      let cur = schemaBoxes.get(p.item.id);
-      while (cur?.hidden && cur.parentId) cur = schemaBoxes.get(cur.parentId);
-      if (cur) map.set(p.item.id, cur.id);
-    }
-    return map;
-  }, [lanes, placed, isHidden, containers, schemaBoxes]);
   // Boîtes absolues des nœuds affichés (éléments et couloirs) : servent à donner une voie propre à chaque flèche
   const nodeBoxes = useMemo(() => {
     const boxes = new Map<string, NodeBox>();
@@ -240,21 +239,42 @@ function ProcessCanvas({
     for (const p of placed) {
       if (isHidden(p)) continue;
       const o = p.laneId ? origin.get(p.laneId) : undefined;
-      boxes.set(p.item.id, { x: p.x + (o?.x ?? 0), y: p.y + (o?.y ?? 0), width: PROCESS_NODE_WIDTH, height: PROCESS_NODE_HEIGHT });
+      boxes.set(p.key, { x: p.x + (o?.x ?? 0), y: p.y + (o?.y ?? 0), width: PROCESS_NODE_WIDTH, height: PROCESS_NODE_HEIGHT });
     }
     return boxes;
   }, [laneLayout, placed, isHidden, containers, schemaBoxes]);
+  // Nœuds qui représentent chaque élément, avec leur centre : ses places affichées, son couloir (sous-processus), le
+  // couloir replié (Process) ou le conteneur replié le plus haut (Schéma) qui masque une place
+  const endpointsByItem = useMemo(() => {
+    const map = new Map<string, EdgeEndpoint[]>();
+    const add = (itemId: string, nodeId: string) => {
+      const box = nodeBoxes.get(nodeId);
+      if (!box) return;
+      const list = map.get(itemId) ?? [];
+      if (!list.some((e) => e.nodeId === nodeId)) list.push({ nodeId, x: box.x + box.width / 2, y: box.y + box.height / 2 });
+      map.set(itemId, list);
+    };
+    for (const l of lanes) add(l.itemId, laneNodeId(l.id));
+    for (const p of placed) {
+      if (!isHidden(p)) { add(p.item.id, containers ? p.item.id : p.key); continue; }
+      if (!containers) { add(p.item.id, laneNodeId(p.laneId!)); continue; }
+      let cur = schemaBoxes.get(p.item.id);
+      while (cur?.hidden && cur.parentId) cur = schemaBoxes.get(cur.parentId);
+      if (cur) add(p.item.id, cur.id);
+    }
+    return map;
+  }, [nodeBoxes, lanes, placed, isHidden, containers, schemaBoxes]);
   const edges = useMemo(() => {
     const titleOf = (id: string) => itemById.get(id)?.title || 'Sans titre';
+    const endpointsOf = (id: string) => endpointsByItem.get(id) ?? [];
     const relationEdges = assignEdgeChannels(
-      buildProcessEdges(relations, placedIds, endpointOverrides, titleOf),
+      buildProcessEdges(relations, endpointsOf, titleOf),
       nodeBoxes,
       // un couloir ou un conteneur englobe ses éléments : ce n'est pas un obstacle
       (id) => !id.startsWith('lane-') && !schemaBoxes.get(id)?.isContainer,
     );
-    const endpoint = (id: string) => endpointOverrides.get(id) ?? (placedIds.has(id) ? id : null);
-    return [...relationEdges, ...buildQuestionEdges(placed, endpoint)];
-  }, [relations, placedIds, endpointOverrides, itemById, nodeBoxes, placed, schemaBoxes]);
+    return [...relationEdges, ...buildQuestionEdges(placed, endpointsOf)];
+  }, [relations, endpointsByItem, itemById, nodeBoxes, placed, schemaBoxes]);
 
   /** Position absolue (canevas) → position enregistrée : relative au couloir sous le centre du nœud, ou libre. */
   const toStored = useCallback((abs: { x: number; y: number }): { x: number; y: number; laneId: string | null } => {
@@ -295,7 +315,7 @@ function ProcessCanvas({
       const code = errorCode(e);
       // Pose groupée d'un schéma : un enfant coché a pu être posé avec son parent — rien à signaler
       if (code === 'ALREADY_PLACED' && lessVisibleBatch.current) return false;
-      setNotice(code === 'IS_LANE' ? PH.isLane : (e as Error).message);
+      setNotice(code === 'IS_LANE' ? PH.isLane : code === 'ALREADY_PLACED' ? PH.alreadyPlaced : (e as Error).message);
       return false;
     }
   }, [placeNew]);
@@ -317,7 +337,7 @@ function ProcessCanvas({
     const o = laneOrigin(laneId);
     const freed: ProcessPosition[] = placed
       .filter((p) => p.laneId === laneId)
-      .map((p) => ({ itemId: p.item.id, x: p.x + o.x, y: p.y + o.y, laneId: null }));
+      .map((p) => ({ key: p.key, x: p.x + o.x, y: p.y + o.y, laneId: null }));
     removeLane(laneId, freed);
   }, [placed, laneOrigin, removeLane]);
 
@@ -355,28 +375,34 @@ function ProcessCanvas({
     },
   })), [laneLayout, lanes, canEdit, placed, toggleLaneCollapse, openById, moveLane, removeLaneKeepingMembers]);
 
-  const itemNodes = useMemo<ProcessFlowNode[]>(() => placed.filter((p) => !isHidden(p)).map(({ item, x, y, laneId }) => {
+  const itemNodes = useMemo<ProcessFlowNode[]>(() => placed.filter((p) => !isHidden(p)).map(({ key, item, x, y, laneId }) => {
+    const copies = copiesOf.get(item.id) ?? 1;
     const dimmed = (highlightType ? !matchesType(highlightType, item.type) : false)
       || (highlightStatus ? !matchesStatus(highlightStatus, item.status ?? undefined) : false)
       || (searchMatchIds ? !searchMatchIds.has(item.id) : false);
     const menuGroups: ItemActionGroup[] = [
       ...(item.canOpen ? [{ actions: [itemAction('read', () => openById(item.id, 'read'), { id: 'process-open' })] }] : []),
       ...(canEdit ? [{ actions: [
+        // Nouvel exemplaire juste à côté, dans le même couloir (2026-12-09)
+        ...(item.available ? [{ id: 'process-place-again', label: 'Poser une autre fois', icon: Copy, hint: PH.placeAgain, onClick: () => { void tryPlaceNew(item.id, x + 32, y + 32, laneId ?? null); } }] : []),
         ...(item.available ? [{ id: 'process-lane', label: 'Définir comme couloir', icon: Rows3, onClick: () => makeLane(item.id) }] : []),
-        { id: 'process-remove', label: 'Retirer du process', icon: Undo2, onClick: () => remove(item.id) },
+        copies > 1
+          ? { id: 'process-remove', label: 'Retirer cet exemplaire', icon: Undo2, hint: PH.removePlace, onClick: () => remove(key) }
+          : { id: 'process-remove', label: 'Retirer du process', icon: Undo2, onClick: () => remove(key) },
       ] }] : []),
     ];
     return {
-      id: item.id,
+      id: key,
       type: 'process',
       position: { x, y },
       ...(laneId ? { parentId: laneNodeId(laneId) } : {}),
       data: {
         item, dimmed, canEdit: canEdit && item.available, menuGroups,
         statusHex: tailwindBgToHex(getStatusColor(item.status ?? undefined, statuses)),
+        copies, copiesHint: PH.copies,
       },
     };
-  }), [placed, isHidden, canEdit, highlightType, highlightStatus, searchMatchIds, statuses, remove, makeLane, openById]);
+  }), [placed, isHidden, copiesOf, canEdit, highlightType, highlightStatus, searchMatchIds, statuses, remove, makeLane, openById, tryPlaceNew]);
 
 
   // ── Schéma : parents en conteneurs (2026-12-04) ──
@@ -389,24 +415,24 @@ function ProcessCanvas({
    *  enregistrée pour un élément masqué par un repli */
   const shiftedDescendants = useCallback((id: string, dx: number, dy: number) => descendantsOf(schemaBoxes, id).map((d) => {
     const base = d.hidden ? storedPos(d.id) ?? { x: d.absX, y: d.absY } : { x: d.absX, y: d.absY };
-    return { itemId: d.id, x: base.x + dx, y: base.y + dy };
-  }), [schemaBoxes, storedPos]);
+    return { key: keyOf(d.id), x: base.x + dx, y: base.y + dy };
+  }), [schemaBoxes, storedPos, keyOf]);
   const removeFromSchema = useCallback((id: string) => {
     // Le contenu reste à l'endroit où il est affiché, libre
     const keep = shiftedDescendants(id, 0, 0);
     if (keep.length) placeMany(keep);
-    remove(id);
-  }, [shiftedDescendants, placeMany, remove]);
+    remove(keyOf(id));
+  }, [shiftedDescendants, placeMany, remove, keyOf]);
   const setContainerFlag = useCallback((id: string, container: boolean) => {
     const p = storedPos(id);
-    if (p) move(id, p.x, p.y, undefined, { container });
-  }, [storedPos, move]);
+    if (p) move(keyOf(id), p.x, p.y, undefined, { container });
+  }, [storedPos, move, keyOf]);
   // Conteneur redimensionné : boîte relative au conteneur parent (position xyflow) → place absolue + taille
   const resizeSchemaContainer = useCallback((id: string, box: { x: number; y: number; width: number; height: number }) => {
     const b = schemaBoxes.get(id);
     const parent = b?.parentId ? schemaBoxes.get(b.parentId) : undefined;
-    move(id, (parent?.absX ?? 0) + box.x, (parent?.absY ?? 0) + box.y, undefined, { width: box.width, height: box.height });
-  }, [schemaBoxes, move]);
+    move(keyOf(id), (parent?.absX ?? 0) + box.x, (parent?.absY ?? 0) + box.y, undefined, { width: box.width, height: box.height });
+  }, [schemaBoxes, move, keyOf]);
 
   const schemaNodes = useMemo<CanvasNode[]>(() => {
     if (!containers) return [];
@@ -485,8 +511,8 @@ function ProcessCanvas({
     const parentBox = box.parentId ? schemaBoxes.get(box.parentId) : undefined;
     const absX = (parentBox?.absX ?? 0) + node.position.x;
     const absY = (parentBox?.absY ?? 0) + node.position.y;
-    const positions = [{ itemId: node.id, x: absX, y: absY }, ...shiftedDescendants(node.id, absX - box.absX, absY - box.absY)];
-    const exclude = new Set(positions.map((p) => p.itemId));
+    const positions = [{ key: keyOf(node.id), x: absX, y: absY }, ...shiftedDescendants(node.id, absX - box.absX, absY - box.absY)];
+    const exclude = new Set([node.id, ...descendantsOf(schemaBoxes, node.id).map((d) => d.id)]);
     const target = findContainerAt(schemaBoxes, {
       x: absX + Math.min(box.width, PROCESS_NODE_WIDTH) / 2, y: absY + Math.min(box.height, PROCESS_NODE_HEIGHT) / 2,
     }, exclude);
@@ -499,7 +525,7 @@ function ProcessCanvas({
     setNotice(null);
     reparent({ itemSpaceId: item.spaceId, itemId: node.id, parentId: target, positions })
       .catch((e) => refuse(`${PH.reparentRefused} ${(e as Error).message}`));
-  }, [schemaBoxes, shiftedDescendants, placeMany, itemById, reparent, setNodes, derivedNodes]);
+  }, [schemaBoxes, shiftedDescendants, placeMany, itemById, reparent, setNodes, derivedNodes, keyOf]);
 
   const onNodeDragStop = useCallback((_e: unknown, node: CanvasNode) => {
     if (containers) { schemaDragStop(node); return; }
@@ -640,21 +666,26 @@ function ProcessCanvas({
   // Clic sur un élément : ouvre sa fiche (même geste que la MindMap), s'il est ouvrable
   const onNodeClick = useCallback((e: React.MouseEvent, node: CanvasNode) => {
     if (node.type !== 'process' || (e.target as HTMLElement).closest('.nodrag')) return;
-    openById(node.id);
+    // Nœud = une place : l'élément est dans ses données
+    openById((node.data as { item: CanvasItem }).item.id);
   }, [openById]);
 
   // Relations : passent par l'espace de l'élément source, connu seulement si le lecteur peut l'ouvrir
   const sourceSpaceOf = useCallback((id: string) => itemById.get(id)?.spaceId ?? null, [itemById]);
   const [pendingConnection, setPendingConnection] = useState<{ source: string; target: string } | null>(null);
-  // Une extrémité « couloir » (lane-<id>) désigne l'élément du couloir : la relation est créée avec lui
-  const laneItemByNodeId = useMemo(() => new Map(lanes.map((l) => [laneNodeId(l.id), l.itemId])), [lanes]);
+  // Nœud → élément : une place (Process : id de la place) ou un couloir (lane-<id>) désigne son élément, avec lequel
+  // la relation est créée
+  const itemIdOfNode = useMemo(() => new Map<string, string>([
+    ...lanes.map((l) => [laneNodeId(l.id), l.itemId] as [string, string]),
+    ...placed.map((p) => [containers ? p.item.id : p.key, p.item.id] as [string, string]),
+  ]), [lanes, placed, containers]);
   const onConnect = useCallback((c: Connection) => {
-    const source = c.source ? laneItemByNodeId.get(c.source) ?? c.source : null;
-    const target = c.target ? laneItemByNodeId.get(c.target) ?? c.target : null;
+    const source = c.source ? itemIdOfNode.get(c.source) ?? c.source : null;
+    const target = c.target ? itemIdOfNode.get(c.target) ?? c.target : null;
     if (!source || !target || source === target) return;
     if (!sourceSpaceOf(source)) { setNotice(PH.relationBlocked); return; }
     setPendingConnection({ source, target });
-  }, [laneItemByNodeId, sourceSpaceOf]);
+  }, [itemIdOfNode, sourceSpaceOf]);
 
   const [editingEdge, setEditingEdge] = useState<{ relationId: string; source: string; target: string; type: string; label: string } | null>(null);
   const onEdgeClick = useCallback((_e: React.MouseEvent, edge: Edge) => {

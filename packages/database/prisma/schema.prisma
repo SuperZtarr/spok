@@ -544,7 +544,9 @@ model ProcessNode {
   addedBy   User?    @relation("ProcessNodeAddedBy", fields: [addedById], references: [id], onDelete: SetNull)
   updatedAt DateTime @updatedAt
 
-  @@unique([processId, itemId])
+  // Un même élément peut être posé plusieurs fois sur un Process (2026-12-09, élément cmvr6xz220012w0k312jy1p67) :
+  // plus d'unicité (process, élément) ; une place se désigne par son id. Le Schéma garde un seul exemplaire (contrôlé par l'API).
+  @@index([processId, itemId])
   @@index([processId])
   @@index([itemId])
   @@index([laneId])

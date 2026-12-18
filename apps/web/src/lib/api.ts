@@ -1062,7 +1062,8 @@ export const communitiesApi = {
 };
 
 // Canevas (types Process et Schéma) : places et couloirs (routes/item-process.ts) ; place : container / width / height = conteneur d'un Schéma
-type ProcessNodePosition = { itemId: string; x: number; y: number; laneId?: string | null };
+// Place du canevas d'un Process, désignée par son id (2026-12-09) ; itemId renvoyé par l'API, inutile à l'envoi groupé
+type ProcessNodePosition = { id: string; itemId?: string; x: number; y: number; laneId?: string | null };
 type ProcessLaneRow = { id: string; itemId: string; position: number; x?: number | null; y?: number | null };
 
 // Article (type ARTICLE) : blocs = références vers des éléments existants (routes/item-article.ts côté API).
@@ -1180,12 +1181,18 @@ export const processApi = {
     fetchApi<ProcessCanvasView>(`/spaces/${spaceId}/items/${processId}/process`),
 
   // laneId : couloir (x/y relatifs), null = libre (x/y absolus), absent = couloir inchangé.
-  // Nouvelle place : ApiError 409 LESS_VISIBLE → confirmer puis renvoyer confirmLessVisible ; 409 IS_LANE ; 403 illisible
-  place: (spaceId: string, processId: string, itemId: string, p: { x: number; y: number; laneId?: string | null; container?: boolean; width?: number | null; height?: number | null; confirmLessVisible?: boolean }) =>
-    fetchApi<ProcessNodePosition>(`/spaces/${spaceId}/items/${processId}/process/nodes/${itemId}`, { method: 'PUT', body: JSON.stringify(p) }),
+  // Nouvelle place (2026-12-09 : un élément peut être posé plusieurs fois sur un Process) : ApiError 409 LESS_VISIBLE →
+  // confirmer puis renvoyer confirmLessVisible ; 409 IS_LANE ; 409 ALREADY_PLACED (Schéma) ; 403 illisible
+  placeNew: (spaceId: string, processId: string, itemId: string, p: { x: number; y: number; laneId?: string | null; container?: boolean; width?: number | null; height?: number | null; confirmLessVisible?: boolean }) =>
+    fetchApi<ProcessNodePosition>(`/spaces/${spaceId}/items/${processId}/process/nodes`, { method: 'POST', body: JSON.stringify({ itemId, ...p }) }),
 
-  remove: (spaceId: string, processId: string, itemId: string) =>
-    fetchApi<void>(`/spaces/${spaceId}/items/${processId}/process/nodes/${itemId}`, { method: 'DELETE' }),
+  // Déplace une place existante, désignée par son id
+  move: (spaceId: string, processId: string, nodeId: string, p: { x: number; y: number; laneId?: string | null; container?: boolean; width?: number | null; height?: number | null }) =>
+    fetchApi<ProcessNodePosition>(`/spaces/${spaceId}/items/${processId}/process/nodes/${nodeId}`, { method: 'PUT', body: JSON.stringify(p) }),
+
+  // Retire une place (les autres places du même élément restent)
+  remove: (spaceId: string, processId: string, nodeId: string) =>
+    fetchApi<void>(`/spaces/${spaceId}/items/${processId}/process/nodes/${nodeId}`, { method: 'DELETE' }),
 
   // Enregistrement groupé des places existantes (Réorganiser, retrait d'un couloir) : un seul appel
   placeMany: (spaceId: string, processId: string, positions: ProcessNodePosition[]) =>

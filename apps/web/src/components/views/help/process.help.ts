@@ -10,7 +10,9 @@
    rappels makeContainer / newSchema / concretize* ; annonce schema-item. Conteneur = parent (2026-12-04) : élément
    conteneur réécrit, rappels reparent* / descendantsCapped, annonce schema-container-parent (sans date, à dater à la MEP).
    « Texte » demande le titre d'abord (2026-12-10, remplace la saisie rapide « Nouvel élément… » du 2026-12-09) :
-   texte de `panneau` et de `canevas`, rappel addText, annonce tray-text-title-first (sans date, à dater à la MEP). */
+   texte de `panneau` et de `canevas`, rappel addText, annonce tray-text-title-first (sans date, à dater à la MEP).
+   Places multiples (2026-12-09) : élément `exemplaires` (pastille « ×n »), rappels placeAgain / removePlace / copies /
+   alreadyPlaced ; annonce process-multi-place (sans date, datée à la MEP). */
 import type { HelpEntry } from '../../../help/types';
 import { elementTourSteps, helpFromElements, type HelpElements } from '../../../help/elements';
 import { SPACE_TOOLBAR_STEPS } from '../../../help/commonTourSteps';
@@ -114,6 +116,19 @@ const elements: HelpElements = {
       date: '2026-11-21',
     }],
   },
+  exemplaires: {
+    title: 'Élément posé plusieurs fois',
+    short: 'Un élément peut être posé plusieurs fois sur un process.',
+    text: "Sur un process, un même élément peut figurer à plusieurs endroits, par exemple une étape de contrôle qui revient à chaque phase : « Poser une autre fois » dans son menu ⋯ en pose un nouvel exemplaire juste à côté, à déplacer où vous voulez. Chaque exemplaire porte la pastille « ×n » (n = nombre d'exemplaires). C'est toujours le même élément : sa fiche, son statut et ses relations sont communs ; une relation est dessinée une seule fois, entre les deux exemplaires les plus proches. « Retirer cet exemplaire » n'enlève que celui-là. Un schéma garde un seul exemplaire par élément (un parent y entoure ses enfants).",
+    target: '[data-help-zone="process:exemplaires"]',
+    side: 'right',
+    changes: [{
+      id: 'process-multi-place',
+      kind: 'new',
+      text: 'Process : un même élément peut maintenant être posé plusieurs fois (« Poser une autre fois » dans son menu ⋯), par exemple une étape qui revient à chaque phase.',
+      date: '2026-12-18',
+    }],
+  },
   indisponible: {
     title: 'Élément indisponible',
     short: 'Un élément que la personne qui l\'a posé ne peut plus lire.',
@@ -200,6 +215,10 @@ export const help: HelpEntry = {
     elsewhereBrowseIntro: "Ou cochez plusieurs éléments d'un espace, à tous les niveaux (la flèche déplie les sous-éléments ; cocher un élément coche tous ses sous-éléments) : choisissez la communauté, puis l'espace. Ils sont posés autour du centre de la vue ; ceux déjà posés sont grisés.",
     lessVisible: 'Cet élément est moins visible que le process (espace privé ou autre communauté) : les lecteurs du process verront son titre et son statut, sans accès à l\'élément lui-même.',
     isLane: 'Cet élément est déjà un couloir de ce process.',
+    placeAgain: "Poser une autre fois : un nouvel exemplaire de cet élément, posé juste à côté. C'est le même élément (fiche, statut, relations communs).",
+    removePlace: "Retirer cet exemplaire : enlève seulement celui-ci du canevas ; les autres exemplaires et l'élément restent.",
+    copies: "Élément posé à plusieurs endroits de ce process (nombre d'exemplaires). Ses relations sont dessinées entre les exemplaires les plus proches.",
+    alreadyPlaced: "Cet élément est déjà sur ce schéma : un schéma garde un seul exemplaire par élément.",
     relationBlocked: 'Impossible de relier cet élément : son espace ne vous est pas ouvert. La relation se crée depuis un élément que vous pouvez ouvrir.',
     notFound: 'Process introuvable ou inaccessible.',
   },

@@ -1,9 +1,10 @@
 /* TNR de la logique pure de la vue Process : canevas d'un élément Process (places, non placés, éléments indisponibles,
-   branches d'une Question — 2026-11-21), arêtes des relations, recherche du panneau, rangement, couloirs. */
+   branches d'une Question — 2026-11-21), arêtes des relations, recherche du panneau, rangement, couloirs ; places
+   multiples d'un même élément, flèches entre les exemplaires les plus proches (2026-12-09). */
 import { describe, it, expect } from 'vitest';
 import type { Item, ItemRelation, ProcessCanvasView, ProcessItemView } from '@spok/shared';
 import {
-  placedFromView, unplacedItems, canvasItemOf, buildQuestionEdges, UNAVAILABLE_TITLE, QUESTION_CHOSEN_HEX, buildProcessEdges, filterUnplaced, layoutAsProcess, computeLaneLayout, findLaneAt, assignEdgeChannels,
+  placedFromView, unplacedItems, canvasItemOf, buildQuestionEdges, UNAVAILABLE_TITLE, QUESTION_CHOSEN_HEX, buildProcessEdges, closestPair, filterUnplaced, layoutAsProcess, computeLaneLayout, findLaneAt, assignEdgeChannels,
   PROCESS_NODE_WIDTH,
   PROCESS_COLUMN_GAP, PROCESS_ROW_GAP, LANE_MIN_HEIGHT, LANE_GAP, LANE_PADDING, LANE_CONTENT_X, PROCESS_NODE_HEIGHT,
   LANE_COLLAPSED_HEIGHT, LANE_COLLAPSED_WIDTH,
@@ -33,18 +34,18 @@ describe('canevas d’un élément Process', () => {
   it('places : couloir disparu → place libre', () => {
     const v = canvas(
       [
-        { itemId: 'a', x: 1, y: 2, laneId: 'L1', available: true, item: view('a') },
-        { itemId: 'b', x: 3, y: 4, laneId: 'gone', available: true, item: view('b') },
+        { id: 'pa', itemId: 'a', x: 1, y: 2, laneId: 'L1', container: false, width: null, height: null, available: true, item: view('a') },
+        { id: 'pb', itemId: 'b', x: 3, y: 4, laneId: 'gone', container: false, width: null, height: null, available: true, item: view('b') },
       ],
       [{ id: 'L1', itemId: 'l', position: 0, x: null, y: null, available: true, item: view('l') }],
     );
-    expect(placedFromView(v).map((p) => [p.item.id, p.laneId])).toEqual([['a', 'L1'], ['b', null]]);
+    expect(placedFromView(v).map((p) => [p.key, p.item.id, p.laneId])).toEqual([['pa', 'a', 'L1'], ['pb', 'b', null]]);
     expect(placedFromView(undefined)).toEqual([]);
   });
 
   it('non placés : éléments de l’espace ni posés, ni couloirs, ni le process lui-même', () => {
     const v = canvas(
-      [{ itemId: 'a', x: 0, y: 0, laneId: null, available: true, item: view('a') }],
+      [{ id: 'pa', itemId: 'a', x: 0, y: 0, laneId: null, container: false, width: null, height: null, available: true, item: view('a') }],
       [{ id: 'L1', itemId: 'l', position: 0, x: null, y: null, available: true, item: view('l') }],
     );
     const unplaced = unplacedItems([item('a'), item('l'), item('proc'), item('c')], v, 'proc');
@@ -54,6 +55,7 @@ describe('canevas d’un élément Process', () => {
 
 describe('buildQuestionEdges', () => {
   const q = (chosen: string | null) => ({
+    key: 'q',
     item: canvasItemOf('q', view('q', {
       type: 'QUESTION',
       question: {
@@ -64,7 +66,7 @@ describe('buildQuestionEdges', () => {
     x: 0, y: 0,
   });
   const shown = new Set(['q', 'a']);
-  const endpoint = (id: string) => (shown.has(id) ? id : null);
+  const endpoint = (id: string) => (shown.has(id) ? [{ nodeId: id, x: 0, y: 0 }] : []);
 
   it('une flèche en pointillés par réponse qui renvoie à un élément affiché, étiquetée', () => {
     const edges = buildQuestionEdges([q(null)], endpoint);
@@ -80,20 +82,24 @@ describe('buildQuestionEdges', () => {
   });
 
   it('réponse vers un élément représenté par le même nœud (couloir replié) : pas de flèche', () => {
-    expect(buildQuestionEdges([q(null)], (id) => (id === 'q' || id === 'a' ? 'lane-L1' : null))).toEqual([]);
+    expect(buildQuestionEdges([q(null)], (id) => (id === 'q' || id === 'a' ? [{ nodeId: 'lane-L1', x: 0, y: 0 }] : []))).toEqual([]);
   });
 });
 
 describe('buildProcessEdges', () => {
+  // Extrémités : un nœud par élément posé (même id), ou le nœud qui le remplace (couloir)
+  const ends = (placed: string[], overrides: Map<string, string> = new Map()) => (id: string) =>
+    overrides.has(id) ? [{ nodeId: overrides.get(id)!, x: 0, y: 0 }] : placed.includes(id) ? [{ nodeId: id, x: 0, y: 0 }] : [];
+
   it('ne garde que les relations entre items placés', () => {
-    const edges = buildProcessEdges([rel('r1', 'a', 'b'), rel('r2', 'a', 'c')], new Set(['a', 'b']));
+    const edges = buildProcessEdges([rel('r1', 'a', 'b'), rel('r2', 'a', 'c')], ends(['a', 'b']));
     expect(edges).toHaveLength(1);
     expect(edges[0]).toMatchObject({ source: 'a', target: 'b' });
   });
 
   it('garde une relation vers ou depuis un item devenu couloir, reliée au couloir (sous-processus)', () => {
     const laneNodes = new Map([['p1', 'lane-L1']]);
-    const edges = buildProcessEdges([rel('r1', 'a', 'p1', 'blocks'), rel('r2', 'p1', 'b', 'blocks'), rel('r3', 'z', 'p1')], new Set(['a', 'b']), laneNodes);
+    const edges = buildProcessEdges([rel('r1', 'a', 'p1', 'blocks'), rel('r2', 'p1', 'b', 'blocks'), rel('r3', 'z', 'p1')], ends(['a', 'b'], laneNodes));
     expect(edges.map((e) => [e.source, e.target])).toEqual([['a', 'lane-L1'], ['lane-L1', 'b']]);
     expect((edges[0].data as { relationId: string }).relationId).toBe('r1');
     // la modale d'édition doit recevoir les vrais items, pas le nœud du couloir
@@ -105,14 +111,14 @@ describe('buildProcessEdges', () => {
     const overrides = new Map([['m1', 'lane-L1'], ['m2', 'lane-L1']]);
     const edges = buildProcessEdges(
       [rel('r1', 'a', 'm1', 'blocks'), rel('r2', 'm1', 'm2', 'blocks'), rel('r3', 'm2', 'b', 'blocks')],
-      new Set(['a', 'b', 'm1', 'm2']), overrides,
+      ends(['a', 'b', 'm1', 'm2'], overrides),
     );
     expect(edges.map((e) => [e.source, e.target])).toEqual([['a', 'lane-L1'], ['lane-L1', 'b']]);
   });
 
   it('commentaire : arête « relation » avec icône (pas de texte sur la flèche), titres pour l\'infobulle', () => {
     const titles = new Map([['a', 'Maquette'], ['b', 'Dév']]);
-    const [edge] = buildProcessEdges([{ ...rel('r1', 'a', 'b', 'blocks'), label: 'Après validation' }], new Set(['a', 'b']), new Map(), (id) => titles.get(id) ?? '');
+    const [edge] = buildProcessEdges([{ ...rel('r1', 'a', 'b', 'blocks'), label: 'Après validation' }], ends(['a', 'b']), (id) => titles.get(id) ?? '');
     expect(edge.type).toBe('relation');
     expect(edge.label).toBeUndefined();
     expect(edge.data).toMatchObject({ label: 'Après validation', fromTitle: 'Maquette', toTitle: 'Dév' });
@@ -121,33 +127,33 @@ describe('buildProcessEdges', () => {
   });
 
   it('ignore un type non officiel', () => {
-    expect(buildProcessEdges([rel('r1', 'a', 'b', 'foo')], new Set(['a', 'b']))).toEqual([]);
+    expect(buildProcessEdges([rel('r1', 'a', 'b', 'foo')], ends(['a', 'b']))).toEqual([]);
   });
 
   it('colore selon le type', () => {
-    const [edge] = buildProcessEdges([rel('r1', 'a', 'b', 'blocks')], new Set(['a', 'b']));
+    const [edge] = buildProcessEdges([rel('r1', 'a', 'b', 'blocks')], ends(['a', 'b']));
     expect(edge.style?.stroke).toBe(getRelationMeta('blocks').hex);
     expect((edge.data as { relationId: string }).relationId).toBe('r1');
   });
 });
 
 describe('layoutAsProcess', () => {
-  const at = (id: string, x: number, y: number) => ({ item: item(id), x, y });
-  const pos = (result: { itemId: string; x: number; y: number }[], id: string) => result.find((p) => p.itemId === id);
+  const at = (id: string, x: number, y: number, key = id) => ({ key, item: item(id), x, y });
+  const pos = (result: { key: string; x: number; y: number }[], id: string) => result.find((p) => p.key === id);
 
   it('range une chaîne « bloque » de gauche à droite', () => {
     const result = layoutAsProcess([at('a', 500, 500), at('b', 0, 0), at('c', 90, 40)], [rel('r1', 'a', 'b', 'blocks'), rel('r2', 'b', 'c', 'blocks')]);
-    expect(pos(result, 'a')).toEqual({ itemId: 'a', x: 0, y: 0 });
-    expect(pos(result, 'b')).toEqual({ itemId: 'b', x: PROCESS_COLUMN_GAP, y: 0 });
-    expect(pos(result, 'c')).toEqual({ itemId: 'c', x: 2 * PROCESS_COLUMN_GAP, y: 0 });
+    expect(pos(result, 'a')).toEqual({ key: 'a', x: 0, y: 0 });
+    expect(pos(result, 'b')).toEqual({ key: 'b', x: PROCESS_COLUMN_GAP, y: 0 });
+    expect(pos(result, 'c')).toEqual({ key: 'c', x: 2 * PROCESS_COLUMN_GAP, y: 0 });
   });
 
   it('empile une même colonne en gardant l\'ordre vertical actuel', () => {
     const result = layoutAsProcess([at('a', 0, 300), at('b', 0, 10), at('c', 0, 0)], [rel('r1', 'a', 'c', 'implements'), rel('r2', 'b', 'c', 'blocks')]);
-    expect(pos(result, 'b')).toEqual({ itemId: 'b', x: 0, y: 0 });
-    expect(pos(result, 'a')).toEqual({ itemId: 'a', x: 0, y: PROCESS_ROW_GAP });
+    expect(pos(result, 'b')).toEqual({ key: 'b', x: 0, y: 0 });
+    expect(pos(result, 'a')).toEqual({ key: 'a', x: 0, y: PROCESS_ROW_GAP });
     // c se place à la hauteur moyenne de ses deux prédécesseurs (0 et 90)
-    expect(pos(result, 'c')).toEqual({ itemId: 'c', x: PROCESS_COLUMN_GAP, y: PROCESS_ROW_GAP / 2 });
+    expect(pos(result, 'c')).toEqual({ key: 'c', x: PROCESS_COLUMN_GAP, y: PROCESS_ROW_GAP / 2 });
   });
 
   it('garde chaque branche sur sa ligne (pas de croisement)', () => {
@@ -181,6 +187,31 @@ describe('layoutAsProcess', () => {
   it('un lien non ordonnant qui fermerait un cycle est ignoré', () => {
     const result = layoutAsProcess([at('a', 0, 0), at('b', 0, 50)], [rel('r1', 'a', 'b', 'blocks'), rel('r2', 'b', 'a', 'relates')]);
     expect(result.map((p) => p.x)).toEqual([0, PROCESS_COLUMN_GAP]);
+  });
+});
+
+describe('places multiples d’un même élément (2026-12-09)', () => {
+  const e = (nodeId: string, x: number, y = 0) => ({ nodeId, x, y });
+
+  it('closestPair : la paire d’exemplaires la plus proche, jamais le même nœud', () => {
+    expect(closestPair([e('a1', 0), e('a2', 1000)], [e('b1', 1200)])).toEqual({ source: 'a2', target: 'b1' });
+    expect(closestPair([e('L', 0)], [e('L', 0)])).toBeNull();
+    expect(closestPair([], [e('b1', 0)])).toBeNull();
+  });
+
+  it('une relation : une seule flèche, entre les exemplaires les plus proches', () => {
+    const where: Record<string, ReturnType<typeof e>[]> = { a: [e('a1', 0), e('a2', 2000)], b: [e('b1', 1800), e('b2', 300, 900)] };
+    const edges = buildProcessEdges([rel('r1', 'a', 'b', 'blocks')], (id) => where[id] ?? []);
+    expect(edges.map((x) => [x.source, x.target])).toEqual([['a2', 'b1']]);
+  });
+
+  it('Réorganiser range chaque place, dans la colonne de son élément', () => {
+    const result = layoutAsProcess(
+      [{ key: 'a1', item: item('a'), x: 0, y: 0 }, { key: 'b1', item: item('b'), x: 0, y: 0 }, { key: 'a2', item: item('a'), x: 0, y: 50 }],
+      [rel('r1', 'a', 'b', 'blocks')],
+    );
+    expect(result.map((p) => [p.key, p.x])).toEqual([['a1', 0], ['a2', 0], ['b1', PROCESS_COLUMN_GAP]]);
+    expect(result.find((p) => p.key === 'a2')!.y).toBe(PROCESS_ROW_GAP);
   });
 });
 
@@ -221,8 +252,8 @@ describe('couloirs', () => {
 
   it('Réorganiser range comme si les couloirs étaient remis dans la pile', () => {
     const moved = [{ id: 'L1', itemId: 'p1', position: 0, x: 400, y: 900 }];
-    const result = layoutAsProcess([{ item: item('a'), x: 0, y: 0, laneId: 'L1' }, { item: item('c'), x: 0, y: 0, laneId: null }], [], moved);
-    const c = result.find((p) => p.itemId === 'c')!;
+    const result = layoutAsProcess([{ key: 'a', item: item('a'), x: 0, y: 0, laneId: 'L1' }, { key: 'c', item: item('c'), x: 0, y: 0, laneId: null }], [], moved);
+    const c = result.find((p) => p.key === 'c')!;
     // libres sous la pile (couloir remis à y = 0), pas sous la position déplacée
     expect(c.y).toBeLessThan(900);
     expect(c.y).toBeGreaterThanOrEqual(LANE_MIN_HEIGHT);
@@ -238,9 +269,9 @@ describe('couloirs', () => {
   it('Réorganiser : colonnes communes, chaque item garde son couloir, libres sous les couloirs', () => {
     const result = layoutAsProcess(
       [
-        { item: item('a'), x: 500, y: 30, laneId: 'L1' },
-        { item: item('b'), x: 10, y: 90, laneId: 'L2' },
-        { item: item('c'), x: 0, y: 900, laneId: null },
+        { key: 'a', item: item('a'), x: 500, y: 30, laneId: 'L1' },
+        { key: 'b', item: item('b'), x: 10, y: 90, laneId: 'L2' },
+        { key: 'c', item: item('c'), x: 0, y: 900, laneId: null },
       ],
       [rel('r1', 'a', 'b', 'blocks')],
       lanes,
@@ -254,7 +285,7 @@ describe('couloirs', () => {
     expect(c.y).toBeGreaterThanOrEqual(layout.bottom);
   });
 
-  const pos = (result: { itemId: string }[], id: string) => result.find((p) => p.itemId === id) as any;
+  const pos = (result: { key: string }[], id: string) => result.find((p) => p.key === id) as any;
 });
 
 describe('assignEdgeChannels', () => {
