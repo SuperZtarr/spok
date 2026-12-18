@@ -33,6 +33,8 @@
  * liveSessionStatus de GET /spaces ; la séance active du navigateur (useActiveLiveSessionStore) l'emporte pour son
  * espace. Fraîcheur par invalidation de ['sidebar-spaces'] aux changements d'état (useLiveSession, création, suite) —
  * jamais de polling.
+ * Élément glissé sur un espace de la sidebar (2026-12-09) : confirmation CrossSpaceDropDialog — Déplacer (par défaut)
+ * ou Dupliquer, toujours avec la descendance (les enfants ne sont pas connus ici).
  */
 import { useState, useEffect, useMemo, useCallback, useRef, createContext, useContext } from 'react';
 import logoUrl from '../assets/logo.png';
@@ -47,6 +49,7 @@ import { ItemActionMenu, type ItemActionGroup } from './ui/ItemActionMenu';
 import { TYPE_EMOJI } from '../constants/ui';
 import { CreateSpaceModal } from './CreateSpaceModal';
 import { MoveSpaceModal, type MovableSpace } from './MoveSpaceModal';
+import { CrossSpaceDropDialog, type CrossSpaceDrop, type CrossSpaceDropMode } from './CrossSpaceDropDialog';
 import { SpaceDeleteConfirmModal } from './SpaceDeleteConfirmModal';
 import { useDeleteSpace, useReorderSpaces } from '../hooks/useSpaces';
 import { siblingOrder, shiftInOrder } from '../lib/spaceReorder';
@@ -615,16 +618,35 @@ export function Layout() {
   // Drag & drop item → espace sidebar
   const [sidebarDropTargetId, setSidebarDropTargetId] = useState<string | null>(null);
 
+  // Dépôt en attente de confirmation (CrossSpaceDropDialog) : Déplacer par défaut ou Dupliquer (2026-12-09)
+  const [pendingSidebarDrop, setPendingSidebarDrop] = useState<
+    (CrossSpaceDrop & { itemId: string; sourceSpaceId: string; targetSpaceId: string }) | null
+  >(null);
+
   const dragMoveMutation = useMutation({
-    mutationFn: ({ itemId, sourceSpaceId, targetSpaceId }: { itemId: string; sourceSpaceId: string; targetSpaceId: string }) =>
-      // Règle de déplacement SPOK (spec MoveToSpaceModal) : l'élément part avec toute sa descendance
-      itemsApi.bulkMove(sourceSpaceId, { itemIds: [itemId], targetSpaceId, includeChildren: true }),
+    mutationFn: async ({ itemId, sourceSpaceId, targetSpaceId, mode }: { itemId: string; sourceSpaceId: string; targetSpaceId: string; mode: CrossSpaceDropMode }) => {
+      // Règle de déplacement SPOK (spec MoveToSpaceModal) : l'élément part (ou est copié) avec toute sa descendance
+      const data = { itemIds: [itemId], targetSpaceId, includeChildren: true };
+      if (mode === 'duplicate') await itemsApi.bulkDuplicate(sourceSpaceId, data);
+      else await itemsApi.bulkMove(sourceSpaceId, data);
+    },
     // Toutes les listes d'éléments : un espace parent qui affiche l'origine ou la cible (sous-espaces inclus) doit
     // aussi se recharger (bug cmx7c31ek005h6tl9w2v6r1gu)
     onSuccess: () => {
       queryClient.invalidateQueries({ queryKey: ['items'] });
     },
+    onError: (e) => window.alert(e instanceof Error ? e.message : 'Opération impossible'),
   });
+
+  // Titre de l'élément glissé : lu dans les listes déjà en cache (le glisser ne transporte que son id)
+  const cachedItemTitle = useCallback((itemId: string): string => {
+    for (const [, data] of queryClient.getQueriesData<unknown>({ queryKey: ['items'] })) {
+      const list = Array.isArray(data) ? data : (data as { items?: unknown[] } | undefined)?.items;
+      const found = (list as Array<{ id?: string; title?: string }> | undefined)?.find((i) => i?.id === itemId);
+      if (found?.title) return found.title;
+    }
+    return 'cet élément';
+  }, [queryClient]);
 
   const handleSidebarDragOver = useCallback((spaceId: string, e: React.DragEvent) => {
     if (!e.dataTransfer.types.includes('application/x-spok-item')) return;
@@ -647,10 +669,14 @@ export function Layout() {
       if (!raw) return;
       const { itemId, spaceId: sourceSpaceId } = JSON.parse(raw) as { itemId: string; spaceId: string };
       if (itemId && sourceSpaceId && sourceSpaceId !== spaceId) {
-        dragMoveMutation.mutate({ itemId, sourceSpaceId, targetSpaceId: spaceId });
+        setPendingSidebarDrop({
+          itemId, sourceSpaceId, targetSpaceId: spaceId,
+          itemTitle: cachedItemTitle(itemId),
+          targetSpaceName: allSpaces?.find((s) => s.id === spaceId)?.name || 'l\'espace choisi',
+        });
       }
     } catch {}
-  }, [dragMoveMutation]);
+  }, [cachedItemTitle, allSpaces]);
   favoriteIdsRef.current = favoriteIds;
 
 
@@ -1563,6 +1589,16 @@ export function Layout() {
         onStartTour={startTour}
       />
 
+      {/* Élément glissé sur un espace de la sidebar : Déplacer (par défaut) ou Dupliquer — hors de l'<aside> */}
+      <CrossSpaceDropDialog
+        drop={pendingSidebarDrop}
+        onClose={() => setPendingSidebarDrop(null)}
+        onChoose={(mode) => {
+          const d = pendingSidebarDrop!;
+          setPendingSidebarDrop(null);
+          dragMoveMutation.mutate({ itemId: d.itemId, sourceSpaceId: d.sourceSpaceId, targetSpaceId: d.targetSpaceId, mode });
+        }}
+      />
       {/* Modales des actions d'espace de la sidebar — hors de l'<aside> (transform → fixed cassé) */}
       <CreateSpaceModal
         isOpen={!!createSpaceTarget}

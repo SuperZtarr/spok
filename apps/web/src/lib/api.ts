@@ -1078,6 +1078,10 @@ export const questionsApi = {
     fetchApi<QuestionView>(`/spaces/${spaceId}/items/${itemId}/question/outcome`, { method: 'PUT', body: JSON.stringify(body) }),
   vote: (spaceId: string, itemId: string, optionIds: string[]) =>
     fetchApi<QuestionView>(`/spaces/${spaceId}/items/${itemId}/question/vote`, { method: 'PUT', body: JSON.stringify({ optionIds }) }),
+  // Inviter les membres à répondre (notification + mail, 2026-12-09)
+  // body (2026-12-18) : canal (notification seule / + mail) et relance des non-répondants
+  invite: (spaceId: string, itemId: string, body: import('@spok/shared').QuestionInviteRequest = {}) =>
+    fetchApi<import('@spok/shared').QuestionInviteResult>(`/spaces/${spaceId}/items/${itemId}/question/invite`, { method: 'POST', body: JSON.stringify(body) }),
 };
 
 /** Contenus d'un élément (contenus multiples, routes item-contents.ts) — réservé à useItemContents */
@@ -1372,7 +1376,8 @@ export const itemsApi = {
     spaceId: string,
     data: { itemIds: string[]; targetSpaceId: string; includeChildren?: boolean; iterations?: number; offsetUnit?: 'day' | 'week' | 'month' | 'year' }
   ) =>
-    fetchApi<{ success: boolean; duplicatedCount: number; targetSpaceId: string }>(
+    // copies : copie de chaque élément demandé (pas des descendants) — sert au glisser « Dupliquer » (statut de colonne)
+    fetchApi<{ success: boolean; duplicatedCount: number; targetSpaceId: string; copies: { sourceId: string; copyId: string }[] }>(
       `/spaces/${spaceId}/items/bulk-duplicate`,
       {
         method: 'POST',

@@ -4,6 +4,7 @@
    repris par nom, sinon recréé en tag de l'espace d'arrivée.
    Références externes (item-external-refs, 2026-11-13) : chaque copie reprend celles de l'original, dans leur ordre.
    Données sécurisées (2026-11-20) : recopiées et re-chiffrées, auteur gardé, « moi seul » si l'espace change.
+   Réponse de bulk-duplicate : copies = { sourceId, copyId } des éléments demandés (2026-12-09, glisser « Dupliquer »).
    POST /bulk-tags (2026-11-11) : ajout / retrait de tags sur plusieurs éléments en une transaction (vue Tags). */
 import { QUESTION_STATUS } from '@spok/shared';
 import { copyQuestionData } from '../utils/question.js';
@@ -303,10 +304,16 @@ export const itemBulkRoutes: FastifyPluginAsync = async (fastify) => {
       allCreatedItems.push(...createdItems);
     }
 
+    // copies : la copie de chaque élément demandé (pas des descendants), toutes itérations — le glisser vers un autre
+    // espace en « Dupliquer » applique ensuite le statut / type de la colonne de dépôt à la copie (2026-12-09)
+    const requested = new Set(itemIds);
     return {
       success: true,
       duplicatedCount: allCreatedItems.length,
       targetSpaceId,
+      copies: allCreatedItems
+        .filter(({ oldItem }) => requested.has(oldItem.id))
+        .map(({ oldItem, newItem }) => ({ sourceId: oldItem.id as string, copyId: newItem.id as string })),
     };
   });
 };

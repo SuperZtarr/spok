@@ -95,6 +95,8 @@ describe('POST /spaces/:spaceId/items/bulk-duplicate', () => {
 
     expect(res.statusCode).toBe(200)
     expect(res.json().duplicatedCount).toBe(1)
+    // copies : l'élément demandé et sa copie (glisser « Dupliquer » vers un autre espace, 2026-12-09)
+    expect(res.json().copies).toEqual([{ sourceId: 'item-1', copyId: 'new-item-1' }])
     expect(prisma.item.create).toHaveBeenCalledTimes(1)
   })
 

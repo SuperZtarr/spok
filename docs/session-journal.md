@@ -6,15 +6,12 @@
 
 ## PRÊT POUR MEP
 
-### Déplacer ou dupliquer vers un autre espace (élément cmxd789b4006t23kgt7jmz3v5)
-- Fichiers (entiers sauf mention) : `apps/api/src/routes/item-bulk.ts` (en-tête + réponse `copies` de bulk-duplicate), `apps/api/src/routes/item-bulk.test.ts` (1er test : assertion `copies`), `apps/web/src/lib/api.ts` (type de retour de `bulkDuplicate` seulement), `apps/web/src/components/MoveToSpaceModal.tsx`, `apps/web/src/components/CrossSpaceDropDialog.tsx` (nouveau), `apps/web/src/pages/useSpaceActions.ts` (en-tête, import, `executeCrossSpaceMove`, `handleMoveItemToSpace`), `apps/web/src/pages/SpacePage.tsx` (en-tête, import, bloc « Glisser vers un autre espace » qui remplace l'ancienne modale CrossSpaceMoveModal), `apps/web/src/components/Layout.tsx` (en-tête, import, `pendingSidebarDrop` / `dragMoveMutation` / `cachedItemTitle` / `handleSidebarDrop`, dialogue avant les modales de la sidebar), `apps/web/src/components/help/move-to-space.help.ts` (annonce sans date `move-or-duplicate`), `apps/web/src/lib/businessRules.ts` (règle `item-parent-same-space`).
-- Tests : item-bulk.test.ts 8/8 ; typecheck api OK ; typecheck web : seule erreur `AiQuotaStatus` (dist de shared pas reconstruit, autre chantier).
-- NON VÉRIFIÉ : tests `apps/web/src/help` (cassés à l'import par `menuLabel('global-slideshow')`, chantier diaporama en cours) ; rien vu à l'écran.
-
-### Déplacer vers un espace : espace réel de l'élément (reste du lot « 404 No items found », 2026-12-10)
-- Partie Dupliquer LIVRÉE le 2026-12-10 (itemSourceSpace.ts, DuplicateToSpaceModal.tsx, duplicate-to-space.help.ts). Reste, à commiter AVEC le lot « Déplacer ou dupliquer » ci-dessus (blocs mêlés aux siens) : `apps/web/src/components/MoveToSpaceModal.tsx` (en-tête Props, import `resolveSourceSpaceId`, `mutationFn` sourceSpaceId, `onSuccess` invalidations) ; `apps/web/src/components/help/move-to-space.help.ts` (dernière ligne d'en-tête, phrase finale de `cibles`).
-
 ## EN COURS
+
+- 2026-12-18 — MEP : 5 commits (Recherche : catégorie « Contenus » + cases « Chercher dans » ; vue « Frise » chronologique ; Process : un élément posé plusieurs fois, unicité ProcessNode retirée par le db push, sans perte ; Question : « Inviter à répondre » + registre des types de notification, colonnes questions.invitedById/invitedAt + valeur QUESTION_INVITE par le db push, sans perte ; Déplacer ou dupliquer vers un autre espace + reste du lot « 404 » côté Déplacer). 5 annonces datées 2026-12-18. Fichiers partagés commités bloc par bloc. Dev local : db push + generate + redémarrage par la session Start.
+- 2026-12-18 — Recherche : catégorie Contenus + catégories en cases à cocher « Chercher dans : » : PRÊT POUR MEP, NON COMMITÉ.
+
+- 2026-12-18 — Déplacer ou dupliquer : tests d'aide réparés (repères confirmDuplicate / dropMode / dropChildren) ; Process exemplaires : règle process-multi-place, spec cmxsow54l004kba37pz6ewa69, élément en to_validate ; 2 lots inscrits PRÊT POUR MEP, NON COMMITÉ. Questions « Inviter à répondre » : élément en to_validate, lot inscrit PRÊT POUR MEP (3e lot) ; complété le jour même : mail au choix + relance des non-répondants, spec à jour, NON COMMITÉ.
 
 - 2026-12-17 — MEP : 3 commits (PDF Vue Texte : descriptions encadrées, intertitres réduits, titre répété omis ; Échap ne ferme que la fenêtre du dessus ; Recherche : texte des fichiers et des schémas + filtre « Contenu », 2 annonces datées 2026-12-17). api.ts et businessRules commités bloc par bloc. GARDÉS : « Déplacer ou dupliquer » + reste Déplacer du 404 ; « exemplaires » du Process ; questions / notifications.
 - 2026-12-17 — PDF Vue Texte : description et contributions encadrées, intertitres à 10 pt, intertitre de tête qui redit le titre omis : inscrit PRÊT POUR MEP, NON COMMITÉ.

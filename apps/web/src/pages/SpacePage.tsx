@@ -10,6 +10,7 @@
  * panneau = onCreateNote(titre), élément nommé sans fiche), onOpenItem (fiche ici,
  * nouvel onglet pour un élément d'un autre espace). Le paramètre tombe quand on quitte la vue Process.
  * Clic sur un élément Process dans une autre vue : son canevas (processPageUrl).
+ * Glisser un élément vers un autre espace : CrossSpaceDropDialog (Déplacer par défaut ou Dupliquer, 2026-12-09).
  * Tableau croisé (2026-11-27) : filtre de données, plus de mise en évidence — il reçoit itemsData (types / statuts
  * filtrés par l'API) passé par filterBySearch, et ses comptes portent sur la sélection.
  * Éclater / Absorber (2026-11-26) : ItemPartsPickModal, ouverte par actions.pendingParts, choix partie par partie.
@@ -92,6 +93,7 @@ import { PlanningView } from '../components/views/PlanningView';
 import { CalendarView } from '../components/views/CalendarView';
 import { ChronologyView } from '../components/views/ChronologyView';
 import { MoveToSpaceModal } from '../components/MoveToSpaceModal';
+import { CrossSpaceDropDialog } from '../components/CrossSpaceDropDialog';
 import { DuplicateToSpaceModal } from '../components/DuplicateToSpaceModal';
 import { InsertTemplateModal } from '../components/InsertTemplateModal';
 import { GraphView } from '../components/views/GraphView';
@@ -1921,58 +1923,16 @@ const { startViewTour, pulseHelp } = useViewOnboarding(viewMode);
         isPending={actions.partsPending}
       />
 
-      {/* Cross-space move confirmation modal */}
-      <Modal
-        isOpen={!!actions.pendingCrossSpaceMove}
+      {/* Glisser vers un autre espace : Déplacer (par défaut) ou Dupliquer, descendants au choix */}
+      <CrossSpaceDropDialog
+        drop={actions.pendingCrossSpaceMove}
         onClose={() => actions.setPendingCrossSpaceMove(null)}
-        title="Déplacer vers un autre espace"
-        size="small"
-        devName="CrossSpaceMoveModal"
-      >
-        {actions.pendingCrossSpaceMove && (
-          <div className="space-y-4">
-            <div className="flex items-center gap-2 p-3 bg-muted rounded-md">
-              <FolderInput className="w-4 h-4 text-muted-foreground flex-shrink-0" />
-              <span className="font-semibold truncate">{actions.pendingCrossSpaceMove.itemTitle}</span>
-            </div>
-
-            <div className="flex items-start gap-2 p-3 bg-yellow-50 border border-yellow-200 rounded-md text-sm text-yellow-800">
-              <AlertTriangle className="w-4 h-4 flex-shrink-0 mt-0.5" />
-              <span>
-                Cet élément a <strong>{actions.pendingCrossSpaceMove.childCount}</strong> descendant{actions.pendingCrossSpaceMove.childCount > 1 ? 's' : ''}.
-                Voulez-vous aussi les déplacer vers <strong>{actions.pendingCrossSpaceMove.targetSpaceName}</strong> ?
-              </span>
-            </div>
-
-            <div className="flex flex-col gap-2 pt-2">
-              <Button
-                className="w-full"
-                onClick={() => {
-                  const m = actions.pendingCrossSpaceMove!;
-                  actions.setPendingCrossSpaceMove(null);
-                  actions.executeCrossSpaceMove(m.itemId, m.sourceSpaceId, m.targetSpaceId, true, m.updates);
-                }}
-              >
-                Déplacer avec les {actions.pendingCrossSpaceMove.childCount} descendant{actions.pendingCrossSpaceMove.childCount > 1 ? 's' : ''}
-              </Button>
-              <Button
-                variant="bordered"
-                className="w-full"
-                onClick={() => {
-                  const m = actions.pendingCrossSpaceMove!;
-                  actions.setPendingCrossSpaceMove(null);
-                  actions.executeCrossSpaceMove(m.itemId, m.sourceSpaceId, m.targetSpaceId, false, m.updates);
-                }}
-              >
-                Déplacer seul
-              </Button>
-              <Button variant="ghost" className="w-full" onClick={() => actions.setPendingCrossSpaceMove(null)}>
-                Annuler
-              </Button>
-            </div>
-          </div>
-        )}
-      </Modal>
+        onChoose={(mode, includeChildren) => {
+          const m = actions.pendingCrossSpaceMove!;
+          actions.setPendingCrossSpaceMove(null);
+          actions.executeCrossSpaceMove(m.itemId, m.sourceSpaceId, m.targetSpaceId, includeChildren, m.updates, mode);
+        }}
+      />
 
       {/* Dépôt MindMap sous un élément d'un autre espace : confirmation seulement si des relations sont coupées */}
       <Modal

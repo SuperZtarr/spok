@@ -1,16 +1,21 @@
 /* Déplacement d'un item vers un autre espace : sélecteur groupé par communauté (route bulk-move, item-move.ts).
- * Props : currentSpaceId (espace de départ), itemIds (éléments à déplacer).
- * Aide : fiche components/help/move-to-space.help.ts (« ? », tour move-targets / move-children / move-confirm,
- * rappels pageHint sur « Inclure les éléments enfants » et « Déplacer »).
- * Chaque ouverture repart à zéro (aucun espace coché, recherche vide, enfants inclus) : le composant reste monté
- * entre deux déplacements, l'ancien choix ne doit pas rester coché.
+ * Choix « Déplacer » (par défaut) / « Dupliquer » (élément cmxd789b4006t23kgt7jmz3v5, 2026-12-09) : Dupliquer fait
+ * UNE copie à l'identique dans l'espace choisi (route bulk-duplicate) ; les copies en série restent dans
+ * DuplicateToSpaceModal.
+ * Props : currentSpaceId (espace de la page), itemIds (éléments à déplacer). L'espace envoyé à l'API est celui
+ * de l'élément (lib/itemSourceSpace.ts) : un élément d'un autre espace posé dans un Process n'est pas dans la page.
+ * Aide : fiche components/help/move-to-space.help.ts (« ? », tour move-mode / move-targets / move-children /
+ * move-confirm, rappels pageHint sur le choix, « Inclure les éléments enfants » et le bouton final).
+ * Chaque ouverture repart à zéro (Déplacer, aucun espace coché, recherche vide, enfants inclus) : le composant reste
+ * monté entre deux déplacements, l'ancien choix ne doit pas rester coché.
  * Après déplacement : TOUTES les listes ['items'] sont périmées (origine, cible, parents qui les incluent). */
 import { useState, useMemo, useRef, useEffect } from 'react';
 import { useDialogFocus } from '../hooks/useDialogFocus';
 import { useQuery, useMutation, useQueryClient } from '@tanstack/react-query';
-import { X, FolderInput, Loader2, Search } from 'lucide-react';
+import { X, FolderInput, Copy, Loader2, Search } from 'lucide-react';
 import { spacesApi, itemsApi } from '../lib/api';
 import { groupSpacesByCommunity } from '../lib/spaceGrouping';
+import { resolveSourceSpaceId } from '../lib/itemSourceSpace';
 import { Button } from './ui/Button';
 import { DevModalBadge } from './ui/DevModalBadge';
 import { PageHelpButton } from '../help/PageHelpButton';
@@ -26,12 +31,15 @@ interface MoveToSpaceModalProps {
 
 export function MoveToSpaceModal({ isOpen, onClose, currentSpaceId, itemIds }: MoveToSpaceModalProps) {
   const queryClient = useQueryClient();
+  const [mode, setMode] = useState<'move' | 'duplicate'>('move');
   const [selectedSpaceId, setSelectedSpaceId] = useState<string>('');
   const [includeChildren, setIncludeChildren] = useState(true);
   const [searchQuery, setSearchQuery] = useState('');
+  const duplicate = mode === 'duplicate';
 
   useEffect(() => {
     if (!isOpen) return;
+    setMode('move');
     setSelectedSpaceId('');
     setIncludeChildren(true);
     setSearchQuery('');
@@ -46,20 +54,24 @@ export function MoveToSpaceModal({ isOpen, onClose, currentSpaceId, itemIds }: M
   });
 
   const bulkMoveMutation = useMutation({
-    mutationFn: () =>
-      itemsApi.bulkMove(currentSpaceId, {
-        itemIds: effectiveIds,
-        targetSpaceId: selectedSpaceId,
-        includeChildren,
-      }),
-    onSuccess: () => {
+    mutationFn: async () => {
+      const data = { itemIds: effectiveIds, targetSpaceId: selectedSpaceId, includeChildren };
+      // Espace réel de l'élément, pas celui de la page (élément d'un autre espace posé dans un Process : 404 sinon)
+      const sourceSpaceId = await resolveSourceSpaceId(effectiveIds, currentSpaceId);
+      // Dupliquer : une seule copie, dates inchangées (les séries passent par DuplicateToSpaceModal)
+      if (duplicate) await itemsApi.bulkDuplicate(sourceSpaceId, data);
+      else await itemsApi.bulkMove(sourceSpaceId, data);
+      return sourceSpaceId;
+    },
+    onSuccess: (sourceSpaceId) => {
       // Toutes les listes d'éléments : l'élément peut venir d'un sous-espace affiché dans currentSpaceId, et les
       // espaces parents qui incluent l'origine ou la cible gardaient sinon l'ancien contenu (bug cmx7c31ek005h6tl9w2v6r1gu)
       queryClient.invalidateQueries({ queryKey: ['items'] });
       queryClient.invalidateQueries({ queryKey: ['space', currentSpaceId] });
+      queryClient.invalidateQueries({ queryKey: ['space', sourceSpaceId] });
       queryClient.invalidateQueries({ queryKey: ['space', selectedSpaceId] });
       // La place dans le process (positions, couloirs) a changé d'espace côté API (processPlacement.ts)
-      for (const id of [currentSpaceId, selectedSpaceId]) {
+      for (const id of new Set([currentSpaceId, sourceSpaceId, selectedSpaceId])) {
         queryClient.invalidateQueries({ queryKey: ['process-nodes', id] });
         queryClient.invalidateQueries({ queryKey: ['process-lanes', id] });
       }
@@ -97,17 +109,37 @@ export function MoveToSpaceModal({ isOpen, onClose, currentSpaceId, itemIds }: M
         </button>
 
         <div className="flex items-center gap-3 mb-6">
-          <FolderInput className="w-6 h-6 text-primary" />
+          {duplicate ? <Copy className="w-6 h-6 text-primary" /> : <FolderInput className="w-6 h-6 text-primary" />}
           <h2 className="text-xl font-semibold">
-            Déplacer vers un autre espace
+            {duplicate ? 'Dupliquer vers un autre espace' : 'Déplacer vers un autre espace'}
           </h2>
           <DevModalBadge name="MoveToSpaceModal" />
           <div className="ml-auto mr-8"><PageHelpButton pageKey="move-to-space" /></div>
         </div>
 
-        <p className="text-sm text-muted-foreground mb-4">
-          {effectiveIds.length} élément{effectiveIds.length > 1 ? 's' : ''} sélectionné{effectiveIds.length > 1 ? 's' : ''}
-        </p>
+        <div className="flex flex-wrap items-center gap-4 mb-4">
+          <p className="text-sm text-muted-foreground">
+            {effectiveIds.length} élément{effectiveIds.length > 1 ? 's' : ''} sélectionné{effectiveIds.length > 1 ? 's' : ''}
+          </p>
+          {/* Déplacer par défaut ; Dupliquer laisse l'original ici et pose une copie dans l'espace choisi */}
+          <HelpHint text={pageHint('move-to-space', 'mode')} className="inline-flex">
+            <div className="flex items-center gap-4 text-sm" data-tour="move-mode" role="radiogroup" aria-label="Déplacer ou dupliquer">
+              {([['move', 'Déplacer'], ['duplicate', 'Dupliquer']] as const).map(([value, label]) => (
+                <label key={value} className="flex items-center gap-1.5 cursor-pointer">
+                  <input
+                    type="radio"
+                    name="moveMode"
+                    value={value}
+                    checked={mode === value}
+                    onChange={() => setMode(value)}
+                    className="w-4 h-4"
+                  />
+                  <span>{label}</span>
+                </label>
+              ))}
+            </div>
+          </HelpHint>
+        </div>
 
         {spacesLoading ? (
           <div className="flex items-center justify-center py-8">
@@ -188,7 +220,7 @@ export function MoveToSpaceModal({ isOpen, onClose, currentSpaceId, itemIds }: M
           <Button variant="bordered" onClick={onClose}>
             Annuler
           </Button>
-          <HelpHint text={pageHint('move-to-space', 'confirm')}>
+          <HelpHint text={pageHint('move-to-space', duplicate ? 'confirmDuplicate' : 'confirm')}>
             <Button
               data-tour="move-confirm"
               onClick={() => bulkMoveMutation.mutate()}
@@ -197,10 +229,10 @@ export function MoveToSpaceModal({ isOpen, onClose, currentSpaceId, itemIds }: M
               {bulkMoveMutation.isPending ? (
                 <>
                   <Loader2 className="w-4 h-4 mr-2 animate-spin" />
-                  Déplacement...
+                  {duplicate ? 'Duplication...' : 'Déplacement...'}
                 </>
               ) : (
-                'Déplacer'
+                duplicate ? 'Dupliquer' : 'Déplacer'
               )}
             </Button>
           </HelpHint>
@@ -208,7 +240,7 @@ export function MoveToSpaceModal({ isOpen, onClose, currentSpaceId, itemIds }: M
 
         {bulkMoveMutation.isError && (
           <p className="mt-4 text-sm text-destructive text-center">
-            Erreur lors du déplacement. Veuillez réessayer.
+            {duplicate ? 'Erreur lors de la duplication.' : 'Erreur lors du déplacement.'} Veuillez réessayer.
           </p>
         )}
       </div>
