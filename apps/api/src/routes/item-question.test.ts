@@ -251,7 +251,7 @@ describe('Inviter à répondre (2026-12-09)', () => {
     as('MEMBER')
     prisma.item.findFirst.mockResolvedValue({ ...Q, title: 'On part où ?' })
     prisma.question.findUnique.mockResolvedValue(null)
-    prisma.question.upsert.mockResolvedValue({})
+    prisma.question.create.mockResolvedValue({})
     prisma.space.findUnique.mockResolvedValue({ communityId: null })
     prisma.spaceMembership.findMany.mockResolvedValue([{ userId: USER }, { userId: 'u2' }])
     prisma.user.findMany.mockResolvedValue([{ id: USER }, { id: 'u2' }])
@@ -270,7 +270,22 @@ describe('Inviter à répondre (2026-12-09)', () => {
     expect(prisma.notification.create.mock.calls[0][0].data).toMatchObject({
       userId: 'u2', type: 'QUESTION_INVITE', link: `/spaces/${SPACE}?item=q1`,
     })
-    expect(prisma.question.upsert.mock.calls[0][0].update).toMatchObject({ invitedById: USER })
+    expect(prisma.question.create.mock.calls[0][0].data).toMatchObject({ invitedById: USER })
+  })
+
+  it('deux invitations simultanées : la seconde perd la réservation du délai, 429 sans envoi (revue sécu 2026-12-18)', async () => {
+    prisma.question.findUnique.mockResolvedValue({ itemId: 'q1', invitedAt: null })
+    prisma.question.updateMany.mockResolvedValue({ count: 0 })
+    expect((await invite()).statusCode).toBe(429)
+    expect(prisma.notification.create).not.toHaveBeenCalled()
+  })
+
+  it('question existante, délai écoulé : réservation conditionnelle puis envoi', async () => {
+    prisma.question.findUnique.mockResolvedValue({ itemId: 'q1', invitedAt: new Date(Date.now() - 2 * 3600_000) })
+    prisma.question.updateMany.mockResolvedValue({ count: 1 })
+    expect((await invite()).statusCode).toBe(200)
+    expect(prisma.question.updateMany.mock.calls[0][0].data).toMatchObject({ invitedById: USER })
+    expect(prisma.notification.create).toHaveBeenCalledOnce()
   })
 
   it('lecteur sans droit de modifier : refusé', async () => {
@@ -333,6 +348,7 @@ describe('Inviter à répondre (2026-12-09)', () => {
     prisma.questionVote.findMany.mockResolvedValue([{ userId: 'u2' }])
     expect((await invite({ remind: true })).json()).toEqual({ invited: 0 })
     expect(prisma.notification.create).not.toHaveBeenCalled()
-    expect(prisma.question.upsert).not.toHaveBeenCalled()
+    expect(prisma.question.create).not.toHaveBeenCalled()
+    expect(prisma.question.updateMany).not.toHaveBeenCalled()
   })
 })

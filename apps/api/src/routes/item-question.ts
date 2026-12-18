@@ -281,6 +281,17 @@ export const itemQuestionWriteRoutes: FastifyPluginAsync = async (fastify) => {
       recipients = recipients.filter((id) => !done.has(id));
       if (recipients.length === 0) return { invited: 0 };
     }
+    // Délai réservé en une seule opération AVANT tout envoi (revue sécu 2026-12-18) : deux invitations simultanées ne
+    // peuvent pas passer toutes les deux (sinon notifications et mails en double)
+    const now = new Date();
+    const claimed = question
+      ? (await prisma.question.updateMany({
+          where: { itemId: item.id, OR: [{ invitedAt: null }, { invitedAt: { lt: new Date(now.getTime() - cooldownMs) } }] },
+          data: { invitedById: userId, invitedAt: now },
+        })).count === 1
+      : await prisma.question.create({ data: { itemId: item.id, invitedById: userId, invitedAt: now } })
+          .then(() => true, (e: { code?: string }) => { if (e?.code === 'P2002') return false; throw e; });
+    if (!claimed) return reply.tooManyRequests(`Membres déjà invités il y a moins de ${QUESTION_INVITE_COOLDOWN_MINUTES} minutes`);
     const author = await prisma.user.findUnique({ where: { id: userId }, select: { name: true } });
     const authorName = author?.name ?? 'Un membre';
     for (const recipientId of recipients) {
@@ -295,11 +306,6 @@ export const itemQuestionWriteRoutes: FastifyPluginAsync = async (fastify) => {
         metadata: { actorId: userId, actorName: authorName, itemId: item.id, itemTitle: item.title },
       });
     }
-    await prisma.question.upsert({
-      where: { itemId: item.id },
-      create: { itemId: item.id, invitedById: userId, invitedAt: new Date() },
-      update: { invitedById: userId, invitedAt: new Date() },
-    });
     return { invited: recipients.length };
   });
 };
