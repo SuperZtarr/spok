@@ -22,6 +22,9 @@
  * de l'espace choisi, sinon tags utilisés dans les espaces lisibles de la communauté ou de partout (GET /search/tags).
  * Items et contributions regroupés sous des en-têtes « Communauté › Espace » (groupBySpace) : l'API les trie
  * dans cet ordre, les groupes sont donc consécutifs — ne pas retrier côté client.
+ * Catégories en vraies cases à cocher (<input type="checkbox">, sans cadre de bouton) après « Chercher dans : »
+ * (2026-12-18) : un cadre de bouton ne se lisait pas comme sélectionnable. Section Contenus (2026-12-17) :
+ * un contenu trouvé (icône de sa sorte, constants/itemContentIcons), « dans » son élément, clic = fiche de l'élément.
  * Mobile (< sm) : seul le champ de saisie reste collé (l'en-tête passe en `contents` pour que le collage vaille
  * sur toute la page), types sur une ligne défilante, filtres repliés derrière « Filtres » (filtersOpen).
  * Desktop : tout l'en-tête reste collé, filtres toujours dépliés. Ne pas recoller tout l'en-tête en mobile :
@@ -30,11 +33,12 @@
 import { useState, useEffect, useMemo, useRef } from 'react';
 import { Link, useSearchParams } from 'react-router-dom';
 import { useQuery } from '@tanstack/react-query';
-import { Search, X, Building2, FolderKanban, Globe, Shield, ChevronLeft, ChevronRight, ChevronDown, Tag, SlidersHorizontal } from 'lucide-react';
+import { Search, X, Building2, FolderKanban, Globe, Shield, ChevronLeft, ChevronRight, ChevronDown, Tag, SlidersHorizontal, FileText } from 'lucide-react';
+import { ITEM_CONTENT_ICONS } from '../constants/itemContentIcons';
 import {
   ITEM_TYPES, DEFAULT_TYPE_LABELS, DEFAULT_STATUSES, nextSearchWordMode, resolveSearchWords,
   SEARCH_CATEGORY_REGISTRY, DEFAULT_SEARCH_TYPES, getSearchCategory, searchCategoriesShown, searchCategoriesPhrase,
-  searchCanRun, ITEM_CONTENT_KIND_DEFS,
+  searchCanRun, ITEM_CONTENT_KIND_DEFS, itemContentKindDef,
 } from '@spok/shared';
 import type { SearchWord, SearchWordMode, SearchCategory } from '@spok/shared';
 import { getViewIcon } from '../constants/viewIcons';
@@ -443,30 +447,37 @@ export function SearchPage() {
           </div>
         )}
 
-        {/* Entity type toggles */}
-        {/* Mobile : une seule ligne défilante ; desktop : retour à la ligne */}
-        <div className="flex flex-nowrap sm:flex-wrap gap-2 mb-3 sm:mb-4 overflow-x-auto no-scrollbar sm:overflow-visible -mx-4 px-4 sm:mx-0 sm:px-0" data-tour="search-types" data-help-zone="search:categories">
+        {/* Catégories cherchées : cases à cocher (choix multiple, retour Thomas 2026-12-18 — les boutons pleins ne
+            montraient pas qu'on pouvait les (dé)sélectionner). Gris, actif foncé : ce n'est pas une action (le bleu est
+            réservé à Ajouter, constants/actionColors). Mobile : une seule ligne défilante ; desktop : retour à la ligne. */}
+        <div className="flex flex-nowrap sm:flex-wrap items-center gap-2 mb-3 sm:mb-4 overflow-x-auto no-scrollbar sm:overflow-visible -mx-4 px-4 sm:mx-0 sm:px-0" data-tour="search-types" data-help-zone="search:categories">
+          <span className="shrink-0 text-xs text-muted-foreground">Chercher dans <span className="italic">(décochez ce que vous ne voulez pas)</span> :</span>
           {/* Catégories réservées aux connectés masquées (signedInOnly, règle search-users-scope) */}
-          {SEARCH_CATEGORY_REGISTRY.filter((c) => user || !c.signedInOnly).map(({ id: key, label }) => { const Icon = entityOf(key).icon; return (
-            <button
+          {SEARCH_CATEGORY_REGISTRY.filter((c) => user || !c.signedInOnly).map(({ id: key, label }) => {
+            const Icon = entityOf(key).icon;
+            const checked = enabledTypes.has(key);
+            return (
+            <label
               key={key}
-              onClick={() => toggleType(key)}
-              className={`shrink-0 whitespace-nowrap inline-flex items-center gap-1.5 px-3 py-1.5 rounded-md text-sm font-medium transition-colors ${
-                enabledTypes.has(key)
-                  ? 'bg-primary text-primary-foreground'
-                  : 'bg-muted/50 text-muted-foreground hover:bg-muted'
+              className={`shrink-0 whitespace-nowrap inline-flex items-center gap-1.5 px-1 py-1 rounded cursor-pointer select-none text-sm hover:bg-accent/50 ${
+                checked ? 'text-foreground' : 'text-muted-foreground'
               }`}
             >
+              {/* Vraie case à cocher (forme reconnue de tous) ; accent-foreground = case cochée foncée, pas le bleu d'« Ajouter » */}
+              <input
+                type="checkbox"
+                checked={checked}
+                onChange={() => toggleType(key)}
+                className="w-4 h-4 cursor-pointer accent-foreground"
+              />
               <Icon className="w-3.5 h-3.5" />
               {label}
               {data && data.totals[key] > 0 && (
-                <span className={`text-xs px-1.5 py-0.5 rounded-full ${
-                  enabledTypes.has(key) ? 'bg-primary-foreground/20' : 'bg-muted-foreground/20'
-                }`}>
+                <span className="text-xs px-1.5 py-0.5 rounded-full bg-muted-foreground/15">
                   {data.totals[key]}
                 </span>
               )}
-            </button>
+            </label>
           ); })}
         </div>
 
@@ -685,6 +696,41 @@ export function SearchPage() {
               </div>
               ))}
               <SeeAll type="items" total={data.totals.items} />
+            </section>
+          )}
+
+          {/* Contents : un contenu trouvé, « dans » son élément ; clic = fiche de l'élément (2026-12-17) */}
+          {enabledTypes.has('contents') && data.contents.length > 0 && (
+            <section>
+              <SectionTitle type="contents" shown={data.contents.length} total={data.totals.contents} />
+              {groupBySpace(data.contents).map(group => (
+              <div key={group.spaceId} className="mb-2">
+              <GroupHeader communityName={group.communityName} spaceName={group.spaceName} spaceId={group.spaceId} />
+              <div className="space-y-2">
+                {group.rows.map(c => {
+                  const KindIcon = ITEM_CONTENT_ICONS[c.kind as keyof typeof ITEM_CONTENT_ICONS] ?? FileText;
+                  const kindLabel = itemContentKindDef(c.kind)?.singular ?? c.kind;
+                  return (
+                  <Link key={c.id} to={`/spaces/${c.spaceId}?item=${c.itemId}`} className="block p-3 border border-border rounded-lg hover:bg-accent/50 transition-colors overflow-hidden">
+                    <div className="flex items-center gap-2 mb-1 min-w-0">
+                      <KindIcon className="w-4 h-4 flex-shrink-0 text-muted-foreground" />
+                      <Badge variant="outline" className="text-[10px] px-1.5 py-0">{kindLabel}</Badge>
+                      <span className="font-medium text-sm truncate"><Highlight text={c.name || c.value || c.url || kindLabel} words={highlightWords} /></span>
+                    </div>
+                    {c.excerpt && (
+                      <p className="text-xs text-muted-foreground line-clamp-2 mb-1"><Highlight text={c.excerpt} words={highlightWords} /></p>
+                    )}
+                    <div className="flex items-center gap-3 text-[11px] text-muted-foreground min-w-0">
+                      <span className="truncate">dans {typeLabel(c.itemType)} « {c.itemTitle} »</span>
+                      <span className="flex-shrink-0">{formatRelativeDate(c.createdAt)}</span>
+                    </div>
+                  </Link>
+                  );
+                })}
+              </div>
+              </div>
+              ))}
+              <SeeAll type="contents" total={data.totals.contents} />
             </section>
           )}
 

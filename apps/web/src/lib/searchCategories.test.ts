@@ -32,20 +32,20 @@ describe('SEARCH_CATEGORY_REGISTRY', () => {
   it('searchCategoriesShown : filtres d\'items, connexion, ids inconnus', () => {
     const all = SEARCH_CATEGORIES;
     expect(searchCategoriesShown(all, { itemFiltersActive: false, signedIn: true })).toEqual([...all]);
-    expect(searchCategoriesShown(all, { itemFiltersActive: true, signedIn: true })).toEqual(['items', 'contributions']);
+    expect(searchCategoriesShown(all, { itemFiltersActive: true, signedIn: true })).toEqual(['items', 'contents', 'contributions']);
     expect(searchCategoriesShown(all, { itemFiltersActive: false, signedIn: false })).not.toContain('users');
     expect(searchCategoriesShown(['items', 'inconnu'], { itemFiltersActive: false, signedIn: true })).toEqual(['items']);
   });
 
   it('filtres seuls : sans mot, seulement les catégories listées sans mot ; lançable avec un mot ou un filtre d\'item', () => {
-    expect(searchCategoriesShown(SEARCH_CATEGORIES, { itemFiltersActive: true, signedIn: true, hasWords: false })).toEqual(['items']);
+    expect(searchCategoriesShown(SEARCH_CATEGORIES, { itemFiltersActive: true, signedIn: true, hasWords: false })).toEqual(['items', 'contents']);
     expect(searchCanRun({ hasWords: false, itemFiltersActive: false })).toBe(false);
     expect(searchCanRun({ hasWords: false, itemFiltersActive: true })).toBe(true);
     expect(searchCanRun({ hasWords: true, itemFiltersActive: false })).toBe(true);
   });
 
   it('phrase générée', () => {
-    expect(searchCategoriesPhrase()).toBe('communautés, espaces, items, utilisateurs et contributions');
-    expect(searchCategoriesPhrase((c) => c.keptUnderItemFilter)).toBe('items et contributions');
+    expect(searchCategoriesPhrase()).toBe('communautés, espaces, items, contenus, utilisateurs et contributions');
+    expect(searchCategoriesPhrase((c) => c.keptUnderItemFilter)).toBe('items, contenus et contributions');
   });
 });

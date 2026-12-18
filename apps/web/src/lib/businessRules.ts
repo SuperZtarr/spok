@@ -396,6 +396,13 @@ export const PAGE_BUSINESS_RULES: PageBusinessRule[] = [
     location: 'apps/api/src/routes/search.ts (contentKind), apps/web/src/pages/SearchPage.tsx',
   },
   {
+    id: 'search-contents-category',
+    page: 'Recherche (/search)',
+    trigger: 'Catégorie « Contenus » cochée',
+    effect: "Liste les contenus d'éléments eux-mêmes (images, fichiers, liens, schémas, coordonnées) dont le nom, l'adresse, la valeur, l'extrait ou le texte du schéma contient les mots, dans les espaces lisibles et la portée choisie ; les filtres d'élément (type, statut, tag) s'appliquent via l'élément, le filtre Contenu à la sorte. Listée aussi sans terme sous un filtre d'élément. Le xml des schémas n'est jamais renvoyé ; les données sécurisées ne sont pas des contenus et n'y figurent jamais. Clic = fiche de l'élément (2026-12-17)",
+    location: 'packages/shared/src/constants/searchCategories.ts (contents), apps/api/src/routes/search.ts (section contents), apps/web/src/pages/SearchPage.tsx',
+  },
+  {
     id: 'search-word-presence',
     page: 'Recherche (/search) ; recherche du header et sélecteur d\'éléments pour le comportement par défaut',
     trigger: 'Recherche de plusieurs mots',

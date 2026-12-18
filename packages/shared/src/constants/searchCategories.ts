@@ -33,6 +33,9 @@ export const SEARCH_CATEGORY_REGISTRY = [
   { id: 'communities', label: 'Communautes', noun: 'communautés', icon: 'Building2', keptUnderItemFilter: false, signedInOnly: false, listedWithoutWords: false },
   { id: 'spaces', label: 'Espaces', noun: 'espaces', icon: 'FolderKanban', keptUnderItemFilter: false, signedInOnly: false, listedWithoutWords: false },
   { id: 'items', label: 'Items', noun: 'items', icon: 'FileText', keptUnderItemFilter: true, signedInOnly: false, listedWithoutWords: true },
+  // Contenus des éléments (images, fichiers, liens, schémas, coordonnées), demande Thomas 2026-12-17 : listés sans mot
+  // pour que le filtre Contenu seul donne « tous les schémas » ; filtres d'items appliqués via leur élément
+  { id: 'contents', label: 'Contenus', noun: 'contenus', icon: 'Paperclip', keptUnderItemFilter: true, signedInOnly: false, listedWithoutWords: true },
   { id: 'users', label: 'Utilisateurs', noun: 'utilisateurs', icon: 'Users', keptUnderItemFilter: false, signedInOnly: true, listedWithoutWords: false },
   { id: 'contributions', label: 'Contributions', noun: 'contributions', icon: 'MessageSquare', keptUnderItemFilter: true, signedInOnly: false, listedWithoutWords: false },
 ] as const satisfies readonly SearchCategoryDefinition[];

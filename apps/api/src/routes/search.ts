@@ -28,6 +28,9 @@
  * des fichiers (excerpt : page 1 d'un PDF, début d'un docx ou d'un texte, 500 caractères — filePreview.ts) et le xml
  * brut des schémas (libellés compris ; balises et styles aussi, d'où de rares faux positifs sur des mots techniques).
  * Le texte complet des fichiers n'est stocké nulle part : il n'est pas cherché.
+ * Section contents (catégorie « Contenus », 2026-12-17, règle search-contents-category) : les contenus eux-mêmes (nom,
+ * adresse, valeur, extrait, xml des schémas — xml jamais renvoyé), périmètre et filtres d'items via leur élément,
+ * contentKind = leur sorte ; mêmes regroupement et tri que les items.
  * Communauté publique = visibility !== 'PRIVATE' uniquement (colonne isPublic supprimée le 2026-10-16).
  */
 import { FastifyPluginAsync } from 'fastify';
@@ -265,6 +268,47 @@ export const searchRoutes: FastifyPluginAsync = async (fastify) => {
       totalItems = count;
     }
 
+    // ── Contents (catégorie « Contenus », 2026-12-17) ──
+    // Contenus des éléments lisibles : mêmes colonnes que la recherche des items dans leurs contenus ; périmètre et
+    // filtres d'items via leur élément ; filtre Contenu = la sorte elle-même. Le xml n'est jamais renvoyé.
+    let contents: any[] = [];
+    let totalContents = 0;
+    if (enabledTypes.has('contents')) {
+      const contentWhere: Record<string, unknown> = buildWordsWhere(words,
+        ['name', 'url', 'value', 'excerpt', 'xml'].map((name) => ({ name, nullable: true })));
+      if (contentKind) contentWhere.kind = contentKind;
+      const contentItem: Record<string, unknown> = {};
+      if (effectiveSpaceFilter) contentItem.spaceId = effectiveSpaceFilter;
+      else if (spaceFilter) contentItem.spaceId = spaceFilter;
+      if (communityId && !spaceId) contentItem.space = { communityId };
+      Object.assign(contentItem, itemFilterWhere);
+      if (Object.keys(contentItem).length > 0) contentWhere.item = contentItem;
+
+      const [rows, count] = await Promise.all([
+        fastify.prisma.itemContent.findMany({
+          where: contentWhere as any,
+          select: {
+            id: true, kind: true, name: true, url: true, value: true, excerpt: true, createdAt: true,
+            item: { select: { id: true, title: true, type: true, spaceId: true, space: { select: { name: true, community: { select: { name: true } } } } } },
+          },
+          // Même regroupement que les items : communauté › espace › récence
+          orderBy: [
+            { item: { space: { community: { name: 'asc' } } } }, { item: { space: { name: 'asc' } } },
+            { item: { spaceId: 'asc' } }, { createdAt: 'desc' },
+          ],
+          skip, take: pageSize,
+        }),
+        fastify.prisma.itemContent.count({ where: contentWhere as any }),
+      ]);
+      contents = rows.map((c: any) => ({
+        id: c.id, kind: c.kind, name: c.name, url: c.url, value: c.value, excerpt: truncate(c.excerpt),
+        itemId: c.item.id, itemTitle: c.item.title, itemType: c.item.type,
+        spaceId: c.item.spaceId, spaceName: c.item.space.name,
+        communityName: c.item.space.community?.name || null, createdAt: c.createdAt,
+      }));
+      totalContents = count;
+    }
+
     // ── Users ──
     let users: any[] = [];
     let totalUsers = 0;
@@ -363,10 +407,10 @@ export const searchRoutes: FastifyPluginAsync = async (fastify) => {
     }
 
     return {
-      communities, spaces, items, users, contributions,
+      communities, spaces, items, contents, users, contributions,
       totals: {
         communities: totalCommunities, spaces: totalSpaces,
-        items: totalItems, users: totalUsers, contributions: totalContributions,
+        items: totalItems, contents: totalContents, users: totalUsers, contributions: totalContributions,
       },
       pagination: { page, pageSize },
       itemFiltersActive,

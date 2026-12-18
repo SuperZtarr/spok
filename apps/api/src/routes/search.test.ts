@@ -4,6 +4,7 @@
  * périmètre = espaces lisibles (visibilité effective, anonyme compris), filtres d'items, dès 1 caractère,
  * ou filtres seuls sans mot (items seulement ; ni mot ni filtre d'item = 400) ;
  * section utilisateurs : anonyme = rien, connecté = nom seul et voisinage ou portée lisible, mode admin = tout.
+ * Catégorie Contenus et filtre Contenu (2026-12-17) : colonnes des contenus, périmètre et filtres via l'élément, xml jamais renvoyé.
  * /search/tags : anonyme = [], connecté = noms dédoublonnés des tags utilisés dans ses espaces lisibles (± communauté).
  */
 import { describe, it, expect, beforeEach } from 'vitest'
@@ -340,6 +341,36 @@ describe('Search routes', () => {
       expect(prisma.item.findMany.mock.calls[0][0].where.AND).toEqual([{ contents: { some: { kind: 'FILE' } } }])
       const bad = await app.inject({ method: 'GET', url: '/search/advanced?contentKind=NOPE', headers: { authorization: `Bearer ${token}` } })
       expect(bad.statusCode).toBe(400)
+    })
+
+    it('catégorie Contenus : colonnes des contenus, périmètre et filtres via l\'élément, sorte du filtre Contenu, xml jamais renvoyé', async () => {
+      mockPublicCommunity()
+      prisma.itemContent.findMany.mockResolvedValue([{
+        id: 'k1', kind: 'DIAGRAM', name: 'Flux', url: null, value: null, excerpt: null, xml: '<mxfile/>', createdAt: new Date(),
+        item: { id: 'i1', title: 'Projet', type: 'TASK', spaceId: 'open', space: { name: 'Ouvert', community: { name: 'C1' } } },
+      }])
+      prisma.itemContent.count.mockResolvedValue(1)
+      const res = await app.inject({
+        method: 'GET', url: '/search/advanced?q=flux&types=contents&contentKind=DIAGRAM&itemType=TASK',
+        headers: { authorization: `Bearer ${token}` },
+      })
+      expect(res.statusCode).toBe(200)
+      const where = prisma.itemContent.findMany.mock.calls[0][0].where
+      expect(where.kind).toBe('DIAGRAM')
+      expect(where.item).toMatchObject({ spaceId: { in: ['open'] }, type: 'TASK' })
+      expect(JSON.stringify(where.AND)).toContain('"xml"')
+      const body = res.json()
+      expect(body.totals.contents).toBe(1)
+      expect(body.contents[0]).toMatchObject({ kind: 'DIAGRAM', name: 'Flux', itemId: 'i1', itemTitle: 'Projet', spaceName: 'Ouvert' })
+      expect(body.contents[0]).not.toHaveProperty('xml')
+    })
+
+    it('filtre Contenu seul : contenus listés sans mot, sans condition de texte', async () => {
+      mockPublicCommunity()
+      await app.inject({ method: 'GET', url: '/search/advanced?contentKind=LINK', headers: { authorization: `Bearer ${token}` } })
+      const where = prisma.itemContent.findMany.mock.calls[0][0].where
+      expect(where.AND).toEqual([])
+      expect(where.kind).toBe('LINK')
     })
 
     it('accepte 1 caractère, 10 résultats par page par défaut', async () => {

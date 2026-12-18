@@ -8,7 +8,8 @@
    une catégorie est tronquée ou après la bascule) ; annonce search-voir-suite (sans date, datée à la MEP).
    `filtres` : le tag se choisit aussi sans espace, et un type, un statut ou un tag lance la recherche sans terme
    (2026-12-10) ; annonce search-filtres-seuls. Filtre Contenu (2026-12-17) : sortes listées depuis ITEM_CONTENT_KIND_DEFS ;
-   annonce search-filtre-contenu (sans date, datée à la MEP).
+   annonce search-filtre-contenu (sans date, datée à la MEP). `categories` : cases « Chercher dans : » (2026-12-18) et
+   catégorie Contenus, annonce search-categorie-contenus (sans date, datée à la MEP).
    Les textes qui énumèrent les catégories (summary, filtres) sont générés par searchCategoriesPhrase (registre
    SEARCH_CATEGORY_REGISTRY, @spok/shared) : ne jamais réécrire la liste à la main. */
 import { searchCategoriesPhrase, ITEM_CONTENT_KIND_DEFS } from '@spok/shared';
@@ -49,10 +50,16 @@ const elements: HelpElements = {
   },
   categories: {
     title: 'Que chercher',
-    short: 'Activez ou non chaque catégorie.',
-    text: 'Activez ou non chaque catégorie ; le nombre de résultats s\'affiche sur chacune. Les éléments sont regroupés par communauté et par espace. Utilisateurs : connectez-vous pour en chercher. Vous trouvez par leur nom les personnes avec qui vous partagez un espace ou une communauté, ou les membres de la portée choisie ; les adresses e-mail n\'apparaissent pas. Sur téléphone, les catégories défilent sur une ligne.',
+    short: 'Cochez les catégories où chercher.',
+    text: 'Après « Chercher dans : », cochez ou décochez chaque catégorie : une case cochée est cherchée, le nombre de résultats s\'affiche sur chacune. Les éléments sont regroupés par communauté et par espace. Contenus : les images, fichiers, liens, schémas et coordonnées eux-mêmes, avec l\'élément qui les porte ; un clic ouvre cet élément. Utilisateurs : connectez-vous pour en chercher. Vous trouvez par leur nom les personnes avec qui vous partagez un espace ou une communauté, ou les membres de la portée choisie ; les adresses e-mail n\'apparaissent pas. Sur téléphone, les catégories défilent sur une ligne.',
     target: '[data-tour="search-types"]',
     side: 'bottom',
+    changes: [{
+      id: 'search-categorie-contenus',
+      kind: 'new',
+      text: 'Nouvelle catégorie « Contenus » : la recherche liste aussi les images, fichiers, liens, schémas et coordonnées trouvés, avec l\'élément qui les porte.',
+      date: '2026-12-18',
+    }],
   },
   suite: {
     title: 'Voir la suite',
