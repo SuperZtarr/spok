@@ -65,10 +65,12 @@ const VIEW_DEFINITIONS = [
   { id: 'kanban',     label: 'Kanban',         icon: 'Columns3',      category: 'planning',    order: 1, visible: true, access: 'public', mobileHidden: true },
   { id: 'priority',   label: 'Priorités',      icon: 'Flame',         category: 'planning',    order: 2, visible: true, access: 'public' },
   { id: 'timeline',   label: 'Gantt',          icon: 'GanttChart',    category: 'planning',    order: 3, visible: true, access: 'public', mobileHidden: true },
-  { id: 'calendar',   label: 'Calendrier',     icon: 'Calendar',      category: 'planning',    order: 4, visible: true, access: 'public' },
-  { id: 'planning',   label: 'Planning',       icon: 'CalendarCheck', category: 'planning',    order: 5, visible: true, access: 'public', mobileHidden: true },
-  { id: 'cfd',        label: 'Flux cumulatif', icon: 'Layers',        category: 'planning',    order: 6, visible: true, access: 'admin', mobileHidden: true },
-  { id: 'heatmap',    label: 'Heatmap',        icon: 'Grid3x3',       category: 'planning',    order: 7, visible: true, access: 'admin', mobileHidden: true },
+  // Frise chronologique (2026-12-18, évolution cmxls0txg01297jqtbzywll4m) : vue distincte du Gantt, lecture seule
+  { id: 'chronology', label: 'Frise',          icon: 'Milestone',     category: 'planning',    order: 4, visible: true, access: 'public' },
+  { id: 'calendar',   label: 'Calendrier',     icon: 'Calendar',      category: 'planning',    order: 5, visible: true, access: 'public' },
+  { id: 'planning',   label: 'Planning',       icon: 'CalendarCheck', category: 'planning',    order: 6, visible: true, access: 'public', mobileHidden: true },
+  { id: 'cfd',        label: 'Flux cumulatif', icon: 'Layers',        category: 'planning',    order: 7, visible: true, access: 'admin', mobileHidden: true },
+  { id: 'heatmap',    label: 'Heatmap',        icon: 'Grid3x3',       category: 'planning',    order: 8, visible: true, access: 'admin', mobileHidden: true },
 
   // ── Exploration : relations ──
   { id: 'graph',      label: 'Graphe',        icon: 'Network',    category: 'exploration', order: 1, visible: true, access: 'admin', mobileHidden: true },

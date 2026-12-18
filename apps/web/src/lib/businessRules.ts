@@ -2,6 +2,7 @@
    Règles de statut : appliesToValues dérivés des catégories (statusIdsIn), jamais une liste de statuts recopiée.
    Lot 5 contenus multiples : item-contents-merge, item-split-keeps-contents, copy-sheet-all-contents.
    Corbeille du stockage (2026-11-26) : storage-trash.
+   Frise chronologique (2026-12-18) : chronology-placement.
    Une règle ne s'attache (appliesToValues) qu'aux valeurs dont parle son texte : RuleHint l'affiche sur chacune.
    Modes d'interface (2026-11-13) : listes de modes, favoris, vues d'ouverture et catégories générées par lib/modeTexts
    depuis MODE_REGISTRY — jamais recopiées en clair dans une règle.
@@ -469,8 +470,15 @@ export const PAGE_BUSINESS_RULES: PageBusinessRule[] = [
     id: 'toolbar-filter-or-highlight',
     page: "Barre d'un espace (SpaceToolbar)",
     trigger: 'Affichage du bloc de critères (type, statut, texte) selon la vue',
-    effect: "Un seul bloc par vue. « Aperçu » (estompe sans masquer) sur Carte mentale, Arbre, Gantt, Texte, PERT, Process, Planning, Calendrier, Graphe, Sunburst, Relations, Bulles, Arbre radial, Treemap, Tableau croisé, Heatmap et Réseau ; « Filtre » (réduit la liste) sur les autres. Les critères sont communs : ils restent posés en changeant de vue et changent seulement d'effet",
+    effect: "Un seul bloc par vue. « Aperçu » (estompe sans masquer) sur Carte mentale, Arbre, Gantt, Texte, PERT, Process, Planning, Calendrier, Frise, Graphe, Sunburst, Relations, Bulles, Arbre radial, Treemap, Tableau croisé, Heatmap et Réseau ; « Filtre » (réduit la liste) sur les autres. Les critères sont communs : ils restent posés en changeant de vue et changent seulement d'effet",
     location: 'apps/web/src/pages/SpacePage.tsx (isHighlightMode) ; apps/web/src/pages/SpaceToolbar.tsx (highlightMode)',
+  },
+  {
+    id: 'chronology-placement',
+    page: 'Vue Frise (ChronologyView)',
+    trigger: "Placement d'un élément sur la frise chronologique",
+    effect: "Début = date de début, sinon échéance, sinon date de fin ; fin = date de fin, sinon échéance quand l'élément a une date de début. Une seule date → un point, deux dates différentes → un trait. Sans aucune date, l'élément n'est pas placé : il est seulement compté (« N sans date »). La frise ne modifie jamais de dates (rôle du Gantt)",
+    location: 'apps/web/src/components/views/chronology-utils.ts (chronologySpan)',
   },
   {
     id: 'gantt-parent-open-child',

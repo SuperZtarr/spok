@@ -12,7 +12,7 @@ import {
   List, GitBranch, GitMerge, FileText, LayoutGrid, Users, MessageSquare, Table2, Clock,
   ExternalLink, Image, Newspaper, CheckSquare, Tags, Paperclip,
   Columns3, CalendarCheck, GanttChart, Calendar, TrendingDown, Layers, Flame,
-  Share2, Network, CircleDot, Waypoints, Circle, Orbit, SquareStack, Disc, Grid3x3, Focus, Workflow, ZoomIn,
+  Share2, Network, CircleDot, Waypoints, Circle, Orbit, SquareStack, Disc, Grid3x3, Focus, Workflow, ZoomIn, Milestone,
   Home, FolderKanban, LayoutDashboard, ClipboardList, Activity, Sun, User, Building2, BarChart3, History,
   AlertTriangle, Settings, Copy, Search, Sparkles, Tag, LogOut, Map as MapIconLucide, Presentation,
   type LucideIcon,
@@ -23,7 +23,7 @@ const ICON_MAP: Record<string, LucideIcon> = {
   List, GitBranch, GitMerge, FileText, LayoutGrid, Users, MessageSquare, Table2, Clock,
   ExternalLink, Image, Newspaper, CheckSquare, Tags, Paperclip,
   Columns3, CalendarCheck, GanttChart, Calendar, TrendingDown, Layers, Flame,
-  Share2, Network, CircleDot, Waypoints, Circle, Orbit, SquareStack, Disc, Grid3x3, Focus, Workflow, ZoomIn,
+  Share2, Network, CircleDot, Waypoints, Circle, Orbit, SquareStack, Disc, Grid3x3, Focus, Workflow, ZoomIn, Milestone,
   // navigation globale (MENU_REGISTRY)
   Home, FolderKanban, LayoutDashboard, ClipboardList, Activity, Sun, User, Building2, BarChart3, History,
   AlertTriangle, Settings, Copy, Search, Sparkles, Tag, LogOut, MapIcon: MapIconLucide, Presentation,
