@@ -71,6 +71,10 @@ const VIEW_DEFINITIONS = [
   { id: 'planning',   label: 'Planning',       icon: 'CalendarCheck', category: 'planning',    order: 6, visible: true, access: 'public', mobileHidden: true },
   { id: 'cfd',        label: 'Flux cumulatif', icon: 'Layers',        category: 'planning',    order: 7, visible: true, access: 'admin', mobileHidden: true },
   { id: 'heatmap',    label: 'Heatmap',        icon: 'Grid3x3',       category: 'planning',    order: 8, visible: true, access: 'admin', mobileHidden: true },
+  // Vue d'ensemble d'un espace (2026-12-18, demande Thomas) : synthèse lecture seule (tâches, pilotage, contenu).
+  // Libellé « Vue d'ensemble » et non « Tableau de bord » : nom de la page personnelle (test menuRegistry, choix Thomas).
+  // Id 'spaceDashboard' et non 'dashboard' : la clé de menu d'une vue est son id, et 'dashboard' est la page personnelle.
+  { id: 'spaceDashboard', label: "Vue d'ensemble", icon: 'LayoutDashboard', category: 'planning', order: 9, visible: true, access: 'public' },
 
   // ── Exploration : relations ──
   { id: 'graph',      label: 'Graphe',        icon: 'Network',    category: 'exploration', order: 1, visible: true, access: 'admin', mobileHidden: true },

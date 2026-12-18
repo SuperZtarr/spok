@@ -1,6 +1,6 @@
 /* Registre de l'aide des vues : une fiche par ViewMode (Record strict — TS échoue si une vue manque).
    Fiches dans ./<vue>.help.ts, à côté des vues. Couverture (tour non vide) contrôlée par help/coverage.test.ts.
-   chronology (2026-12-18) : vue Frise chronologique (ChronologyView).
+   chronology (2026-12-18) : vue Frise chronologique (ChronologyView). spaceDashboard (2026-12-18) : Vue d'ensemble d'un espace.
    tags (2026-11-11) : vue Tags (TagsView) ; bugs retirée le même jour. overview (vue Présentation) supprimée le 2026-11-13 :
    la présentation d'un espace est la page SpaceOverviewPage (/spaces/:id/overview, fiche pages/help/space-overview.help.ts). */
 import type { ViewMode } from '../../../stores/viewMode';
@@ -40,6 +40,7 @@ import { help as pert } from './pert.help';
 import { help as processHelp } from './process.help';
 import { help as tagsHelp } from './tags.help';
 import { help as chronology } from './chronology.help';
+import { help as spaceDashboard } from './spaceDashboard.help';
 
 export const VIEW_HELP: Record<ViewMode, HelpEntry> = {
   list: list,
@@ -77,4 +78,5 @@ export const VIEW_HELP: Record<ViewMode, HelpEntry> = {
   process: processHelp,
   tags: tagsHelp,
   chronology: chronology,
+  spaceDashboard: spaceDashboard,
 };

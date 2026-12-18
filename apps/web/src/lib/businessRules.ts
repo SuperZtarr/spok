@@ -2,7 +2,7 @@
    Règles de statut : appliesToValues dérivés des catégories (statusIdsIn), jamais une liste de statuts recopiée.
    Lot 5 contenus multiples : item-contents-merge, item-split-keeps-contents, copy-sheet-all-contents.
    Corbeille du stockage (2026-11-26) : storage-trash.
-   Frise chronologique (2026-12-18) : chronology-placement.
+   Frise chronologique (2026-12-18) : chronology-placement. Vue d'ensemble d'un espace (2026-12-18) : space-dashboard-overdue.
    Une règle ne s'attache (appliesToValues) qu'aux valeurs dont parle son texte : RuleHint l'affiche sur chacune.
    Modes d'interface (2026-11-13) : listes de modes, favoris, vues d'ouverture et catégories générées par lib/modeTexts
    depuis MODE_REGISTRY — jamais recopiées en clair dans une règle.
@@ -355,6 +355,13 @@ export const ITEM_BUSINESS_RULES: ItemBusinessRule[] = [
 ];
 
 export const PAGE_BUSINESS_RULES: PageBusinessRule[] = [
+  {
+    id: 'space-dashboard-overdue',
+    page: 'Espace — vue Vue d’ensemble',
+    trigger: 'Affichage de la vue Vue d’ensemble (éléments filtrés par la barre d’espace)',
+    effect: 'En retard = élément ouvert (statut hors catégories Terminé / Annulé) dont l’échéance est avant aujourd’hui, ou dont le statut est de catégorie « En retard » ; une échéance aujourd’hui n’est pas en retard. Terminés = catégorie Terminé. Avancement d’un projet = descendants terminés / descendants non annulés. Rendez-vous = types affichés comme réunion ou période, non fermés, pas encore passés. Suivi des tâches (types affichés comme tâche, ouvertes) : « À faire maintenant » = en retard > échéance aujourd’hui > P1 > échéance sous 7 jours > P2 ; en cours au point mort après 7 jours sans modification ; bloquée = relation « bloque » reçue d’un élément non fermé ; prête = à faire, non commencée, non bloquée, hors « À faire maintenant » ; « Mes tâches » restreint tout le tableau de bord aux éléments assignés à l’utilisateur. Section Contenu : isolé = sans parent, sans enfant, sans relation ; dormant = non modifié depuis 3, 6 ou 12 mois ; contrôles « tâches » (sans assigné, sans échéance) sur les tâches ouvertes seulement ; description vide après retrait des balises = sans description ; auteurs = créateurs (le nom de l’auteur d’une modification n’est pas connu). Lecture seule : la vue ne modifie rien. Premier favori de tous les modes (FIRST_FAVORITES, modeRegistry).',
+    location: 'apps/web/src/lib/spaceDashboard.ts (computeSpaceDashboard, isItemOverdue, computeTaskTracking, computeSpaceContent, COMPLETENESS_CHECKS), apps/web/src/components/views/DashboardView.tsx, packages/shared/src/constants/modeRegistry.ts',
+  },
   {
     id: 'auth-google-account',
     page: 'Connexion et inscription — « Continuer avec Google »',

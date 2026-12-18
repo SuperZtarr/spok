@@ -8,6 +8,9 @@
 
 ## EN COURS
 
+- 2026-12-18 — MEP : vue « Vue d'ensemble » d'un espace (premier favori de tous les modes ; annonce view-space-dashboard datée 2026-12-18 ; viewMode.test → 36 vues).
+- 2026-12-18 — Vue « Vue d'ensemble » d'un espace (spaceDashboard) : suivi des tâches + pilotage + contenu sur une page, premier favori de tous les modes ; inscrit PRÊT POUR MEP, NON COMMITÉ.
+
 - 2026-12-18 — MEP : 5 commits (Recherche : catégorie « Contenus » + cases « Chercher dans » ; vue « Frise » chronologique ; Process : un élément posé plusieurs fois, unicité ProcessNode retirée par le db push, sans perte ; Question : « Inviter à répondre » + registre des types de notification, colonnes questions.invitedById/invitedAt + valeur QUESTION_INVITE par le db push, sans perte ; Déplacer ou dupliquer vers un autre espace + reste du lot « 404 » côté Déplacer). 5 annonces datées 2026-12-18. Fichiers partagés commités bloc par bloc. Dev local : db push + generate + redémarrage par la session Start.
 - 2026-12-18 — Recherche : catégorie Contenus + catégories en cases à cocher « Chercher dans : » : PRÊT POUR MEP, NON COMMITÉ.
 

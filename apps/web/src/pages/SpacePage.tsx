@@ -10,6 +10,7 @@
  * panneau = onCreateNote(titre), élément nommé sans fiche), onOpenItem (fiche ici,
  * nouvel onglet pour un élément d'un autre espace). Le paramètre tombe quand on quitte la vue Process.
  * Clic sur un élément Process dans une autre vue : son canevas (processPageUrl).
+ * Vue d'ensemble ('spaceDashboard', 2026-12-18) : DashboardView, synthèse lecture seule des éléments filtrés.
  * Glisser un élément vers un autre espace : CrossSpaceDropDialog (Déplacer par défaut ou Dupliquer, 2026-12-09).
  * Tableau croisé (2026-11-27) : filtre de données, plus de mise en évidence — il reçoit itemsData (types / statuts
  * filtrés par l'API) passé par filterBySearch, et ses comptes portent sur la sélection.
@@ -113,6 +114,7 @@ import { EgoNetworkView } from '../components/views/EgoNetworkView';
 import { LoupeView } from '../components/views/LoupeView';
 import { MembersKanbanView } from '../components/views/MembersKanbanView';
 import { PriorityView } from '../components/views/PriorityView';
+import { DashboardView } from '../components/views/DashboardView';
 import { ImagesView } from '../components/views/ImagesView';
 import { LinksView } from '../components/views/LinksView';
 import { ArticlesView } from '../components/views/ArticlesView';
@@ -1527,6 +1529,20 @@ const { startViewTour, pulseHelp } = useViewOnboarding(viewMode);
               referentiels={referentiels}
               canEdit={canEdit}
               canEditItem={canEditItem}
+              spaceName={space?.name}
+              viewContainerRef={viewContainerRef}
+              onStartTour={() => startViewTour(viewMode)}
+              pulseHelp={pulseHelp}
+            />
+          ) : viewMode === 'spaceDashboard' ? (
+            // Vue d'ensemble d'un espace (2026-12-18) : synthèse lecture seule, calculs dans lib/spaceDashboard.ts
+            <DashboardView
+              items={filterBySearch(itemsData?.data)}
+              portalGroups={portalGroups}
+              onEdit={openItemFromView}
+              referentiels={referentiels}
+              spaceId={spaceId}
+              communityId={space?.communityId}
               spaceName={space?.name}
               viewContainerRef={viewContainerRef}
               onStartTour={() => startViewTour(viewMode)}

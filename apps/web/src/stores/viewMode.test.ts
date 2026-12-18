@@ -4,8 +4,8 @@ import { SPACE_VIEW_SECTION_IDS } from '@spok/shared'
 import { useViewModeStore, VIEW_MODES, type ViewMode } from './viewMode'
 
 describe('VIEW_MODES constants', () => {
-  it('should have 35 view modes (Frise 2026-12-18)', () => {
-    expect(VIEW_MODES).toHaveLength(35)
+  it('should have 36 view modes (Vue d'ensemble 2026-12-18)', () => {
+    expect(VIEW_MODES).toHaveLength(36)
   })
 
   it('should have unique values', () => {

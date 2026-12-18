@@ -14,6 +14,7 @@
  * Favoris (2026-11-27) : repris des tags de mode posés par Thomas sur la carte modèle (espace local « les menus et
  * vues ») ; le tag « Tous » = la vue est favorite dans tous les modes (Récents, Liste). Ordre = ordre du registre des
  * vues (catégorie puis rang). Documentation s'ouvre désormais sur l'Arborescence (Carte mentale non taguée Documentation).
+ * FIRST_FAVORITES (2026-12-18) : vues placées en premier favori de tous les modes (Vue d'ensemble d'un espace).
  */
 
 export interface InterfaceModeDefinition {
@@ -38,12 +39,14 @@ export interface InterfaceModeDefinition {
 }
 
 const PERSONAL_PAGES = ['dashboard', 'tasks', 'activity', 'today'] as const;
+/** Favoris en tête de tous les modes (Vue d'ensemble d'un espace, demande Thomas 2026-12-18) */
+const FIRST_FAVORITES = ['spaceDashboard'] as const;
 
 export const MODE_REGISTRY = [
   {
     id: 'forum', label: 'Forum', context: 'FORUM',
     description: 'Sujets et discussions',
-    favorites: ['thread', 'text', 'recent', 'list', 'articles', 'images', 'links', 'calendar'],
+    favorites: [...FIRST_FAVORITES, 'thread', 'text', 'recent', 'list', 'articles', 'images', 'links', 'calendar'],
     openingView: 'recent',
     globalExcluded: ['global-graph', 'global-sunburst', 'global-links', 'global-mindmap', ...PERSONAL_PAGES],
     itemModalCollapsed: true,
@@ -51,7 +54,7 @@ export const MODE_REGISTRY = [
   {
     id: 'loisirs', label: 'Loisirs', context: 'JDR',
     description: 'Jeux, passions et activités ludiques',
-    favorites: ['thread', 'recent', 'list', 'articles', 'images', 'documents', 'mindmap', 'loupe'],
+    favorites: [...FIRST_FAVORITES, 'thread', 'recent', 'list', 'articles', 'images', 'documents', 'mindmap', 'loupe'],
     openingView: 'loupe',
     globalExcluded: [ ...PERSONAL_PAGES ],
     itemModalCollapsed: true,
@@ -59,7 +62,7 @@ export const MODE_REGISTRY = [
   {
     id: 'projet', label: 'Projet', context: 'PROJECT',
     description: 'Sous-projets et pilotage',
-    favorites: ['recent', 'list', 'process', 'mindmap', 'pert', 'members', 'todo', 'kanban', 'priority', 'timeline', 'calendar', 'planning', 'cfd', 'heatmap', 'burndown'],
+    favorites: [...FIRST_FAVORITES, 'recent', 'list', 'process', 'mindmap', 'pert', 'members', 'todo', 'kanban', 'priority', 'timeline', 'calendar', 'planning', 'cfd', 'heatmap', 'burndown'],
     openingView: 'timeline',
     globalExcluded: ['global-sunburst', 'global-mindmap', 'global-graph', 'global-links'],
     itemModalCollapsed: false,
@@ -67,7 +70,7 @@ export const MODE_REGISTRY = [
   {
     id: 'documentation', label: 'Documentation', context: 'DOCUMENTATION',
     description: 'Wiki, procédures, savoir partagé',
-    favorites: ['text', 'recent', 'list', 'tree', 'articles', 'process', 'images', 'documents', 'links', 'types', 'tags'],
+    favorites: [...FIRST_FAVORITES, 'text', 'recent', 'list', 'tree', 'articles', 'process', 'images', 'documents', 'links', 'types', 'tags'],
     openingView: 'tree',
     globalExcluded: [...PERSONAL_PAGES],
     itemModalCollapsed: false,
@@ -75,7 +78,7 @@ export const MODE_REGISTRY = [
   {
     id: 'exploration', label: 'Exploration', context: 'EXPLORATION',
     description: 'Veille et sources reliées',
-    favorites: ['recent', 'list', 'images', 'documents', 'types', 'mindmap', 'tags', 'graph', 'sunburst', 'relations', 'bubble', 'radialTree', 'treemap', 'chord', 'ego', 'loupe'],
+    favorites: [...FIRST_FAVORITES, 'recent', 'list', 'images', 'documents', 'types', 'mindmap', 'tags', 'graph', 'sunburst', 'relations', 'bubble', 'radialTree', 'treemap', 'chord', 'ego', 'loupe'],
     openingView: 'mindmap',
     globalExcluded: [ ...PERSONAL_PAGES],
     itemModalCollapsed: false,
@@ -83,7 +86,7 @@ export const MODE_REGISTRY = [
   {
     id: 'tous', label: 'Tous', contextLabel: 'Neutre', context: null,
     description: 'Usage général',
-    favorites: ['recent', 'list'],
+    favorites: [...FIRST_FAVORITES, 'recent', 'list'],
     openingView: 'list',
     globalExcluded: [],
     itemModalCollapsed: false,
