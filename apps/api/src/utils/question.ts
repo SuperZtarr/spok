@@ -76,7 +76,10 @@ async function readableRefItems(prisma: any, item: any, options: any[], viewer: 
 
 export async function loadQuestionView(prisma: any, item: any, viewer: ViewerRights): Promise<QuestionView> {
   const [question, options, votes] = await Promise.all([
-    prisma.question.findUnique({ where: { itemId: item.id }, include: { decidedBy: { select: { id: true, name: true } } } }),
+    prisma.question.findUnique({
+      where: { itemId: item.id },
+      include: { decidedBy: { select: { id: true, name: true } }, invitedBy: { select: { id: true, name: true } } },
+    }),
     prisma.questionOption.findMany({ where: { itemId: item.id }, orderBy: { position: 'asc' } }),
     prisma.questionVote.findMany({
       where: { itemId: item.id },
@@ -119,6 +122,10 @@ export async function loadQuestionView(prisma: any, item: any, viewer: ViewerRig
     canVote: !!viewer.userId && isWriter && open,
     canDecide,
     canEditOptions: (!locked || (!!viewer.lockBypass && await viewer.lockBypass())) && manages,
+    canInvite: !locked && manages && open,
+    lastInvite: question?.invitedAt
+      ? { by: question.invitedBy ?? null, at: new Date(question.invitedAt).toISOString() }
+      : null,
     locked,
   };
 }

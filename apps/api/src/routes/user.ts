@@ -3,11 +3,15 @@
    traitées, règles dans utils/helpState.ts). Favoris (GET /bookmarks) : chaque item porte ses contenus (sorte, adresse,
    nom, sans xml) pour la vignette d'élément commune côté web.
    Mot de passe (PATCH /password) : l'ancien est exigé, sauf pour un compte sans mot de passe (créé par Google),
-   qui en définit un premier. */
+   qui en définit un premier.
+   Préférences de notification (GET/PATCH /notification-preferences) : tous les types du registre @spok/shared
+   NOTIFICATION_TYPE_REGISTRY, défauts compris (2026-12-09 ; avant, seuls 4 types étaient acceptés). */
 import { FastifyPluginAsync } from 'fastify';
 import { z } from 'zod';
 import { hash, compare } from 'bcrypt';
-import { validateUpload } from '@spok/shared';
+import {
+  validateUpload, NOTIFICATION_CHANNELS, NOTIFICATION_TYPES, DEFAULT_NOTIFICATION_PREFERENCES, type NotificationChannel,
+} from '@spok/shared';
 import { processAvatar, uploadEntityImage, isR2Configured, deleteFileFromR2 } from '../utils/r2.js';
 import { generateTokens, sendVerificationEmail } from './auth.js';
 import { mergeHandled, resolveOnboardingDone } from '../utils/helpState.js';
@@ -24,14 +28,12 @@ const updateHelpStateSchema = z.object({
   remove: helpAnnouncementIdsSchema.optional(),
 });
 
-const notificationChannelSchema = z.enum(['all', 'in_app', 'none']);
+// Préférences de notification : types, canaux et défauts tirés du registre @spok/shared notificationTypes.ts (2026-12-09)
+const notificationChannelSchema = z.enum(NOTIFICATION_CHANNELS.map((c) => c.value) as [NotificationChannel, ...NotificationChannel[]]);
 
-const updateNotificationPreferencesSchema = z.object({
-  INVITATION: notificationChannelSchema.optional(),
-  ASSIGNMENT: notificationChannelSchema.optional(),
-  CONTRIBUTION: notificationChannelSchema.optional(),
-  MENTION: notificationChannelSchema.optional(),
-});
+const updateNotificationPreferencesSchema = z.object(
+  Object.fromEntries(NOTIFICATION_TYPES.map((t) => [t, notificationChannelSchema.optional()])),
+).partial();
 
 const updateProfileSchema = z.object({
   name: z.string().min(1, 'Le nom ne peut pas être vide').max(100).optional(),
@@ -182,8 +184,7 @@ export const userRoutes: FastifyPluginAsync = async (fastify) => {
       select: { notificationPreferences: true },
     });
 
-    const defaults = { INVITATION: 'all', ASSIGNMENT: 'all', CONTRIBUTION: 'in_app', MENTION: 'all' };
-    return { ...(defaults as any), ...(user?.notificationPreferences as any || {}) };
+    return { ...DEFAULT_NOTIFICATION_PREFERENCES, ...(user?.notificationPreferences as any || {}) };
   });
 
   // PATCH /user/notification-preferences
@@ -203,8 +204,7 @@ export const userRoutes: FastifyPluginAsync = async (fastify) => {
       data: { notificationPreferences: merged },
     });
 
-    const defaults = { INVITATION: 'all', ASSIGNMENT: 'all', CONTRIBUTION: 'in_app', MENTION: 'all' };
-    return { ...defaults, ...merged };
+    return { ...DEFAULT_NOTIFICATION_PREFERENCES, ...merged };
   });
 
   // POST /user/avatar — upload avatar (stored as data URI in DB)

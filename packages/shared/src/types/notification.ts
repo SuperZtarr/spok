@@ -1,22 +1,6 @@
-/* Types notification : Notification, NotificationType, payloads. */
-export type NotificationType = 'INVITATION' | 'ASSIGNMENT' | 'CONTRIBUTION' | 'MENTION' | 'EMAIL_VERIFICATION' | 'NEW_USER' | 'AUDIT_ALERT' | 'MCP_ACCESS_REQUEST' | 'MCP_ACCESS_DENIED';
-
-// 'all' = in-app + email, 'in_app' = in-app only, 'none' = disabled
-export type NotificationChannel = 'all' | 'in_app' | 'none';
-
-export type NotificationPreferences = Record<NotificationType, NotificationChannel>;
-
-export const DEFAULT_NOTIFICATION_PREFERENCES: NotificationPreferences = {
-  INVITATION: 'all',
-  ASSIGNMENT: 'all',
-  CONTRIBUTION: 'in_app',
-  MENTION: 'all',
-  EMAIL_VERIFICATION: 'in_app',
-  NEW_USER: 'in_app',
-  AUDIT_ALERT: 'in_app',
-  MCP_ACCESS_REQUEST: 'in_app',
-  MCP_ACCESS_DENIED: 'in_app',
-};
+/* Types notification : Notification (ligne renvoyée par l'API). Types de notification, canaux et préférences par
+   défaut : registre constants/notificationTypes.ts (seule source, 2026-12-09). */
+import type { NotificationType } from '../constants/notificationTypes.js';
 
 export interface Notification {
   id: string;

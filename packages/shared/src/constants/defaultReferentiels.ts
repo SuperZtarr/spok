@@ -221,6 +221,9 @@ export const QUESTION_STATUS = {
   ARBITRATED: 'question_arbitrated',
 } as const;
 
+/** Délai minimal entre deux invitations des membres à répondre à une même question (notification + mail, 2026-12-09) */
+export const QUESTION_INVITE_COOLDOWN_MINUTES = 60;
+
 /**
  * Question répondue : Tranchée (réponse du groupe : une réponse en tête des votes) ou Arbitrée (décision d'une
  * autorité, quelle que soit la réponse) — décision Thomas 2026-11-21. Les deux portent une réponse retenue.

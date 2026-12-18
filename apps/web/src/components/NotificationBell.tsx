@@ -5,28 +5,20 @@
  * Actions par notification : marquer comme lu / non lu (PATCH …/read | …/unread), supprimer.
  * Ouverture pilotée par useNotificationPanelStore : d'autres écrans peuvent ouvrir le menu
  * (accueil, « Voir tout » des non lus) — il n'y a pas de page /notifications.
+ * Icône et couleur par type : constants/notificationIcons.ts (2026-12-09), jamais recopiées ici.
  */
 import { useState, useRef, useEffect, useCallback } from 'react';
 import { createPortal } from 'react-dom';
 import { useQuery, useMutation, useQueryClient } from '@tanstack/react-query';
 import { useNavigate } from 'react-router-dom';
-import { Bell, Check, CheckCheck, Trash2, UserPlus, ClipboardList, MessageSquare, AtSign, Mail, Loader2, CheckCircle, XCircle, Database, EyeOff, Bot, ShieldAlert } from 'lucide-react';
+import { Bell, Check, CheckCheck, Trash2, Loader2, CheckCircle, XCircle, EyeOff, UserPlus } from 'lucide-react';
 import { notificationsApi, invitationsApi, authApi } from '../lib/api';
 import { useAuthStore } from '../stores/auth';
 import { useNotificationPanelStore } from '../stores/notificationPanel';
+import { NOTIFICATION_ICONS } from '../constants/notificationIcons';
 import type { Notification, NotificationType, Invitation } from '@spok/shared';
 
-const TYPE_CONFIG: Record<NotificationType, { icon: typeof Bell; color: string }> = {
-  INVITATION: { icon: UserPlus, color: 'text-blue-500' },
-  ASSIGNMENT: { icon: ClipboardList, color: 'text-orange-500' },
-  CONTRIBUTION: { icon: MessageSquare, color: 'text-green-500' },
-  MENTION: { icon: AtSign, color: 'text-purple-500' },
-  EMAIL_VERIFICATION: { icon: Mail, color: 'text-amber-500' },
-  NEW_USER: { icon: UserPlus, color: 'text-teal-500' },
-  AUDIT_ALERT: { icon: Database, color: 'text-orange-500' },
-  MCP_ACCESS_REQUEST: { icon: Bot, color: 'text-violet-500' },
-  MCP_ACCESS_DENIED: { icon: ShieldAlert, color: 'text-red-500' },
-};
+const TYPE_CONFIG = NOTIFICATION_ICONS;
 
 function timeAgo(dateStr: string): string {
   const diff = Date.now() - new Date(dateStr).getTime();

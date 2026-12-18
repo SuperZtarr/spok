@@ -8,7 +8,8 @@
    actions à effet par pageHint('profile', …), textes à lire avant d'agir par FieldHelp. Le tour vise les fonctions de
    Compte et, pour les autres onglets, leurs boutons (data-tour profile-tab-<id>) : ne pas viser un contenu caché.
    Mode admin (AdminUserProfileModal, ouvert depuis la liste des utilisateurs) : accès aux communautés et espaces par
-   UserAccessManager — colonnes Sans accès → Membre → Propriétaire (2026-10-29), partagé avec UserDetailModal. */
+   UserAccessManager — colonnes Sans accès → Membre → Propriétaire (2026-10-29), partagé avec UserDetailModal.
+   Onglet Notifications : types et canaux tirés du registre @spok/shared NOTIFICATION_TYPE_REGISTRY (2026-12-09). */
 import { useState, useRef, useEffect, useCallback } from 'react';
 import { useQuery, useMutation, useQueryClient } from '@tanstack/react-query';
 import { useNavigate } from 'react-router-dom';
@@ -18,7 +19,8 @@ import { authApi, communitiesApi, userApi, adminApi } from '../lib/api';
 import { useAuthStore } from '../stores/auth';
 import { usePasteUpload } from '../hooks/usePasteUpload';
 import { UserAccessManager } from './admin/UserAccessManager';
-import type { AuthUser, NotificationType, NotificationChannel, GlobalRole } from '@spok/shared';
+import type { AuthUser, GlobalRole } from '@spok/shared';
+import { NOTIFICATION_CHANNELS, notificationTypesFor } from '@spok/shared';
 import { useThemeStore } from '../stores/theme';
 import { AdminModeToggle, DevModeToggle, DevDbStatus } from './DevDbStatus';
 import { Button } from './ui/Button';
@@ -606,26 +608,10 @@ function SelfUserProfileModal({ isOpen, onClose, user }: { isOpen: boolean; onCl
 // Préférences de notifications
 // =============================================================================
 
-const NOTIF_TYPE_LABELS: Record<NotificationType, string> = {
-  INVITATION: 'Invitations',
-  ASSIGNMENT: 'Assignations',
-  CONTRIBUTION: 'Contributions',
-  MENTION: 'Mentions',
-  EMAIL_VERIFICATION: 'Vérification email',
-  NEW_USER: 'Nouveaux utilisateurs',
-  AUDIT_ALERT: 'Alertes audit',
-  MCP_ACCESS_REQUEST: "Demandes d'accès Claude (MCP)",
-  MCP_ACCESS_DENIED: "Tentatives d'accès Claude refusées",
-};
-
-const CHANNEL_OPTIONS: { value: NotificationChannel; label: string }[] = [
-  { value: 'all', label: 'App + Email' },
-  { value: 'in_app', label: 'App seule' },
-  { value: 'none', label: 'Désactivé' },
-];
-
+// Types, libellés et canaux : registre @spok/shared NOTIFICATION_TYPE_REGISTRY (2026-12-09) ; types adminOnly masqués aux non-admins
 function NotificationPreferencesSection() {
   const queryClient = useQueryClient();
+  const isAdmin = useAuthStore((s) => s.user?.globalRole === 'ADMIN');
 
   const { data: prefs } = useQuery({
     queryKey: ['notification-preferences'],
@@ -646,11 +632,11 @@ function NotificationPreferencesSection() {
         <span className="text-sm font-medium">Notifications</span>
       </div>
       <div className="space-y-2">
-        {(Object.keys(NOTIF_TYPE_LABELS) as NotificationType[]).map((type) => (
+        {notificationTypesFor(isAdmin).map(({ type, label }) => (
           <div key={type} className="flex items-center justify-between text-sm">
-            <span className="text-muted-foreground">{NOTIF_TYPE_LABELS[type]}</span>
+            <span className="text-muted-foreground">{label}</span>
             <div className="flex gap-1">
-              {CHANNEL_OPTIONS.map((opt) => (
+              {NOTIFICATION_CHANNELS.map((opt) => (
                 <button
                   key={opt.value}
                   onClick={() => mutation.mutate({ [type]: opt.value })}

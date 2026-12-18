@@ -18,6 +18,13 @@
  * - PUT /:id/question/vote { optionIds } : remplace les votes du lecteur (vide = retire son vote). Membre pouvant
  *   contribuer (OWNER/MEMBER), copie de séance comprise (comme les commentaires) ; 409 si la question n'est plus
  *   Ouverte (vote figé) ; 400 si plusieurs options en choix unique.
+ * - POST /:id/question/invite (2026-12-09) : invite les membres qui peuvent voter (questionVoterIds, sauf l'auteur) par
+ *   une notification QUESTION_INVITE, avec mail selon la préférence de chacun (bouton « Répondre à la question »).
+ *   Qui peut modifier la question ; question Ouverte (409 sinon) ; refusé sur une copie de séance ; au plus une
+ *   invitation par QUESTION_INVITE_COOLDOWN_MINUTES (429). Garde qui / quand dans questions.invitedById / invitedAt.
+ *   Corps (2026-12-18) { channel?, remind? } : channel 'in_app' = notification seule (aucun mail), 'all' = notification +
+ *   mail selon la préférence de chacun (défaut 'in_app') ; remind = relance : seulement les votants sans aucun vote.
+ *   Réponse { invited } ; relance sans destinataire (tous ont répondu) : rien n'est envoyé ni noté, { invited: 0 }.
  * Vue : un élément lié n'est montré (titre, type, espace) qu'au lecteur qui peut lire son espace (viewerOf).
  * Toute écriture diffuse { type: 'question' } si l'élément est dans un espace de séance (notifyLiveQuestion).
  * Les votes ne tranchent jamais : seule la route outcome change l'issue.
@@ -25,9 +32,10 @@
  */
 import { FastifyPluginAsync } from 'fastify';
 import { z } from 'zod';
-import { QUESTION_STATUS, isQuestionAnswered } from '@spok/shared';
+import { QUESTION_STATUS, QUESTION_INVITE_COOLDOWN_MINUTES, NOTIFICATION_CHANNELS, isQuestionAnswered } from '@spok/shared';
 import { checkSpaceAccess } from './items.js';
 import { adminLockBypass } from '../utils/itemLock.js';
+import { createNotification } from '../utils/notifications.js';
 import { canMemberManageItem } from '../utils/itemOwnership.js';
 import { createAuditLog, serializeItemForAudit } from '../utils/audit.js';
 import {
@@ -35,6 +43,13 @@ import {
 } from '../utils/question.js';
 
 type P = { spaceId: string; id: string };
+
+// Invitation (2026-12-18) : canaux tirés du registre (sans 'none', qui n'enverrait rien) ; remind = relance des non-répondants
+const INVITE_CHANNELS = NOTIFICATION_CHANNELS.map((c) => c.value).filter((v) => v !== 'none') as ['all', 'in_app'];
+const inviteSchema = z.object({
+  channel: z.enum(INVITE_CHANNELS).default('in_app'),
+  remind: z.boolean().default(false),
+});
 
 const optionsSchema = z.object({
   multiple: z.boolean().optional(),
@@ -238,4 +253,74 @@ export const itemQuestionWriteRoutes: FastifyPluginAsync = async (fastify) => {
     await notifyLiveQuestion(prisma, item.spaceId, item.id);
     return loadQuestionView(prisma, item, viewerOf(prisma, userId, membership, request.isAdminMode));
   });
+
+  // Invitation à répondre (2026-12-09, élément SPOK cmx56dxdn039eyzo545crppbk) : notification QUESTION_INVITE (+ mail
+  // selon la préférence de chacun) à tous les membres qui peuvent voter, sauf l'auteur de l'invitation.
+  fastify.post<{ Params: P }>('/:id/question/invite', async (request, reply) => {
+    const userId = request.user.userId;
+    const parsed = inviteSchema.safeParse(request.body ?? {});
+    if (!parsed.success) return reply.badRequest('Canal d\'invitation invalide');
+    const { channel, remind } = parsed.data;
+    const membership = await checkSpaceAccess(prisma, userId, request.params.spaceId, request.isAdminMode);
+    if (!membership) return reply.notFound('Space not found');
+    const item = await findQuestion(prisma, request.params.spaceId, request.params.id);
+    if (!item) return reply.notFound('Question introuvable');
+    if (item.lockedAt) return reply.forbidden('Question de séance : l\'invitation se fait depuis la question d\'origine');
+    if (!canManage(membership, item, userId)) return reply.forbidden('Réservé à qui peut modifier la question');
+    if (!isQuestionOpen(item.status)) return reply.conflict('Question close : plus de réponses attendues');
+    const question = await prisma.question.findUnique({ where: { itemId: item.id } });
+    const cooldownMs = QUESTION_INVITE_COOLDOWN_MINUTES * 60_000;
+    if (question?.invitedAt && Date.now() - new Date(question.invitedAt).getTime() < cooldownMs) {
+      return reply.tooManyRequests(`Membres déjà invités il y a moins de ${QUESTION_INVITE_COOLDOWN_MINUTES} minutes`);
+    }
+
+    let recipients = (await questionVoterIds(prisma, item.spaceId)).filter((id) => id !== userId);
+    if (remind) {
+      const voted = await prisma.questionVote.findMany({ where: { itemId: item.id }, select: { userId: true } });
+      const done = new Set((voted ?? []).map((v: { userId: string }) => v.userId));
+      recipients = recipients.filter((id) => !done.has(id));
+      if (recipients.length === 0) return { invited: 0 };
+    }
+    const author = await prisma.user.findUnique({ where: { id: userId }, select: { name: true } });
+    const authorName = author?.name ?? 'Un membre';
+    for (const recipientId of recipients) {
+      await createNotification(prisma, {
+        userId: recipientId,
+        type: 'QUESTION_INVITE',
+        title: remind ? `${authorName} vous relance : répondez à « ${item.title} »` : `${authorName} vous invite à répondre à « ${item.title} »`,
+        message: 'Donnez votre réponse dans SPOK : votre vote est visible des autres membres et modifiable tant que la question est ouverte.',
+        link: `/spaces/${item.spaceId}?item=${item.id}`,
+        emailActionLabel: 'Répondre à la question',
+        email: channel === 'all',
+        metadata: { actorId: userId, actorName: authorName, itemId: item.id, itemTitle: item.title },
+      });
+    }
+    await prisma.question.upsert({
+      where: { itemId: item.id },
+      create: { itemId: item.id, invitedById: userId, invitedAt: new Date() },
+      update: { invitedById: userId, invitedAt: new Date() },
+    });
+    return { invited: recipients.length };
+  });
 };
+
+/** Membres qui peuvent voter (OWNER / MEMBER effectifs, hors mode admin) : membres directs de l'espace et membres de sa
+ *  communauté, chacun revérifié par checkSpaceAccess (visibilité de l'espace, rôle effectif) ; comptes désactivés exclus. */
+export async function questionVoterIds(prisma: any, spaceId: string): Promise<string[]> {
+  const space = await prisma.space.findUnique({ where: { id: spaceId }, select: { communityId: true } });
+  const [direct, community] = await Promise.all([
+    prisma.spaceMembership.findMany({ where: { spaceId }, select: { userId: true } }),
+    space?.communityId
+      ? prisma.communityMembership.findMany({ where: { communityId: space.communityId }, select: { userId: true } })
+      : [],
+  ]);
+  const candidates = [...new Set([...(direct ?? []), ...(community ?? [])].map((m: any) => m.userId as string))];
+  if (candidates.length === 0) return [];
+  const active = await prisma.user.findMany({ where: { id: { in: candidates }, disabledAt: null }, select: { id: true } });
+  const voters: string[] = [];
+  for (const { id } of active ?? []) {
+    const access = await checkSpaceAccess(prisma, id, spaceId);
+    if (access?.role === 'OWNER' || access?.role === 'MEMBER') voters.push(id);
+  }
+  return voters;
+}

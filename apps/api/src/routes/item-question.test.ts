@@ -3,7 +3,8 @@
  * correspondance par catégorie —, statusesForType, withDefaultStatuses),
  * routes …/question (lecture sans vote pour un lecteur, options à identifiant stable, issue, vote figé après décision,
  * issue d'une copie de séance réservée à l'animateur et reportée sur la question d'origine, réponse liée à un élément :
- * accès vérifié à l'enregistrement, élément montré seulement au lecteur qui peut le lire).
+ * accès vérifié à l'enregistrement, élément montré seulement au lecteur qui peut le lire), invitation à répondre
+ * (2026-12-09 : membres votants sauf l'auteur, droits, question close, copie de séance, délai entre deux invitations).
  * Les rôles sont pilotés par l'adhésion simulée (spaceMembership.findUnique) que lit checkSpaceAccess.
  */
 import { describe, it, expect, beforeEach, vi } from 'vitest'
@@ -11,6 +12,14 @@ import type { FastifyInstance } from 'fastify'
 import { DEFAULT_STATUSES, QUESTION_STATUS, defaultStatusForType, statusAllowedForType, statusesForType, withDefaultStatuses } from '@spok/shared'
 import { buildItemsTestApp, getTestToken, MockPrisma } from '../test/helpers.js'
 import { statusForType } from '../utils/question.js'
+
+// Mails (Resend) : envoi espionné pour l'invitation « notification seule » / « + mail » (2026-12-18)
+const { sendMail } = vi.hoisted(() => ({ sendMail: vi.fn() }))
+vi.mock('resend', () => ({
+  Resend: class {
+    emails = { send: sendMail }
+  },
+}))
 
 vi.mock('../utils/audit.js', () => ({
   createAuditLog: vi.fn().mockResolvedValue(undefined),
@@ -226,5 +235,104 @@ describe('Routes question', () => {
     expect(res.statusCode).toBe(200)
     const updatedIds = prisma.item.update.mock.calls.map((c: any) => c[0].where.id)
     expect(updatedIds).toEqual(expect.arrayContaining(['q1', 'src']))
+  })
+})
+
+describe('Inviter à répondre (2026-12-09)', () => {
+  let app: FastifyInstance
+  let prisma: MockPrisma
+  const auth = () => ({ authorization: `Bearer ${getTestToken(app)}` })
+  const as = (role: string) => prisma.spaceMembership.findUnique.mockResolvedValue({ id: 'm', userId: USER, spaceId: SPACE, role, joinedAt: new Date() })
+  const invite = (payload: Record<string, unknown> = {}) =>
+    app.inject({ method: 'POST', url: `/spaces/${SPACE}/items/q1/question/invite`, headers: auth(), payload })
+
+  beforeEach(async () => {
+    ({ app, prisma } = await buildItemsTestApp({ optionalAuth: true }))
+    as('MEMBER')
+    prisma.item.findFirst.mockResolvedValue({ ...Q, title: 'On part où ?' })
+    prisma.question.findUnique.mockResolvedValue(null)
+    prisma.question.upsert.mockResolvedValue({})
+    prisma.space.findUnique.mockResolvedValue({ communityId: null })
+    prisma.spaceMembership.findMany.mockResolvedValue([{ userId: USER }, { userId: 'u2' }])
+    prisma.user.findMany.mockResolvedValue([{ id: USER }, { id: 'u2' }])
+    prisma.user.findUnique.mockResolvedValue({ name: 'Thomas', email: 'x@test.fr', notificationPreferences: null })
+    prisma.notification.create.mockResolvedValue({})
+    prisma.questionVote.findMany.mockResolvedValue([])
+    sendMail.mockReset().mockResolvedValue({ data: { id: 'm' }, error: null })
+    process.env.RESEND_API_KEY = 'test'
+  })
+
+  it('notifie les membres qui peuvent voter, sauf l\'auteur, avec un lien vers la question', async () => {
+    const res = await invite()
+    expect(res.statusCode).toBe(200)
+    expect(res.json()).toEqual({ invited: 1 })
+    expect(prisma.notification.create).toHaveBeenCalledOnce()
+    expect(prisma.notification.create.mock.calls[0][0].data).toMatchObject({
+      userId: 'u2', type: 'QUESTION_INVITE', link: `/spaces/${SPACE}?item=q1`,
+    })
+    expect(prisma.question.upsert.mock.calls[0][0].update).toMatchObject({ invitedById: USER })
+  })
+
+  it('lecteur sans droit de modifier : refusé', async () => {
+    as('VIEWER')
+    expect((await invite()).statusCode).toBe(403)
+    expect(prisma.notification.create).not.toHaveBeenCalled()
+  })
+
+  it('question close : 409', async () => {
+    prisma.item.findFirst.mockResolvedValue({ ...Q, status: QUESTION_STATUS.DECIDED })
+    expect((await invite()).statusCode).toBe(409)
+  })
+
+  it('copie de séance verrouillée : refusée', async () => {
+    prisma.item.findFirst.mockResolvedValue({ ...Q, lockedAt: new Date() })
+    expect((await invite()).statusCode).toBe(403)
+  })
+
+  it('nouvelle invitation trop tôt : 429, personne n\'est notifié', async () => {
+    prisma.question.findUnique.mockResolvedValue({ itemId: 'q1', invitedAt: new Date() })
+    expect((await invite()).statusCode).toBe(429)
+    expect(prisma.notification.create).not.toHaveBeenCalled()
+  })
+
+  it('par défaut, notification seule : aucun mail, même si la préférence prévoit le mail (2026-12-18)', async () => {
+    expect((await invite()).statusCode).toBe(200)
+    expect(prisma.notification.create).toHaveBeenCalledOnce()
+    expect(sendMail).not.toHaveBeenCalled()
+  })
+
+  it('« Envoyer aussi un mail » : mail selon la préférence du destinataire', async () => {
+    expect((await invite({ channel: 'all' })).statusCode).toBe(200)
+    expect(sendMail).toHaveBeenCalledOnce()
+  })
+
+  it('« Envoyer aussi un mail » : pas de mail à qui a choisi « App seule »', async () => {
+    prisma.user.findUnique.mockResolvedValue({ name: 'Thomas', email: 'x@test.fr', notificationPreferences: { QUESTION_INVITE: 'in_app' } })
+    expect((await invite({ channel: 'all' })).statusCode).toBe(200)
+    expect(prisma.notification.create).toHaveBeenCalledOnce()
+    expect(sendMail).not.toHaveBeenCalled()
+  })
+
+  it('canal inconnu : 400', async () => {
+    expect((await invite({ channel: 'none' })).statusCode).toBe(400)
+    expect(prisma.notification.create).not.toHaveBeenCalled()
+  })
+
+  it('relance : seulement les membres qui n\'ont pas encore voté', async () => {
+    prisma.spaceMembership.findMany.mockResolvedValue([{ userId: USER }, { userId: 'u2' }, { userId: 'u3' }])
+    prisma.user.findMany.mockResolvedValue([{ id: USER }, { id: 'u2' }, { id: 'u3' }])
+    prisma.questionVote.findMany.mockResolvedValue([{ userId: 'u2' }])
+    const res = await invite({ remind: true })
+    expect(res.json()).toEqual({ invited: 1 })
+    expect(prisma.notification.create).toHaveBeenCalledOnce()
+    expect(prisma.notification.create.mock.calls[0][0].data).toMatchObject({ userId: 'u3' })
+    expect(prisma.notification.create.mock.calls[0][0].data.title).toContain('relance')
+  })
+
+  it('relance alors que tous ont répondu : personne n\'est prévenu, invitation non notée', async () => {
+    prisma.questionVote.findMany.mockResolvedValue([{ userId: 'u2' }])
+    expect((await invite({ remind: true })).json()).toEqual({ invited: 0 })
+    expect(prisma.notification.create).not.toHaveBeenCalled()
+    expect(prisma.question.upsert).not.toHaveBeenCalled()
   })
 })

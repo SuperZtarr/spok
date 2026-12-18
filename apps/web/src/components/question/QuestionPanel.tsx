@@ -13,15 +13,19 @@
  * précision, Rouvrir). En séance, pas d'étapes : gros boutons de réponse dans « Conclure ».
  * Props : spaceId / itemId (la question — en séance, la copie verrouillée), variant ('sheet' | 'live').
  * Droits : ceux calculés par l'API dans QuestionView (canVote, canDecide, canEditOptions) — rien n'est recalculé ici,
- * sauf participantPreview (vue participant d'une séance, 2026-12-13) qui retire canDecide et canEditOptions.
+ * sauf participantPreview (vue participant d'une séance, 2026-12-13) qui retire canDecide, canEditOptions et canInvite.
  * Les votes ne tranchent jamais : l'option en tête est seulement mise en avant (badge « Unanimité » si tous les votants,
  * au moins deux, l'ont choisie — unanimousOptionIds de l'API) ; l'issue se note par les boutons
  * (canDecide). Textes : fiche d'aide 'question' (components/help/question.help.ts), jamais en dur.
  * Posé dans un <form> (fiche) : tous les boutons sont type="button" et Entrée dans un champ ne soumet pas la fiche.
  * Données : hooks/useQuestion (queryKey ['question', spaceId, itemId]) ; en séance, relu à chaque événement SSE.
+ * Inviter à répondre (2026-12-09, InviteMembers, fiche seulement) : notification aux membres votants, mail si la case
+ * « Envoyer aussi un mail » est cochée (2026-12-18), après confirmation en ligne ; ensuite « Relancer les
+ * non-répondants » ; dernière invitation affichée (qui, quand). Droit : canInvite de l'API.
  */
 import { useEffect, useRef, useState, type KeyboardEvent } from 'react';
-import { ArrowDown, ArrowUp, Check, Gavel, Link2, Plus, RotateCcw, Trash2, X } from 'lucide-react';
+import { ArrowDown, ArrowUp, Check, Gavel, Link2, Plus, RotateCcw, Send, Trash2, X } from 'lucide-react';
+import { Button } from '../ui/Button';
 import { Link } from 'react-router-dom';
 import {
   DEFAULT_STATUSES, QUESTION_STATUS, isQuestionAnswered,
@@ -51,7 +55,7 @@ const noSubmit = (e: KeyboardEvent<HTMLInputElement>, action?: () => void) => {
 const errorText = (e: unknown) => (e instanceof Error ? e.message : e ? String(e) : null);
 
 export function QuestionPanel({ spaceId, itemId, variant = 'sheet', participantPreview = false }: Props) {
-  const { question: apiQuestion, isLoading, vote, setOutcome, saveOptions } = useQuestion(spaceId, itemId);
+  const { question: apiQuestion, isLoading, vote, setOutcome, saveOptions, invite } = useQuestion(spaceId, itemId);
   const { data: refData } = useReferentiels(spaceId);
   const statuses = refData?.referentiels?.statuses ?? DEFAULT_STATUSES;
   const statusLabel = (id: string) => statuses.find((s) => s.id === id)?.label ?? DEFAULT_STATUSES.find((s) => s.id === id)?.label ?? id;
@@ -59,7 +63,7 @@ export function QuestionPanel({ spaceId, itemId, variant = 'sheet', participantP
 
   if (isLoading || !apiQuestion) return null;
   // Vue participant : les droits de l'API sont ramenés à ceux d'un participant (voter seulement)
-  const question = participantPreview ? { ...apiQuestion, canDecide: false, canEditOptions: false } : apiQuestion;
+  const question = participantPreview ? { ...apiQuestion, canDecide: false, canEditOptions: false, canInvite: false } : apiQuestion;
   const error = errorText(vote.error ?? setOutcome.error ?? saveOptions.error);
   // Fiche : étapes nommées et numérotées dans l'ordre d'usage (réponses possibles → votes → issue, 2026-11-11)
   const editOptions = !live && question.canEditOptions;
@@ -101,7 +105,67 @@ export function QuestionPanel({ spaceId, itemId, variant = 'sheet', participantP
         </div>
       )}
 
+      {!live && (question.canInvite || question.lastInvite) && (
+        <InviteMembers question={question} invite={invite} />
+      )}
+
       {error && <p className="text-xs text-destructive">{error}</p>}
+    </div>
+  );
+}
+
+/**
+ * Inviter les membres à répondre (2026-12-09, élément SPOK cmx56dxdn039eyzo545crppbk) : confirmation en ligne, puis
+ * notification à chaque membre qui peut voter. 2026-12-18 : case « Envoyer aussi un mail » (décochée = notification
+ * seule ; cochée = mail selon la préférence de chacun) ; après une première invitation, le bouton devient « Relancer
+ * les non-répondants » (seuls ceux qui n'ont pas encore voté). Affiche la dernière invitation (qui, quand) et le nombre
+ * de membres prévenus. Bouton seulement si canInvite (qui peut modifier, question ouverte, hors séance).
+ */
+function InviteMembers({ question, invite }: { question: QuestionView; invite: ReturnType<typeof useQuestion>['invite'] }) {
+  const [confirming, setConfirming] = useState(false);
+  const [withEmail, setWithEmail] = useState(false);
+  const last = question.lastInvite;
+  const remind = !!last; // après une première invitation : relance des seuls non-répondants
+  const sentRemind = !!invite.variables?.remind;
+  const done = invite.data
+    ? invite.data.invited === 0
+      ? pageHint('question', sentRemind ? 'remindNobody' : 'inviteNobody')
+      : pageHint('question', sentRemind ? 'remindDone' : 'inviteDone')?.replace('{n}', String(invite.data.invited))
+    : null;
+  return (
+    <div data-help-zone="question:invite" className="space-y-1.5 border-t border-sky-200 pt-2 dark:border-sky-900">
+      {question.canInvite && !confirming && (
+        <HelpHint text={pageHint('question', remind ? 'remind' : 'invite')}>
+          <Button type="button" variant="bordered" size="sm" onClick={() => { invite.reset(); setWithEmail(false); setConfirming(true); }}>
+            <Send className="mr-1 h-3.5 w-3.5" /> {remind ? 'Relancer les non-répondants' : 'Inviter à répondre'}
+          </Button>
+        </HelpHint>
+      )}
+      {confirming && (
+        <div className="flex flex-wrap items-center gap-2 text-xs">
+          <span className="text-muted-foreground">{pageHint('question', remind ? 'remindConfirm' : 'inviteConfirm')}</span>
+          <HelpHint text={pageHint('question', 'inviteEmail')} className="inline-flex">
+            <label className="inline-flex items-center gap-1.5">
+              <input type="checkbox" checked={withEmail} onChange={(e) => setWithEmail(e.target.checked)} />
+              Envoyer aussi un mail
+            </label>
+          </HelpHint>
+          <Button type="button" size="sm" disabled={invite.isPending}
+            onClick={() => invite.mutate({ channel: withEmail ? 'all' : 'in_app', remind }, { onSettled: () => setConfirming(false) })}>
+            {remind ? 'Relancer' : 'Inviter'}
+          </Button>
+          <Button type="button" variant="ghost" size="sm" onClick={() => setConfirming(false)}>Annuler</Button>
+        </div>
+      )}
+      {done && <p className="text-xs text-muted-foreground">{done}</p>}
+      {invite.error && <p className="text-xs text-destructive">{errorText(invite.error)}</p>}
+      {last && (
+        <p className="text-xs text-muted-foreground">
+          {pageHint('question', 'inviteLast')
+            ?.replace('{when}', new Date(last.at).toLocaleString('fr-FR', { day: '2-digit', month: '2-digit', hour: '2-digit', minute: '2-digit' }))
+            .replace('{who}', last.by?.name ?? '—')}
+        </p>
+      )}
     </div>
   );
 }

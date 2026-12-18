@@ -6,7 +6,12 @@
    = bandeau d'une question close ; concludeLead = phrase sous « Conclure ».
    hints : rappels fonctionnels de chaque action à effet (voter, retenir, noter une issue, rouvrir, retirer une
    réponse, choix multiple, modèle de réponse (template ; templatesLead = intitulé de la ligne), lier / délier un élément, ouvrir l'élément lié — réponses enregistrées au fil de l'eau ; statusDecided = bouton « Tranchée » du champ Statut, QuestionStatusField),
-   vérifiés dans apps/api/src/routes/item-question.ts ; fields : phrases à lire avant d'agir (en ligne visible). */
+   vérifiés dans apps/api/src/routes/item-question.ts ; fields : phrases à lire avant d'agir (en ligne visible).
+   Inviter à répondre (2026-12-09) : élément invite, hints invite / inviteConfirm / inviteDone / inviteNobody / inviteLast ;
+   2026-12-18 : case « Envoyer aussi un mail » (inviteEmail) et relance des non-répondants (remind / remindConfirm /
+   remindDone / remindNobody) ;
+   délai entre deux invitations tiré de @spok/shared (QUESTION_INVITE_COOLDOWN_MINUTES). */
+import { QUESTION_INVITE_COOLDOWN_MINUTES } from '@spok/shared';
 import type { HelpEntry } from '../../help/types';
 import { elementTourSteps, helpFromElements, type HelpElements } from '../../help/elements';
 
@@ -35,6 +40,13 @@ const elements: HelpElements = {
     text: 'L\'issue est le statut de la question : Ouverte (on vote encore), Reportée (même question mise en attente, avec une date de reprise possible ; « Rouvrir » pour la reprendre), Tranchée (réponse du groupe : celle en tête des votes), Arbitrée (une autorité — responsable, manager, MJ — décide, même contre les votes ou par une réponse écrite) ou Sans conclusion (close sans réponse). Une ligne de précision est possible. Le même statut se choisit dans le champ Statut de la fiche complète, où le sens de chaque issue est écrit sous son nom.',
     side: 'top',
     changes: [{ id: 'question-conclude', kind: 'evolution', text: 'Question : on conclut clairement. « Valider la réponse du groupe » sur la réponse en tête des votes (Tranchée) ou « Arbitrer » sur n\'importe quelle réponse (nouvelle issue Arbitrée : décision d\'une autorité). « Reporter » garde la même question, avec une date de reprise. Le sens de chaque issue est écrit à l\'écran, et les couleurs suivent celles des tâches.', date: '2026-11-25' }],
+  },
+  invite: {
+    title: 'Inviter à répondre',
+    short: 'Prévenir les membres qu\'une réponse est attendue.',
+    text: `Tant que la question est ouverte, qui peut la modifier invite les membres à répondre : chacun de ceux qui peuvent voter reçoit une notification. Cochez « Envoyer aussi un mail » pour leur envoyer en plus un mail avec un bouton vers la question — sauf à ceux qui ont choisi de ne pas en recevoir (Profil › Notifications, « Invitations à répondre à une question ») ; décochée, aucun mail ne part. Préparer la question ne prévient personne : rien n'est envoyé avant votre confirmation. Après une première invitation, « Relancer les non-répondants » prévient seulement ceux qui n'ont pas encore voté, avec le même choix du mail. Vous n'êtes pas prévenu vous-même. La dernière invitation (qui, quand) reste affichée ; un nouvel envoi est possible ${QUESTION_INVITE_COOLDOWN_MINUTES} minutes après le précédent. En séance, on invite depuis la question d'origine.`,
+    side: 'top',
+    changes: [{ id: 'question-invite', kind: 'new', text: 'Question : « Inviter à répondre » prévient les membres par une notification, et par mail si vous le cochez ; « Relancer les non-répondants » rappelle ceux qui n\'ont pas encore voté.', date: '2026-12-18' }],
   },
 };
 
@@ -77,6 +89,16 @@ export const help: HelpEntry = {
     refHidden: 'Élément lié auquel vous n\'avez pas accès',
     multiple: 'Enregistré tout de suite. Choix multiple : chacun peut cocher plusieurs réponses. Repasser en choix unique ne garde que le dernier vote de chacun.',
     liveCopy: 'En séance, l\'issue notée par l\'animateur est aussi reportée sur la question d\'origine s\'il peut la modifier.',
+    invite: 'Prévient chaque membre qui peut voter (sauf vous) par une notification ; le mail est en option. Une confirmation est demandée avant l\'envoi.',
+    inviteConfirm: 'Envoyer une notification à tous les membres qui peuvent voter ?',
+    inviteEmail: 'Coché : un mail part aussi, avec un bouton vers la question (sauf à qui a refusé ces mails dans son profil). Décoché : notification seule, aucun mail.',
+    remind: 'Prévient de nouveau, par une notification (mail en option), seulement les membres qui n\'ont pas encore voté. Une confirmation est demandée avant l\'envoi.',
+    remindConfirm: 'Relancer les membres qui n\'ont pas encore voté ?',
+    remindDone: '{n} membre(s) relancé(s).',
+    remindNobody: 'Tous les membres ont déjà répondu : personne n\'a été relancé.',
+    inviteDone: '{n} membre(s) invité(s) à répondre.',
+    inviteNobody: 'Aucun autre membre ne peut voter dans cet espace : personne n\'a été prévenu.',
+    inviteLast: 'Dernière invitation le {when}, par {who}.',
   },
   fields: {
     concludeLead: 'Validez une réponse dans les votes (réponse du groupe ou arbitrage), ou concluez autrement :',

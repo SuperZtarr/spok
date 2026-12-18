@@ -3,14 +3,16 @@
  * ['question', spaceId, itemId] (options, décompte nominatif, issue, droits du lecteur).
  * Écritures : vote(optionIds) (remplace mon vote ; refusé par l'API si la question n'est plus ouverte),
  * setOutcome({ status, chosenOptionId?, answerText?, note? }) (issue — change le statut de l'élément),
- * saveOptions({ multiple?, options }) (liste complète, id gardé pour une option corrigée).
+ * saveOptions({ multiple?, options }) (liste complète, id gardé pour une option corrigée),
+ * invite({ channel?, remind? }) (2026-12-09 : notifie les membres votants, renvoie { invited } ; 429 si trop tôt après la
+ * précédente ; 2026-12-18 : channel 'in_app' = sans mail / 'all' = + mail, remind = relance des non-répondants).
  * Après une issue ou des options, la fiche ['item', …] et les listes ['items', spaceId] sont relues : le statut et
  * updatedAt ont changé (sinon faux conflit 409 à l'enregistrement de la fiche).
  * En séance, l'événement SSE { type: 'question' } relit la question (useLiveSession → invalidateQuestion).
  * Réservé à QuestionPanel et LiveQuestionControls.
  */
 import { useMutation, useQuery, useQueryClient, type QueryClient } from '@tanstack/react-query';
-import type { QuestionOptionsInput, QuestionOutcomeInput, QuestionView } from '@spok/shared';
+import type { QuestionOptionsInput, QuestionInviteRequest, QuestionOutcomeInput, QuestionView } from '@spok/shared';
 import { questionsApi } from '../lib/api';
 
 /** Relit une question où qu'elle soit affichée (événement de séance : l'espace n'est pas connu). */
@@ -49,5 +51,11 @@ export function useQuestion(spaceId: string | undefined, itemId: string | undefi
     onSuccess: (view) => { store(view); refreshItem(); },
   });
 
-  return { question: query.data, isLoading: query.isLoading, error: query.error, vote, setOutcome, saveOptions };
+  // Invitation à répondre (2026-12-09) : relit la question pour afficher la dernière invitation
+  const invite = useMutation({
+    mutationFn: (body: QuestionInviteRequest = {}) => questionsApi.invite(spaceId!, itemId!, body),
+    onSuccess: () => queryClient.invalidateQueries({ queryKey }),
+  });
+
+  return { question: query.data, isLoading: query.isLoading, error: query.error, vote, setOutcome, saveOptions, invite };
 }

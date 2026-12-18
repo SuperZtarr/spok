@@ -11,7 +11,7 @@
    registre shared aiActions.ts).
    Export (2026-11-18) : export-fields-choice (choix des champs, registre EXPORT_FIELD_REGISTRY).
    Types à composants (2026-11-21) : COMPOSED_TYPES / COMPOSED_TYPE_LABELS dérivés du registre des types (groupe deliverables). */
-import { AI_DAILY_LIMIT_PER_USER, AI_PROVIDER, CLOSED_CATEGORIES, ITEM_TYPE_REGISTRY, STATUS_CATEGORY_OPTIONS, getItemTypeDef, itemTypesWhere, statusIdsIn, STORAGE_TRASH_GRACE_DAYS, ADMIN_STATS_REFRESH_DAYS } from '@spok/shared';
+import { AI_DAILY_LIMIT_PER_USER, AI_PROVIDER, CLOSED_CATEGORIES, ITEM_TYPE_REGISTRY, STATUS_CATEGORY_OPTIONS, getItemTypeDef, itemTypesWhere, statusIdsIn, STORAGE_TRASH_GRACE_DAYS, ADMIN_STATS_REFRESH_DAYS, QUESTION_INVITE_COOLDOWN_MINUTES } from '@spok/shared';
 
 /** Types à composants (groupe « Compositions » du registre des types) : valeurs et libellés dérivés, jamais recopiés */
 const COMPOSED_TYPES = itemTypesWhere((t) => t.group === 'deliverables');
@@ -94,6 +94,14 @@ export const ITEM_BUSINESS_RULES: ItemBusinessRule[] = [
     trigger: 'Choix ou changement du statut, ou du type, d’un élément',
     effect: "Question (Ouverte, Tranchée, Reportée, Sans conclusion — 2026-11-08), Réunion (À organiser, Planifiée, ODJ envoyé, Réalisée en cours, CR envoyé = terminée, Reportée, Annulée) et Article (Brouillon, À valider, Publié, Annulé — 2026-11-19) ont leurs statuts réservés : ce type n'utilise qu'eux, les autres types jamais. Ils sont livrés partout (ajoutés aux référentiels personnalisés), renommables et recolorables, catégorie fixe, non supprimables. Création : une réunion part « À organiser », un article « Brouillon », une question « Ouverte ». Changement de type : statut de même catégorie parmi ceux du nouveau type, sinon le premier (type à statuts réservés) ou aucun (type ordinaire) ; une question repart toujours « Ouverte ». Période : statuts ordinaires, comme une tâche (sans statut du 2026-11-20 au 2026-11-25, statuts d'avant rétablis par scripts/restore-period-statuses.ts ; le mécanisme noStatus / typeHasStatus du registre reste disponible, sans type). Éléments d'avant la règle : scripts/migrate-type-statuses.ts (décisions Thomas 2026-11-08 et 2026-11-19)",
     location: 'packages/shared/src/constants/defaultReferentiels.ts (DEFAULT_STATUSES, statusForType, statusesForType, statusAllowedForType, withDefaultStatuses), apps/api/src/routes/items.ts, apps/web/src/components/ItemEditModal.tsx, apps/api/scripts/migrate-type-statuses.ts',
+  },
+  {
+    id: 'question-invite',
+    category: 'type',
+    appliesToValues: ['QUESTION'],
+    trigger: '« Inviter à répondre » sur une question',
+    effect: `Qui peut modifier une question Ouverte (hors copie de séance) prévient tous les membres qui peuvent voter, sauf lui-même : notification « Invitations à répondre à une question ». Mail (bouton vers la question) seulement si l'auteur coche « Envoyer aussi un mail », et jamais à qui a choisi « App seule » pour ce type (2026-12-18). Après une première invitation : « Relancer les non-répondants » ne prévient que les votants sans aucun vote ; relance sans destinataire = rien n'est envoyé ni noté. Préparer la question ne prévient personne. Au plus un envoi toutes les ${QUESTION_INVITE_COOLDOWN_MINUTES} minutes ; le dernier (qui, quand) est affiché`,
+    location: 'apps/api/src/routes/item-question.ts (POST …/question/invite), apps/web/src/components/question/QuestionPanel.tsx (InviteMembers)',
   },
   {
     id: 'question-votes-never-decide',

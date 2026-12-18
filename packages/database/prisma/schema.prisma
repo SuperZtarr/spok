@@ -75,6 +75,7 @@ model User {
   processNodesAdded           ProcessNode[]      @relation("ProcessNodeAddedBy")
   processLanesAdded           ProcessLane[]      @relation("ProcessLaneAddedBy")
   questionsDecided            Question[]         @relation("QuestionDecidedBy")
+  questionsInvited            Question[]         @relation("QuestionInvitedBy")
   questionVotes               QuestionVote[]
   itemContentsAdded           ItemContent[]      @relation("ItemContentCreatedBy")
   itemSecrets                 ItemSecret[]       @relation("ItemSecretCreatedBy")
@@ -453,6 +454,10 @@ model Question {
   decidedById    String?
   decidedBy      User?     @relation("QuestionDecidedBy", fields: [decidedById], references: [id], onDelete: SetNull)
   decidedAt      DateTime?
+  // Dernière invitation des membres à répondre (notification + mail, 2026-12-09) : délai minimal entre deux invitations
+  invitedById    String?
+  invitedBy      User?     @relation("QuestionInvitedBy", fields: [invitedById], references: [id], onDelete: SetNull)
+  invitedAt      DateTime?
   updatedAt      DateTime  @updatedAt
 
   @@map("questions")
@@ -820,6 +825,7 @@ enum NotificationType {
   ASSIGNMENT
   CONTRIBUTION
   MENTION
+  QUESTION_INVITE // invitation à répondre à une question (2026-12-09)
   EMAIL_VERIFICATION
   NEW_USER
   AUDIT_ALERT

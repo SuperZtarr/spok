@@ -7,6 +7,7 @@
  * Droits calculés par l'API pour le lecteur : canVote (membre pouvant contribuer, question ouverte),
  * canDecide (responsable de l'élément ; sur une copie de séance, l'animateur seul), canEditOptions.
  * Réponse liée à un élément (2026-11-12) : refItemId + refItem (titre, type, espace) si le lecteur peut le lire.
+ * Invitation à répondre (2026-12-09) : canInvite, lastInvite ; POST …/question/invite → QuestionInviteResult.
  */
 
 export interface QuestionVoter {
@@ -65,8 +66,24 @@ export interface QuestionView {
   canVote: boolean;
   canDecide: boolean;
   canEditOptions: boolean;
+  /** Inviter les membres à répondre (2026-12-09) : qui peut modifier la question, question ouverte, hors copie de séance */
+  canInvite: boolean;
+  /** Dernière invitation (notification + mail) : qui, quand */
+  lastInvite: { by: QuestionVoter | null; at: string } | null;
   /** Copie verrouillée d'une séance */
   locked: boolean;
+}
+
+/** Corps de POST …/question/invite (2026-12-18) : channel 'in_app' = notification seule (défaut), 'all' = notification
+ *  + mail selon la préférence de chacun ; remind = relance des seuls membres qui n'ont pas encore voté */
+export interface QuestionInviteRequest {
+  channel?: 'all' | 'in_app';
+  remind?: boolean;
+}
+
+/** Réponse de POST …/question/invite : nombre de membres prévenus (0 en relance = tous ont répondu) */
+export interface QuestionInviteResult {
+  invited: number;
 }
 
 /** Corps de PUT …/question/outcome */

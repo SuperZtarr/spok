@@ -2,6 +2,10 @@
  * Création de notifications en base + envoi d'emails transactionnels (Resend) : invitations,
  * mentions, contributions. sendInvitationEmail no-op sans RESEND_API_KEY. Les textes (titre, message, noms)
  * contiennent des saisies utilisateur : toujours les échapper (escapeHtml) avant insertion dans le HTML.
+ * emailActionLabel (2026-12-09, invitation à répondre à une question) : ajoute au mail un bouton vers link (SITE_URL + link).
+ * email: false (2026-12-18, invitation à répondre « Notification seule ») : notification sans mail, quelle que soit la
+ * préférence du destinataire — l'expéditeur ne peut que retirer le mail, jamais l'imposer à qui a choisi « App seule ».
+ * Types et canaux par défaut : registre @spok/shared NOTIFICATION_TYPE_REGISTRY.
  */
 import type { PrismaClient, NotificationType } from '@spok/database';
 import { DEFAULT_NOTIFICATION_PREFERENCES } from '@spok/shared';
@@ -18,7 +22,13 @@ interface CreateNotificationInput {
   message?: string;
   link?: string;
   metadata?: Record<string, unknown>;
+  /** Libellé d'un bouton du mail qui ouvre link (chemin relatif, préfixé par SITE_URL) ; absent = mail sans bouton */
+  emailActionLabel?: string;
+  /** false = notification sans mail (choix de l'expéditeur) ; absent = mail selon la préférence du destinataire */
+  email?: boolean;
 }
+
+const siteUrl = () => process.env.SITE_URL || 'https://spok.space';
 
 /**
  * Get user's notification preference for a given type.
@@ -38,8 +48,14 @@ async function sendNotificationEmail(
   email: string,
   title: string,
   message?: string,
+  action?: { label: string; link: string },
 ): Promise<void> {
   if (!process.env.RESEND_API_KEY) return;
+  const button = action && action.link.startsWith('/')
+    ? `<div style="text-align: center; margin: 24px 0 8px;">
+        <a href="${escapeHtml(siteUrl() + action.link)}" style="display: inline-block; padding: 12px 32px; background: #6366f1; color: #ffffff; text-decoration: none; border-radius: 6px; font-size: 14px; font-weight: 600;">${escapeHtml(action.label)}</a>
+      </div>`
+    : '';
   try {
     await resend.emails.send({
       from: 'SPOK <notifications@spok.space>',
@@ -48,6 +64,7 @@ async function sendNotificationEmail(
       html: wrapEmailTemplate(`
         <h2 style="margin: 0 0 12px; color: #18181b; font-size: 18px;">${escapeHtml(title)}</h2>
         ${message ? `<p style="margin: 0; color: #52525b; font-size: 14px; line-height: 1.6;">${escapeHtml(message)}</p>` : ''}
+        ${button}
       `),
     });
   } catch (err) {
@@ -76,8 +93,7 @@ export async function sendInvitationEmail(opts: {
 }): Promise<void> {
   if (!process.env.RESEND_API_KEY) return;
 
-  const siteUrl = process.env.SITE_URL || 'https://spok.space';
-  const acceptUrl = `${siteUrl}/invitation?token=${encodeURIComponent(opts.token)}`;
+  const acceptUrl = `${siteUrl()}/invitation?token=${encodeURIComponent(opts.token)}`;
   const inviterName = escapeHtml(opts.inviterName);
   const targetName = escapeHtml(opts.targetName);
 
@@ -151,8 +167,9 @@ export async function createNotification(
     });
 
     // Send email if preference is 'all'
-    if (pref === 'all') {
-      await sendNotificationEmail(user.email, input.title, input.message);
+    if (pref === 'all' && input.email !== false) {
+      await sendNotificationEmail(user.email, input.title, input.message,
+        input.emailActionLabel && input.link ? { label: input.emailActionLabel, link: input.link } : undefined);
     }
   } catch (err) {
     console.error('[notification] Failed to create notification:', err);
