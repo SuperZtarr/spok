@@ -1,6 +1,6 @@
 /* Tests des règles de glisser-déposer de la préparation côté client (miroir de l'API PUT /agenda/order). */
 import { describe, it, expect } from 'vitest'
-import { canDragRow, reorderIds } from './agendaOrder'
+import { canDragRow, moveBlock, reorderIds } from './agendaOrder'
 
 const row = (id: string, presenter: string) => ({ id, presenter: { id: presenter, name: presenter } }) as any
 const agenda = [row('a', 'other'), row('b', 'me'), row('c', 'other'), row('d', 'me'), row('e', 'me')]
@@ -24,5 +24,20 @@ describe('agendaOrder', () => {
   })
   it('lâché sur place : rien', () => {
     expect(reorderIds(agenda, 'b', 'b', 'me', true)).toBeNull()
+  })
+})
+
+describe('moveBlock', () => {
+  const ids = ['a', 'a1', 'a2', 'x', 'b', 'b1']
+  it('une grappe entière passe après ou avant un autre bloc', () => {
+    expect(moveBlock(ids, ['a', 'a1', 'a2'], ['b', 'b1'], true)).toEqual(['x', 'b', 'b1', 'a', 'a1', 'a2'])
+    expect(moveBlock(ids, ['b', 'b1'], ['a', 'a1', 'a2'], true)).toEqual(['b', 'b1', 'a', 'a1', 'a2', 'x'])
+  })
+  it('un élément seul passe au-dessus d\'une grappe, jamais dedans', () => {
+    expect(moveBlock(ids, ['x'], ['a', 'a1', 'a2'], true)).toEqual(['x', 'a', 'a1', 'a2', 'b', 'b1'])
+  })
+  it('animateur seulement ; sur lui-même : rien', () => {
+    expect(moveBlock(ids, ['x'], ['b', 'b1'], false)).toBeNull()
+    expect(moveBlock(ids, ['a', 'a1', 'a2'], ['a', 'a1', 'a2'], true)).toBeNull()
   })
 })

@@ -5,7 +5,8 @@
    Annonces : live-regie (élément preparation), live-participant-view (élément participant). Refonte de la diffusion
    (2026-12-19) : élément mode (annonce sans date live-diffusion-mode), element (contenu de la carte choisie) ; les
    éléments apercu et reserve, et leurs annonces, sont retirés avec ces zones. États et couleurs lus dans PART_STATES,
-   LIVE_MODES et liveStyles.ts. */
+   LIVE_MODES et liveStyles.ts. Cartes par grappe, filtre et séparation réglable (2026-12-19) : éléments preparation
+   (annonce sans date live-regie-groups), filtre, separation. */
 import type { HelpEntry } from '../../help/types';
 import { elementTourSteps, helpFromElements, type HelpElements } from '../../help/elements';
 import { LIVE_LABELS, LIVE_MODES } from '../../components/live/liveLabels';
@@ -52,19 +53,36 @@ const elements: HelpElements = {
   preparation: {
     title: 'La préparation en cartes',
     short: 'Chaque élément à projeter, en grand.',
-    text: `Chaque ligne de la préparation est une carte : ses images (la première en grand, toutes en miniatures s'il y en a plusieurs), titre (↳ pour un sous-élément), espace d'origine, présentateur, heure de présentation. En ${DIFFUSED_STYLE.colorName} avec une coche : déjà présentée, ou image déjà diffusée ; en ${ON_SCREEN_STYLE.colorName} : à l'écran en ce moment. Cliquer sur une carte montre son contenu à droite, sans rien envoyer à l'écran. « ${LIVE_LABELS.project} » la met à l'écran selon le mode ; × la retire, la poignée la déplace (l'animateur toutes, un présentateur les siennes). « Ajouter des éléments » complète la préparation.`,
+    text: `Les cartes sont rangées par grappe, dans l'ordre de la préparation : un élément sert de titre à ses sous-éléments, avec le nombre déjà présentés ; la flèche replie la grappe. Les autres sont sous « Éléments seuls ». Une grappe « (suite) » reprend après un élément projeté au milieu. Sur une carte : l'image entière, le titre, et le nombre d'images diffusées (2/6) s'il y en a plusieurs. En ${DIFFUSED_STYLE.colorName} avec une coche : déjà diffusé ; en ${ON_SCREEN_STYLE.colorName} : à l'écran en ce moment. Cliquer sur une carte ou sur le titre d'une grappe montre son contenu à droite, sans rien envoyer à l'écran. « ${LIVE_LABELS.project} » la met à l'écran selon le mode. La poignée ⋮⋮ déplace une carte dans sa grappe (un présentateur : les siennes), ou toute la grappe depuis son titre (animateur). « Ajouter des éléments » complète la préparation.`,
     side: 'right',
     changes: [{
+      id: 'live-regie-groups',
+      kind: 'evolution',
+      text: 'Régie d\'une séance : les cartes sont rangées par grappe, que l\'on replie ou déplace en bloc ; « À présenter » ne montre que ce qui reste ; la séparation avec le panneau de droite se règle à la souris.',
+      date: '2026-12-19',
+    }, {
       id: 'live-regie',
       kind: 'new',
       text: 'Séances : la régie pilote la séance en plein écran — la préparation en grandes cartes, « Suivant » pour projeter la ligne d\'après, et ce que voit la salle à côté. Elle s\'ouvre depuis le bandeau de la séance ou la pastille « En direct ».',
       date: '2026-12-14',
     }],
   },
+  filtre: {
+    title: 'Tout ou À présenter',
+    short: 'N\'afficher que ce qui reste à présenter.',
+    text: `« À présenter » masque les cartes déjà présentées, sauf celle à l'écran. L'ordre et « ${LIVE_LABELS.next} » ne changent pas ; « Tout » les remontre.`,
+    side: 'bottom',
+  },
+  separation: {
+    title: 'Séparation réglable',
+    short: 'Plus de place aux cartes, ou au contenu à diffuser.',
+    text: 'Glissez la barre entre les cartes et le panneau de droite (ou flèches gauche et droite au clavier) ; les images du panneau grandissent avec lui. Double-clic : largeur d\'origine. Votre réglage est mémorisé dans ce navigateur. Sur un petit écran, le panneau est sous les cartes.',
+    side: 'left',
+  },
   element: {
     title: 'Contenu de la carte',
     short: 'Tout ce qu\'elle contient, et ce qui en est diffusé.',
-    text: `« ${LIVE_LABELS.element} » montre la description et tous les contenus de la carte choisie, pour vous seul. Sous chacun, son état et un bouton. « ${PART_STATES.onScreen.label} » (${ON_SCREEN_STYLE.colorName}) et « ${PART_STATES.diffused.label} » (${DIFFUSED_STYLE.colorName}) : la salle l'a vu ; le bouton le retire de l'écran et de l'espace de la séance. « ${PART_STATES.hidden.label} » : « Diffuser » le montre aussitôt à tous, et met l'élément à l'écran s'il n'y est pas. En mode « ${LIVE_MODES.OPEN.label} », « ${PART_STATES.planned.label} » : partira avec l'élément ; « ${PART_STATES.withheld.label} » : ne partira pas. Quand vous en diffusez plusieurs l'un après l'autre, le dernier s'affiche au-dessus. « ${LIVE_LABELS.diffuseAll} » envoie tout ce qui reste. Seuls l'auteur de la ligne et l'animateur voient ce contenu.`,
+    text: `« ${LIVE_LABELS.element} » montre la description et tous les contenus de la carte choisie, pour vous seul, avec son espace d'origine, son présentateur et son heure de présentation ; « Retirer de la préparation » l'enlève de la liste. Sous chacun, son état et un bouton. « ${PART_STATES.onScreen.label} » (${ON_SCREEN_STYLE.colorName}) et « ${PART_STATES.diffused.label} » (${DIFFUSED_STYLE.colorName}) : la salle l'a vu ; le bouton le retire de l'écran et de l'espace de la séance. « ${PART_STATES.hidden.label} » : « Diffuser » le montre aussitôt à tous, et met l'élément à l'écran s'il n'y est pas. En mode « ${LIVE_MODES.OPEN.label} », « ${PART_STATES.planned.label} » : partira avec l'élément ; « ${PART_STATES.withheld.label} » : ne partira pas. Quand vous en diffusez plusieurs l'un après l'autre, le dernier s'affiche au-dessus. « ${LIVE_LABELS.diffuseAll} » envoie tout ce qui reste. Seuls l'auteur de la ligne et l'animateur voient ce contenu.`,
     side: 'left',
   },
   ecran: {

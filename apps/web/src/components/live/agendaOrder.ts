@@ -4,7 +4,9 @@
  * - canDragRow : l'animateur glisse toutes les lignes, un présentateur seulement les siennes, un participant aucune ;
  * - reorderIds : nouvel ordre complet après avoir lâché la ligne activeId sur overId, ou null si le geste est interdit
  *   ou sans effet. L'animateur déplace librement (arrayMove) ; un présentateur ne fait que permuter SES lignes entre
- *   leurs places — les lignes des autres ne bougent pas (l'API refuserait sinon).
+ *   leurs places — les lignes des autres ne bougent pas (l'API refuserait sinon) ;
+ * - moveBlock (2026-12-19, régie) : plusieurs lignes ensemble (une grappe, ou une carte seule) avant ou après un autre
+ *   bloc, selon le sens du geste ; animateur seulement.
  */
 import type { LiveAgendaItem } from '@spok/shared';
 
@@ -35,4 +37,13 @@ export function reorderIds(agenda: Row[], activeId: string, overId: string, user
   const next = [...ids];
   slots.forEach((slot, k) => { next[slot] = reordered[k]; });
   return next;
+}
+
+export function moveBlock(ids: string[], moving: string[], target: string[], isHost: boolean): string[] | null {
+  if (!isHost || !target.length || target.some((id) => moving.includes(id))) return null;
+  const rest = ids.filter((id) => !moving.includes(id));
+  const down = ids.indexOf(moving[0]) < ids.indexOf(target[0]);
+  const at = down ? rest.indexOf(target[target.length - 1]) + 1 : rest.indexOf(target[0]);
+  const next = [...rest.slice(0, at), ...moving, ...rest.slice(at)];
+  return next.every((id, i) => id === ids[i]) ? null : next;
 }

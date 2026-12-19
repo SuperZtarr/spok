@@ -9,8 +9,10 @@
  *   Démarrer / Terminer (animateur, avec confirmation pour Terminer), retour à l'espace de la séance.
  *   Suivant (nextRowId, agendaProgress.ts) : en Ouvert, projette la prochaine ligne non présentée ; en Confidentiel,
  *   choisit la carte suivante sans rien montrer.
- * - Centre : la préparation en grandes cartes (AgendaPanel layout="cards") — projeter, ordonner, ajouter. Un clic sur une
- *   carte la choisit, projeter une carte aussi.
+ * - Centre : la préparation en cartes rangées par grappe (AgendaPanel layout="cards", AgendaCards) — projeter, ordonner,
+ *   ajouter. Un clic sur une carte la choisit, projeter une carte aussi.
+ * - Séparation réglable entre les deux (RegieSplitter, largeur mémorisée — 2026-12-19). Petit écran : colonne sous les
+ *   cartes, moitié de la hauteur au plus (sinon une carte choisie cachait la liste).
  * - Colonne de droite : « Élément » = tout ce que contient la carte choisie et ce qui en est diffusé (AgendaRowContents ;
  *   contenu source réservé à l'auteur de la ligne et à l'animateur, un message sinon) ; « À l'écran » = ce que voit la
  *   salle (LiveCurrentContent sur asParticipantView) ; « Rechercher » (PresenterPanel) = projeter un élément hors
@@ -20,7 +22,7 @@
  * le cache (useLiveSession sans stream).
  * Participant (pas de rôle) : la page le renvoie à la vue participant. Libellés : liveLabels.ts.
  */
-import { useEffect, useState } from 'react';
+import { useEffect, useState, type CSSProperties } from 'react';
 import { createPortal } from 'react-dom';
 import { Link, Navigate, useParams } from 'react-router-dom';
 import { ArrowLeft, SkipForward, Tv } from 'lucide-react';
@@ -29,6 +31,7 @@ import { useActiveLiveSessionStore } from '../stores/activeLiveSession';
 import { AgendaPanel } from '../components/live/AgendaPanel';
 import { LiveCurrentContent } from '../components/live/LiveCurrentContent';
 import { DiffusionModeSwitch } from '../components/live/DiffusionModeSwitch';
+import { RegieSplitter, useSideWidth } from '../components/live/RegieSplitter';
 import { PresenterPanel } from '../components/live/PresenterPanel';
 import { AgendaRowContents } from '../components/live/AgendaRowContents';
 import { useAuthStore } from '../stores/auth';
@@ -49,6 +52,7 @@ export function LiveRegiePage() {
   const live = useLiveSession(spaceId);
   const state = live.state;
   const [side, setSide] = useState<Side>('element');
+  const [sideWidth, setSideWidth] = useSideWidth();
   const userId = useAuthStore((s) => s.user?.id) ?? '';
   // Carte choisie (son contenu dans l'onglet Élément) ; pour un élément projeté par la recherche, sa ligne arrive par le
   // flux : la carte est retrouvée par sa copie
@@ -99,14 +103,14 @@ export function LiveRegiePage() {
         <span className="truncate text-lg font-medium">{state.spaceName}</span>
         <span className={`text-xs ${statusStyle.text}`}>{statusStyle.label}</span>
         <DiffusionModeSwitch mode={mode} disabled={!isHost || status === 'ENDED'} onChange={(m) => run(() => live.setMode(m))} />
-        <span className="hidden truncate text-xs text-muted-foreground lg:inline">{LIVE_MODES[mode].hint}</span>
-        <span className="flex-1" />
+        {/* Prend la place restante et se coupe, sans jamais pousser les boutons à la ligne */}
+        <span className="min-w-0 flex-1 basis-0 truncate text-xs text-muted-foreground" title={LIVE_MODES[mode].hint}><span className="hidden lg:inline">{LIVE_MODES[mode].hint}</span></span>
         {error && <span className="text-xs text-red-600">{error}</span>}
         {isLive && (
           <button type="button" data-help-zone="live-regie:suivant" className={LIVE_ACTION_CLASS} disabled={!next}
             title={!next ? 'Rien d\'autre à présenter' : mode === 'OPEN' ? `Projeter « ${next.title} »` : `Choisir « ${next.title} », sans rien montrer`}
             onClick={goNext}>
-            <SkipForward className="h-3.5 w-3.5" /> {LIVE_LABELS.next}{next ? ` : ${next.title}` : ''}
+            <SkipForward className="h-3.5 w-3.5 shrink-0" /> <span className="max-w-[16rem] truncate">{LIVE_LABELS.next}{next ? ` : ${next.title}` : ''}</span>
           </button>
         )}
         <button type="button" data-help-zone="live-regie:participant" className={LIVE_PANEL_CLASS} title={LIVE_LABELS.openParticipantView}
@@ -122,7 +126,9 @@ export function LiveRegiePage() {
           <AgendaPanel state={state} live={live} layout="cards" selectedId={selected?.id ?? null}
             onSelect={(row) => select(row.id)} />
         </main>
-        <aside data-help-zone="live-regie:ecran" className="flex w-full shrink-0 flex-col border-t border-border md:w-[26rem] md:border-l md:border-t-0">
+        <RegieSplitter width={sideWidth} onChange={setSideWidth} />
+        <aside data-help-zone="live-regie:ecran" style={{ '--regie-side': `${sideWidth}px` } as CSSProperties}
+          className="flex max-h-[50%] w-full shrink-0 flex-col border-t border-border md:max-h-none md:w-[var(--regie-side)] md:max-w-[75%] md:border-t-0">
           <div className="flex items-center gap-1 border-b border-border px-2 py-1">
             <button type="button" data-help-zone="live-regie:element" className={tabBtn('element')} onClick={() => setSide('element')}>{LIVE_LABELS.element}</button>
             <button type="button" className={tabBtn('screen')} onClick={() => setSide('screen')}>{LIVE_LABELS.onScreen}</button>
@@ -133,9 +139,10 @@ export function LiveRegiePage() {
               !selected
                 ? <p className="text-sm text-muted-foreground">Cliquez sur une carte pour voir ce qu'elle contient. Rien n'est envoyé à l'écran.</p>
                 : !canSee(selected)
-                  ? <p className="text-sm text-muted-foreground">« {selected.title} » est une ligne d'un autre présentateur : seuls son auteur et l'animateur voient son contenu.</p>
+                  ? <p className="text-sm text-muted-foreground">« {selected.title} » est une ligne de {selected.presenter.name} : seuls son auteur et l'animateur voient son contenu.</p>
                   : <AgendaRowContents key={selected.id} sessionId={state.session.id} row={selected} mode={mode} onScreen={selected.id === projectedId}
                       isLive={isLive} readOnly={status === 'ENDED'} onDisplay={() => run(() => live.displayAgenda(selected.id))}
+                      onRemove={() => run(() => live.removeFromAgenda(selected.id))}
                       onParts={(parts, diffuse) => run(() => live.setParts(selected.id, parts, diffuse))} />
             ) : side === 'search' && isLive ? (
               <PresenterPanel state={state} onDisplay={async (sourceSpaceId, itemId) => { setSearchedCopyId(await live.displayItem(itemId, sourceSpaceId)); setSide('element'); }} />

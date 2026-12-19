@@ -4,6 +4,8 @@
  * Regarder n'envoie rien à l'écran. Chaque composant (description, puis chaque contenu) montre son état et UN bouton
  * (partState.ts) ; images dans leurs vraies couleurs, jamais estompées (demande Thomas : les reconnaître).
  * « Tout diffuser » : tout ce qui ne l'est pas encore, en une fois. « Projeter » suit le mode (titre seul / tout sauf gardé).
+ * En tête (2026-12-19, cartes allégées) : espace d'origine, présentateur, heure de présentation, « Retirer de la
+ * préparation » (onRemove ; jamais la copie déjà présentée). Images plus grandes quand la colonne est élargie (RegieSplitter).
  * Données : GET …/agenda/:agendaId/source, réservé à l'auteur de la ligne et à l'animateur — l'appelant ne rend ce
  * composant que pour eux. L'état des composants vient de la ligne (row), tenue à jour par le flux de la séance.
  * Props : sessionId, row, mode, onScreen (la carte est à l'écran), isLive, onDisplay (Projeter), onParts (diffuser /
@@ -11,14 +13,14 @@
  */
 import { useState } from 'react';
 import { useQuery } from '@tanstack/react-query';
-import { Check, Play } from 'lucide-react';
+import { Check, Play, X } from 'lucide-react';
 import { DESCRIPTION_PART, sourceParts, type LiveAgendaItem, type LiveDiffusionMode } from '@spok/shared';
 import { liveSessionsApi } from '../../lib/api';
 import { safeHref, sanitizeHtml } from '../../lib/sanitizeHtml';
 import { contentLabel, contentThumb } from './sourceContent';
 import { PART_STATES, canDiffuse, partAction, partState } from './partState';
 import { LIVE_ACTION_CLASS, LIVE_PANEL_CLASS } from './liveStyles';
-import { LIVE_LABELS, LIVE_MODES } from './liveLabels';
+import { LIVE_LABELS, LIVE_MODES, presentedAtLabel } from './liveLabels';
 
 interface Props {
   sessionId: string;
@@ -28,10 +30,11 @@ interface Props {
   isLive: boolean;
   readOnly: boolean;
   onDisplay: () => Promise<unknown>;
+  onRemove: () => Promise<unknown>;
   onParts: (parts: string[], diffuse: boolean) => Promise<unknown>;
 }
 
-export function AgendaRowContents({ sessionId, row, mode, onScreen, isLive, readOnly, onDisplay, onParts }: Props) {
+export function AgendaRowContents({ sessionId, row, mode, onScreen, isLive, readOnly, onDisplay, onRemove, onParts }: Props) {
   const { data: source, isLoading, error } = useQuery({
     queryKey: ['live-agenda-source', sessionId, row.id],
     queryFn: () => liveSessionsApi.agendaSource(sessionId, row.id),
@@ -65,7 +68,12 @@ export function AgendaRowContents({ sessionId, row, mode, onScreen, isLive, read
 
   return (
     <div data-testid="agenda-row-contents" className="space-y-3">
-      <p className="font-semibold">{row.title}</p>
+      <div>
+        <p className="font-semibold">{row.title}</p>
+        <p className="text-xs text-muted-foreground">
+          {row.sourceSpaceName ?? 'Espace indisponible'} · {row.presenter.name}{row.presentedAt && ` · ${presentedAtLabel(row.presentedAt)}`}
+        </p>
+      </div>
       {!readOnly && (
         <div className="flex flex-wrap gap-2">
           {isLive && (
@@ -78,6 +86,9 @@ export function AgendaRowContents({ sessionId, row, mode, onScreen, isLive, read
               {LIVE_LABELS.diffuseAll}
             </button>
           )}
+          <button type="button" className={LIVE_PANEL_CLASS} disabled={busy} onClick={() => send(onRemove)}>
+            <X className="h-3 w-3" /> Retirer de la préparation
+          </button>
         </div>
       )}
       {isLoading && <p className="text-sm text-muted-foreground">Chargement…</p>}
@@ -95,7 +106,7 @@ export function AgendaRowContents({ sessionId, row, mode, onScreen, isLive, read
         const label = contentLabel(c);
         const body = (
           <>
-            {thumb && <img src={thumb} alt={label ?? ''} loading="lazy" className="max-h-72 w-full object-contain" />}
+            {thumb && <img src={thumb} alt={label ?? ''} loading="lazy" className="max-h-[60vh] w-full object-contain" />}
             {(!thumb || c.name) && <span className="block truncate px-2 py-1 text-xs" title={label ?? ''}>{label}</span>}
           </>
         );

@@ -9,12 +9,13 @@
  * participant n'a pas de poignée. Ordre affiché aussitôt (optimiste), puis celui renvoyé par l'API (diffusé à tous).
  * Tout le monde, séance non terminée : Retirer (sa ligne ; l'animateur, toutes). Les participants n'ont pas Afficher.
  * compact = version resserrée pour la fenêtre en direct. readOnly (2026-12-13, vue participant LiveParticipantPage) :
- * la liste seule, sans aucune action. layout="cards" (2026-12-13, régie LiveRegiePage) : grandes cartes en grille
- * (AgendaCard), mêmes droits et mêmes actions ; selectedId / onSelect : carte choisie, dont la régie montre le contenu (projeter une carte la choisit aussi) ; la carte à l'écran est cerclée d'orange (projectedRowId, agendaProgress.ts).
+ * la liste seule, sans aucune action. layout="cards" (2026-12-13, régie LiveRegiePage) : cartes rangées par grappe
+ * (AgendaCards, 2026-12-19), mêmes droits ; selectedId / onSelect : carte choisie, dont la régie montre le contenu
+ * (projeter une carte la choisit aussi) et permet le retrait ; la carte à l'écran est en orange (projectedRowId).
  * « Ajouter des éléments » (tout membre de la séance, séance non terminée, aussi quand la préparation est vide —
  * demande Thomas 2026-11-04) : AddAgendaItemsDialog ; infobulle dans live-window.help.ts (hints). Bouton bleu de la
  * famille « ajout » (ACTION_BUTTON_CLASS.add, constants/actionColors.ts — 2026-12-04).
- * Phrase d'explication en tête (hors compact) : hints.agenda de live-session.help.ts (l'explication du bouton
+ * Phrase d'explication en tête (hors compact et hors régie, dont l'aide est derrière son « ? ») : hints.agenda de live-session.help.ts (l'explication du bouton
  * « Préparation » du bandeau est ici, pas en infobulle — décision Thomas 2026-10-28).
  * Les lignes sont des liens vers les sources : rien n'est copié avant « Afficher ».
  * Indentation (demande Thomas 2026-12-05) : retrait selon row.depth (ancêtres présents dans la préparation, calculé
@@ -26,7 +27,7 @@
 import { useState } from 'react';
 import { Check, GripVertical, ListPlus, Play, X } from 'lucide-react';
 import { DndContext, PointerSensor, KeyboardSensor, closestCenter, useSensor, useSensors, type DragEndEvent } from '@dnd-kit/core';
-import { SortableContext, useSortable, verticalListSortingStrategy, rectSortingStrategy, sortableKeyboardCoordinates } from '@dnd-kit/sortable';
+import { SortableContext, useSortable, verticalListSortingStrategy, sortableKeyboardCoordinates } from '@dnd-kit/sortable';
 import { CSS } from '@dnd-kit/utilities';
 import type { LiveAgendaItem, LiveSessionState } from '@spok/shared';
 import { useAuthStore } from '../../stores/auth';
@@ -38,15 +39,13 @@ import { AddAgendaItemsDialog } from './AddAgendaItemsDialog';
 import { ACTION_BUTTON_CLASS } from '../../constants/actionColors';
 import { canDragRow, reorderIds } from './agendaOrder';
 import { DIFFUSED_STYLE } from './liveStyles';
-import { LIVE_MODES } from './liveLabels';
-import { AgendaCard } from './AgendaCard';
+import { LIVE_MODES, presentedAtLabel } from './liveLabels';
+import { AgendaCards } from './AgendaCards';
 import { projectedRowId } from './agendaProgress';
 
 /** Retrait par niveau (px), plafonné pour garder la place des titres dans la fenêtre en direct. */
 const INDENT_PX = 14;
 const MAX_INDENT_LEVEL = 6;
-
-const time = (iso: string) => new Date(iso).toLocaleTimeString('fr-FR', { hour: '2-digit', minute: '2-digit' });
 
 interface Props {
   state: LiveSessionState; live: LiveSessionHandle; compact?: boolean; readOnly?: boolean; layout?: 'list' | 'cards';
@@ -85,12 +84,13 @@ export function AgendaPanel({ state, live, compact, readOnly = false, layout = '
     try { await fn(); } catch (e) { setError(e instanceof Error ? e.message : 'Action impossible'); }
   };
 
-  const onDragEnd = ({ active, over }: DragEndEvent) => {
-    if (!over) return;
-    const ids = reorderIds(agenda, String(active.id), String(over.id), userId, isHost);
-    if (!ids) return;
+  const reorder = (ids: string[]) => {
     setPendingOrder(ids);
     run(() => live.reorderAgenda(ids)).finally(() => setPendingOrder(null));
+  };
+  const onDragEnd = ({ active, over }: DragEndEvent) => {
+    const ids = over && reorderIds(agenda, String(active.id), String(over.id), userId, isHost);
+    if (ids) reorder(ids);
   };
 
   const addButton = canAdd && (
@@ -117,51 +117,36 @@ export function AgendaPanel({ state, live, compact, readOnly = false, layout = '
 
   return (
     <div className={compact ? 'p-2' : 'p-3'}>
-      {!compact && <p className="text-xs text-muted-foreground mb-1">{pageHint('live-session', 'agenda')}</p>}
-      {addButton && <div className="mb-1">{addButton}</div>}
+      {!compact && !cards && <p className="text-xs text-muted-foreground mb-1">{pageHint('live-session', 'agenda')}</p>}
+      {addButton && !cards && <div className="mb-1">{addButton}</div>}
       {error && <p className="text-xs text-red-600 mb-1">{error}</p>}
-      <DndContext sensors={sensors} collisionDetection={closestCenter} onDragEnd={onDragEnd}>
-        <SortableContext items={agenda.map((a) => a.id)} strategy={cards ? rectSortingStrategy : verticalListSortingStrategy}>
-          {cards ? (
-            <ol className="grid grid-cols-[repeat(auto-fill,minmax(13rem,1fr))] gap-3">
+      {cards ? (
+        <AgendaCards toolbar={addButton} agenda={agenda} projectedId={projectedId} selectedId={selectedId} onSelect={onSelect} userId={userId} isHost={isHost}
+          canReorder={canReorder} canDisplay={canDisplay} projectHint={projectHint} onReorder={reorder}
+          onDisplay={(a) => { onSelect?.(a); run(() => live.displayAgenda(a.id)); }} />
+      ) : (
+        <DndContext sensors={sensors} collisionDetection={closestCenter} onDragEnd={onDragEnd}>
+          <SortableContext items={agenda.map((a) => a.id)} strategy={verticalListSortingStrategy}>
+            <ol className={`divide-y divide-border text-sm overflow-auto ${compact ? 'max-h-full' : 'max-h-96'}`}>
               {agenda.map((a, i) => (
-                <AgendaCard
+                <AgendaRow
                   key={a.id}
                   row={a}
                   index={i}
-                  projected={a.id === projectedId}
-                  selected={a.id === selectedId}
-                  onSelect={onSelect && (() => onSelect(a))}
+                  compact={compact}
+                  anyThumbnail={anyThumbnail}
                   projectHint={projectHint}
                   draggable={canReorder && canDragRow(a, userId, isHost)}
                   canRemove={canAdd && (isHost || a.presenter.id === userId)}
                   canDisplay={canDisplay}
                   onRemove={() => run(() => live.removeFromAgenda(a.id))}
-                  onDisplay={() => { onSelect?.(a); run(() => live.displayAgenda(a.id)); }}
+                  onDisplay={() => run(() => live.displayAgenda(a.id))}
                 />
               ))}
             </ol>
-          ) : (
-          <ol className={`divide-y divide-border text-sm overflow-auto ${compact ? 'max-h-full' : 'max-h-96'}`}>
-            {agenda.map((a, i) => (
-              <AgendaRow
-                key={a.id}
-                row={a}
-                index={i}
-                compact={compact}
-                anyThumbnail={anyThumbnail}
-                projectHint={projectHint}
-                draggable={canReorder && canDragRow(a, userId, isHost)}
-                canRemove={canAdd && (isHost || a.presenter.id === userId)}
-                canDisplay={canDisplay}
-                onRemove={() => run(() => live.removeFromAgenda(a.id))}
-                onDisplay={() => run(() => live.displayAgenda(a.id))}
-              />
-            ))}
-          </ol>
-          )}
-        </SortableContext>
-      </DndContext>
+          </SortableContext>
+        </DndContext>
+      )}
     </div>
   );
 }
@@ -205,7 +190,7 @@ function AgendaRow({ row: a, index, compact, anyThumbnail, projectHint, draggabl
         <span className="block truncate font-medium">{a.title}</span>
         <span className="block truncate text-xs text-muted-foreground">
           {a.sourceSpaceName ?? 'Espace indisponible'} · {a.presenter.name}
-          {a.presentedAt && <span className={DIFFUSED_STYLE.text}> · <Check className="inline h-3 w-3" aria-hidden /> présenté à {time(a.presentedAt)}</span>}
+          {a.presentedAt && <span className={DIFFUSED_STYLE.text}> · <Check className="inline h-3 w-3" aria-hidden /> {presentedAtLabel(a.presentedAt)}</span>}
         </span>
       </span>
       {canRemove && (

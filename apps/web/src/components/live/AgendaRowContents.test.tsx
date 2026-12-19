@@ -13,14 +13,15 @@ vi.mock('../../lib/api', () => ({
   })) },
 }));
 
-const row = (extra: Partial<LiveAgendaItem> = {}) => ({ id: 'r', title: 'Le donjon', diffusedParts: [], withheldParts: [], ...extra }) as unknown as LiveAgendaItem;
+const row = (extra: Partial<LiveAgendaItem> = {}) => ({ id: 'r', title: 'Le donjon', presenter: { id: 'u', name: 'U' }, sourceSpaceName: 'Espace', presentedAt: null, diffusedParts: [], withheldParts: [], ...extra }) as unknown as LiveAgendaItem;
 const onParts = vi.fn(async () => {});
 const onDisplay = vi.fn(async () => {});
+const onRemove = vi.fn(async () => {});
 
 async function show(props: Partial<Parameters<typeof AgendaRowContents>[0]> = {}) {
   render(
     <QueryClientProvider client={new QueryClient()}>
-      <AgendaRowContents sessionId="s" row={row()} mode="CONFIDENTIAL" onScreen={false} isLive readOnly={false} onDisplay={onDisplay} onParts={onParts} {...props} />
+      <AgendaRowContents sessionId="s" row={row()} mode="CONFIDENTIAL" onScreen={false} isLive readOnly={false} onDisplay={onDisplay} onRemove={onRemove} onParts={onParts} {...props} />
     </QueryClientProvider>,
   );
   return screen.findAllByTestId('live-part');

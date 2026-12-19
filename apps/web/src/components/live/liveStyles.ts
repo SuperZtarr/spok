@@ -51,12 +51,12 @@ export const CONFIDENTIAL_STYLE = {
  * la salle a déjà vu. frame : cadre ; badge : pastille et coche ; text : état écrit.
  */
 export const DIFFUSED_STYLE = {
-  frame: 'border-green-600', badge: 'bg-green-700 text-white', text: 'text-green-700 dark:text-green-400', colorName: 'vert',
+  frame: 'border-green-600', badge: 'bg-green-700 text-white', text: 'text-green-700 dark:text-green-400', colorName: 'vert', label: 'Déjà diffusé',
 } as const;
 
 /** À l'écran en ce moment : orange de la séance en direct (même famille que LIVE_ACTION_CLASS). */
 export const ON_SCREEN_STYLE = {
-  frame: 'border-orange-500', badge: 'bg-orange-600 text-white', text: 'text-orange-700 dark:text-orange-400', colorName: 'orange',
+  frame: 'border-orange-500', badge: 'bg-orange-600 text-white', text: 'text-orange-700 dark:text-orange-400', colorName: 'orange', label: 'À l\'écran',
 } as const;
 
 /** Mode actif de la régie (DiffusionModeSwitch) : Confidentiel en rouge clair, Ouvert en orange (la salle voit tout). */

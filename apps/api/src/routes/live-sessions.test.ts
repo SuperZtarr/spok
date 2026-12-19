@@ -519,6 +519,7 @@ describe('/live-sessions', () => {
       const res = await app.inject({ method: 'GET', url: '/live-sessions/by-space/sess-space', headers: auth() })
       const agenda = res.json().agenda
       expect(agenda.map((a: any) => a.depth)).toEqual([0, 1, 2, 0])
+      expect(agenda.map((a: any) => a.rootId)).toEqual(['r1', 'r1', 'r1', 'r4'])
       expect(agenda[1]).toMatchObject({ thumbnailUrl: 'https://cdn/c.webp', withheldParts: ['img-c'], diffusedParts: ['description'], copyItemId: null })
     })
   })

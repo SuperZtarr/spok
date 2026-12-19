@@ -14,8 +14,8 @@ export type PartState = 'onScreen' | 'diffused' | 'planned' | 'withheld' | 'hidd
 
 export const PART_STATES: Record<PartState, { label: string; frame: string; text: string; diffuse: boolean }> = {
   /** diffuse : ce que demande le bouton (true = « Diffuser », false = « Ne pas diffuser » / « Retirer ») */
-  onScreen: { label: 'À l\'écran', frame: ON_SCREEN_STYLE.frame, text: ON_SCREEN_STYLE.text, diffuse: false },
-  diffused: { label: 'Déjà diffusé', frame: DIFFUSED_STYLE.frame, text: DIFFUSED_STYLE.text, diffuse: false },
+  onScreen: { label: ON_SCREEN_STYLE.label, frame: ON_SCREEN_STYLE.frame, text: ON_SCREEN_STYLE.text, diffuse: false },
+  diffused: { label: DIFFUSED_STYLE.label, frame: DIFFUSED_STYLE.frame, text: DIFFUSED_STYLE.text, diffuse: false },
   planned: { label: 'Sera projeté', frame: 'border-border', text: 'text-foreground', diffuse: false },
   withheld: { label: 'Gardé pour vous', frame: 'border-border', text: 'text-muted-foreground', diffuse: true },
   hidden: { label: 'Pas diffusé', frame: 'border-border', text: 'text-muted-foreground', diffuse: true },

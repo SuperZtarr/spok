@@ -54,7 +54,8 @@
  *   - GET …/agenda/:agendaId/source : description et contenus de la source, pour vérifier ce que contient la carte.
  *   - inTurn : projections et diffusions d'une séance l'une après l'autre (un double clic ne copie pas deux fois).
  *   - un élément n'a qu'une ligne : l'ajouter de nouveau n'ajoute que ses sous-éléments manquants.
- * Indentation (2026-12-05) : depth de chaque ligne = ancêtres présents dans la préparation (depthIn).
+ * Indentation (2026-12-05) : depth de chaque ligne = ancêtres présents dans la préparation (ancestorsIn) ; rootId
+ * (2026-12-19) = ligne du plus haut d'entre eux, pour ranger les cartes de la régie par grappe.
  * Ne jamais envoyer de données d'espace source dans un événement : uniquement des copies. Exception maîtrisée :
  * la préparation (titres/espaces sources) n'est envoyée en entier qu'à l'animateur et aux présentateurs ;
  * les participants ne reçoivent que les lignes déjà présentées (visibleAgenda, broadcastEach), sans vignette.
@@ -211,8 +212,10 @@ async function loadAgenda(prisma: any, sessionId: string): Promise<LiveAgendaIte
   ]);
   const names = new Map<string, string>((spaces ?? []).map((sp: any) => [sp.id, sp.name]));
   const sourceById = new Map<string, SourceThumb & { parentId?: string | null }>((sources ?? []).map((it: any) => [it.id, it]));
+  const rowByItem = new Map<string, string>(rows.map((r: any) => [r.sourceItemId, r.id]));
   return rows.map((r: any) => {
     const source = sourceById.get(r.sourceItemId);
+    const ancestors = ancestorsIn(r.sourceItemId, sourceById);
     return {
       id: r.id, presenter: r.presenter, sourceItemId: r.sourceItemId, sourceSpaceId: r.sourceSpaceId,
       sourceSpaceName: names.get(r.sourceSpaceId) ?? null, title: r.title, position: r.position,
@@ -220,7 +223,7 @@ async function loadAgenda(prisma: any, sessionId: string): Promise<LiveAgendaIte
       thumbnailUrl: thumbnailOf(source),
       // Toutes les images de la source, diffusées ou non (cartes de la régie, 2026-12-15) : même visibilité que la vignette
       images: (source?.contents ?? []).filter((c) => c.id && c.url && (c.kind === 'IMAGE' || c.kind === 'DIAGRAM')).map((c) => ({ id: c.id!, url: c.url! })),
-      depth: depthIn(r.sourceItemId, sourceById),
+      depth: ancestors.length, rootId: ancestors.length ? rowByItem.get(ancestors[ancestors.length - 1])! : r.id,
       diffusedParts: Object.keys(asDiffused(r.diffusedParts)), withheldParts: r.withheldParts ?? [], copyItemId: r.copyItemId ?? null,
     };
   });
@@ -238,18 +241,16 @@ function inTurn<T>(sessionId: string, fn: () => Promise<T>): Promise<T> {
   return turn;
 }
 
-/** Indentation (2026-12-05) : nombre d'ancêtres de l'élément qui sont eux-mêmes dans la préparation, en remontant
- *  tant que le parent y figure (garde-fou contre un cycle). */
-function depthIn(itemId: string, byId: Map<string, { parentId?: string | null }>): number {
-  let depth = 0;
-  const seen = new Set([itemId]);
+/** Indentation (2026-12-05) et grappes (2026-12-19) : ancêtres de l'élément qui sont eux-mêmes dans la préparation, du
+ *  plus proche au plus haut, en remontant tant que le parent y figure (garde-fou contre un cycle). */
+function ancestorsIn(itemId: string, byId: Map<string, { parentId?: string | null }>): string[] {
+  const found: string[] = [];
   let parent = byId.get(itemId)?.parentId ?? null;
-  while (parent && byId.has(parent) && !seen.has(parent)) {
-    depth++;
-    seen.add(parent);
+  while (parent && parent !== itemId && byId.has(parent) && !found.includes(parent)) {
+    found.push(parent);
     parent = byId.get(parent)?.parentId ?? null;
   }
-  return depth;
+  return found;
 }
 
 export const liveSessionsRoutes: FastifyPluginAsync = async (fastify) => {

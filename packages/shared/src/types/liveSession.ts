@@ -70,6 +70,8 @@ export interface LiveAgendaItem {
   images: Array<{ id: string; url: string }>;
   /** Niveau dans l'arbre (2026-12-05) : nombre d'ancêtres de l'élément source eux-mêmes dans la préparation (0 = racine). */
   depth: number;
+  /** Grappe (2026-12-19) : ligne de son plus haut ancêtre présent dans la préparation ; sa propre ligne s'il n'en a pas. */
+  rootId: string;
   /** Composants déjà diffusés (présents dans la copie de la séance). Même visibilité que la vignette. */
   diffusedParts: string[];
   /** Composants gardés par l'animateur : « Projeter » en mode Ouvert ne les montre pas. Même visibilité que la vignette. */
@@ -110,9 +112,10 @@ const withoutSource = (a: LiveAgendaItem): LiveAgendaItem => ({ ...a, thumbnailU
 export function visibleAgenda(agenda: LiveAgendaItem[], viewer: LiveAgendaViewer): LiveAgendaItem[] {
   if (viewer.isHost) return agenda;
   if (viewer.hasRole) return agenda.map((a) => (a.presenter?.id === viewer.userId ? a : withoutSource(a)));
+  // rootId ramené à la ligne elle-même : son parent n'est peut-être pas encore présenté
   return agenda
     .filter((a) => a.presentedAt || (viewer.userId !== null && a.presenter?.id === viewer.userId))
-    .map(withoutSource);
+    .map((a) => ({ ...withoutSource(a), rootId: a.id }));
 }
 
 /** Item affiché dans la fenêtre en direct : la copie + ses sous-éléments déjà présentés. */

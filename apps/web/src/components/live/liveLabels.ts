@@ -57,3 +57,7 @@ export const LIVE_MODES: Record<LiveDiffusionMode, { label: string; hint: string
 export function agendaLabel(myRole: LiveSessionState['myRole'], count: number): string {
   return `${myRole === 'PARTICIPANT' ? LIVE_LABELS.agendaParticipant : LIVE_LABELS.agendaOrganize} (${count})`;
 }
+
+/** Heure de présentation d'une ligne (liste de la préparation, onglet Élément de la régie). */
+export const presentedAtLabel = (iso: string) =>
+  `présenté à ${new Date(iso).toLocaleTimeString('fr-FR', { hour: '2-digit', minute: '2-digit' })}`;
