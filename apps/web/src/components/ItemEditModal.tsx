@@ -119,7 +119,9 @@
  * Canevas en Composer dans la fiche (2026-12-10) : « Texte » et double-clic demandent le titre avant de créer
  * (titleOnDoubleClick, onCreateNote(titre)) — aucune fiche ne s'ouvre ici, un élément sans nom serait perdu.
  * Avant enregistrement dans ce type : bouton grisé + phrase openArticleUnsaved / openProcessUnsaved sous la Description.
- * Schéma (type SCHEMA, 2026-12-03) : traité comme le Process partout ici (isCanvasType, registre des types).
+ * Schéma (type SCHEMA, 2026-12-03) : traité comme le Process partout ici (isCanvasType, registre des types), avec ses propres
+ * phrases (workspaceOf). Canevas (2026-12-19) : une instance par élément (key), et son panneau « À ajouter » reçoit les éléments
+ * de SON espace (canvasItemsData), jamais allItems — liste de la page appelante, partielle ou de plusieurs espaces.
  * Type QUESTION (2026-11-08) : bloc QuestionPanel (réponses, votes, issue) au-dessus de la zone Contenus et en mode Afficher ;
  * Statut (2026-11-11) = QuestionStatusField, ses 4 statuts réservés appliqués tout de suite (issue), hors « Enregistrer ».
  * Statuts proposés aux autres types : statusesForType (Réunion et Article : leurs statuts réservés, 2026-11-19) ; au
@@ -159,7 +161,7 @@ import { printArticle } from './article/printArticle';
 import { useSpace } from '../hooks/useSpaces';
 import { sanitizeHtml } from '../lib/sanitizeHtml';
 import { itemShareUrl, itemUrl, resolveItemMode, type ItemOpenMode } from '../lib/itemOpenMode';
-import { composeButton } from '../lib/composeTargets';
+import { composeButton, workspaceOf } from '../lib/composeTargets';
 import { useArticle } from '../hooks/useArticle';
 import { ArticleComposer } from './article/ArticleComposer';
 import { ProcessView } from './views/ProcessView';
@@ -213,6 +215,9 @@ import { useInterfaceModeStore } from '../stores/interfaceMode';
 import { isFreshDraft, isItemEmpty } from '../lib/emptyNewItem';
 
 type ParentSortMode = 'tree' | 'alpha';
+
+/** Liste vide stable : une nouvelle à chaque rendu reconstruirait les nœuds du canevas */
+const NO_ITEMS: Item[] = [];
 
 /** Zone renseignée (demande Thomas 2026-11-19) : fond teinté + trait coloré à gauche ; zone vide neutre, mêmes marges
  *  pour que tout reste aligné. Zone modifiée, pas encore enregistrée (demande Thomas 2026-12-04) : orange, la couleur
@@ -1101,18 +1106,27 @@ export function ItemEditModal({
   const workSpaceId = item?.spaceId ?? spaceId;
   // Article en composition : ses blocs et leurs écritures (useArticle), chargés seulement dans ce mode
   const articleState = useArticle(composing && item?.type === 'ARTICLE' ? workSpaceId : undefined, composing && item?.type === 'ARTICLE' ? (itemId ?? undefined) : undefined);
+  // Canevas en composition : éléments de l'espace du process / schéma (même clé de cache que SpacePage)
+  const { data: canvasItemsData } = useQuery({
+    queryKey: ['items', workSpaceId, 'all', []],
+    queryFn: () => itemsApi.list(workSpaceId, { pageSize: 5000 }),
+    enabled: isOpen && composing && isCanvasType(item?.type) && !!workSpaceId,
+  });
   // Sans droit de modifier : seulement « Lire » (plus de « Fiche » en lecture seule, vocabulaire unique 2026-11-26)
   const readMode = !composing && (displayMode !== 'edit' || !canEdit);
   const formMode = !readMode && !composing;
   // Canevas d'un process dans la fiche (Lire = consultation sans grille, Composer = modifiable)
   const processCanvas = (compose: boolean) => item && isCanvasType(item.type) && itemId ? (
     <ProcessView
+      // Passer d'un canevas à l'autre repart de zéro (replis, cadrage, saisies en cours)
+      key={`canvas-${itemId}`}
       embedded
       composing={compose}
       spaceId={workSpaceId}
       processId={itemId}
       processTitle={item.title}
-      spaceItems={allItems}
+      spaceItems={canvasItemsData?.data ?? NO_ITEMS}
+      spaceItemsLoading={!canvasItemsData}
       referentiels={referentiels}
       onOpenItem={(ci) => {
         if (!ci.spaceId) return;
@@ -1264,7 +1278,7 @@ export function ItemEditModal({
       {/* Process pas encore enregistré comme tel : phrase visible (comme l'Article) ; son canevas s'ouvre ensuite par
           « Composer » du sélecteur de modes (composeTargets, 2026-11-25) */}
       {isCanvasType(type) && (!itemId || item?.type !== type) && (
-        <p className="text-xs text-muted-foreground">{itemHints?.openProcessUnsaved}</p>
+        <p className="text-xs text-muted-foreground">{itemHints?.[workspaceOf(type)?.unsavedHint ?? 'openProcessUnsaved']}</p>
       )}
       {/* Question : options, votes, issue (QuestionPanel) — seulement une fois enregistrée comme Question */}
       {type === 'QUESTION' && (itemId && item?.type === 'QUESTION'

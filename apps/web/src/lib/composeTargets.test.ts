@@ -21,6 +21,8 @@ describe('composeTargets', () => {
 
   it('pas encore enregistré dans ce type : grisé, phrase propre au type', () => {
     expect(composeButton({ ...base, formType: 'PROCESS', savedType: 'TASK' })).toMatchObject({ disabled: true, hint: 'openProcessUnsaved' });
+    expect(composeButton({ ...base, formType: 'SCHEMA', savedType: 'TASK' })).toMatchObject({ disabled: true, hint: 'openSchemaUnsaved' });
+    expect(composeButton({ ...base, formType: 'SCHEMA', savedType: 'SCHEMA' })).toMatchObject({ disabled: false, hint: 'openSchema' });
     expect(composeButton({ ...base, formType: 'ARTICLE', savedType: null })).toMatchObject({ disabled: true, hint: 'openArticleUnsaved' });
   });
 

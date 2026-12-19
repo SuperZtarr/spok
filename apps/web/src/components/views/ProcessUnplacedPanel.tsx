@@ -8,6 +8,7 @@
  * « + » la pose au centre de la vue (onAdd) — le glisser n'est jamais le seul accès. « Texte » (TrayTextButton,
  * 2026-12-10) demande d'abord le titre, puis crée l'élément dans l'espace du process, posé au centre sans fiche
  * (onAddText(titre)) ; jamais d'élément sans nom. Non glissable si !canEdit. Textes : help/process.help.ts (hints).
+ * loading : éléments de l'espace pas encore chargés (la liste vide ne dit pas « tous posés »).
  * « Texte » et « + » sont de la famille « ajout » (bleu, constants/actionColors, décision Thomas 2026-12-04).
  */
 import { Group, Plus, Rows3 } from 'lucide-react';
@@ -33,22 +34,23 @@ interface ProcessUnplacedPanelProps {
   onSearchElsewhere?: () => void;
   /** Canevas Schéma : « Définir comme conteneur » au lieu de « Définir comme couloir » */
   containers?: boolean;
+  loading?: boolean;
 }
 
-export function ProcessUnplacedPanel({ items, canEdit, onAdd, onAddText, onMakeLane, onSearchElsewhere, containers = false }: ProcessUnplacedPanelProps) {
+export function ProcessUnplacedPanel({ items, canEdit, onAdd, onAddText, onMakeLane, onSearchElsewhere, containers = false, loading = false }: ProcessUnplacedPanelProps) {
   return (
     <div className="flex flex-shrink-0" data-tour="process-unplaced" data-help-zone="process:panneau">
     <ElementTray
       items={items}
       canEdit={canEdit}
       dragType={PROCESS_DRAG_TYPE}
-      labels={{ title: 'À ajouter', empty: PH.trayEmpty ?? 'Tous les éléments de l\'espace sont posés', dragHint: PH.trayDrag }}
+      labels={{ title: 'À ajouter', empty: loading ? PH.trayLoading : PH.trayEmpty, dragHint: PH.trayDrag }}
       headerExtra={(<>
         {onSearchElsewhere && <div data-tour="process-elsewhere"><TrayElsewhereButton onClick={onSearchElsewhere} hint={PH.searchElsewhere} /></div>}
-        {onAddText && <TrayTextButton onCreate={onAddText} hint={PH.addText ?? ''} />}
+        {onAddText && <TrayTextButton onCreate={onAddText} hint={containers ? PH.schemaAddText : PH.addText} />}
       </>)}
       rowAction={(item) => (<>
-        {onAdd && <TrayRowButton onClick={() => onAdd(item.id)} hint={PH.trayAdd ?? ''} icon={Plus} label={`Poser « ${item.title || 'Sans titre'} » au centre`} family="add" />}
+        {onAdd && <TrayRowButton onClick={() => onAdd(item.id)} hint={containers ? PH.schemaTrayAdd : PH.trayAdd} icon={Plus} label={`Poser « ${item.title || 'Sans titre'} » au centre`} family="add" />}
         {onMakeLane && (containers
           ? <TrayRowButton onClick={() => onMakeLane(item.id)} hint={PH.makeContainer} icon={Group} label="Définir comme conteneur" />
           : <TrayRowButton onClick={() => onMakeLane(item.id)} hint={PH.makeLane} icon={Rows3} label="Définir comme couloir" />)}

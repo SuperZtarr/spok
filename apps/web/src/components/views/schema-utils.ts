@@ -8,6 +8,7 @@
  *   déplace. Taille : choisie (width/height) ou par défaut, agrandie pour englober les enfants ; replié = petite boîte,
  *   descendants masqués. Rend des boîtes avec position absolue (affichée) et relative au conteneur parent (xyflow).
  * - findContainerAt : conteneur le plus profond sous un point (dépôt d'une case = son nouveau parent).
+ * - freeSpotOutside : place la plus proche hors de tout conteneur (pose au centre : ne change jamais un parent).
  * - descendantsOf : sous-arbre affiché d'un conteneur (déplacé avec lui).
  * - layoutSubtree : places d'un sous-arbre posé d'un coup (élément posé avec ses descendants), empilés dans leur parent.
  * Ne gère pas les couloirs du Process (process-utils.ts) : un Schéma n'a pas de couloir.
@@ -173,6 +174,29 @@ export function findContainerAt(boxes: Map<string, SchemaBox>, point: { x: numbe
     if (!best || b.depth > best.depth) best = b;
   }
   return best?.id ?? null;
+}
+
+/**
+ * Coin haut-gauche le plus proche de `at` où une boîte de taille `size` ne touche aucun conteneur affiché : `at` s'il est
+ * libre, sinon contre un bord d'un conteneur (écart CONTAINER_PADDING). À droite du plus à droite, c'est toujours libre.
+ */
+export function freeSpotOutside(
+  boxes: Map<string, SchemaBox>, at: { x: number; y: number },
+  size: { width: number; height: number } = { width: PROCESS_NODE_WIDTH, height: PROCESS_NODE_HEIGHT },
+): { x: number; y: number } {
+  // Un conteneur de premier niveau englobe les siens
+  const obstacles = [...boxes.values()].filter((b) => b.isContainer && !b.hidden && !b.parentId);
+  const isFree = (p: { x: number; y: number }) => !obstacles.some((b) =>
+    p.x < b.absX + b.width && p.x + size.width > b.absX && p.y < b.absY + b.height && p.y + size.height > b.absY);
+  if (isFree(at)) return at;
+  const gap = CONTAINER_PADDING;
+  const distance = (p: { x: number; y: number }) => Math.hypot(p.x - at.x, p.y - at.y);
+  return obstacles.flatMap((b) => [
+    { x: b.absX + b.width + gap, y: at.y },
+    { x: b.absX - size.width - gap, y: at.y },
+    { x: at.x, y: b.absY + b.height + gap },
+    { x: at.x, y: b.absY - size.height - gap },
+  ]).filter(isFree).sort((a, b) => distance(a) - distance(b))[0] ?? at;
 }
 
 /**

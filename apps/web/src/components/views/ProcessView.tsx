@@ -52,6 +52,9 @@
  *   (placeDescendants) ; un conteneur déplacé emmène son contenu (places absolues enregistrées en un appel) ;
  *   redimensionnable ; « Définir comme conteneur » = conteneur même vide. Menu ⋯ : « Concrétiser… » (ConcretizeDialog,
  *   la case change de type sur place). Libellés (couloir / conteneur, process / schéma) : hints de process.help.ts.
+ *   Pose au centre (« + », « Texte », autre espace, « Définir comme conteneur » du panneau ; 2026-12-19) : placeAtCenter,
+ *   jamais dans un conteneur (freeSpotOutside, vue recentrée), donc sans changer le parent ; glisser et double-clic, si.
+ *   Textes propres au schéma : canvasHint.
  * « Réorganiser en processus » : violet, famille « réorganisation » de constants/actionColors (décision Thomas 2026-12-04).
  */
 import { matchesStatus, matchesType } from '../../lib/itemHighlight';
@@ -94,7 +97,8 @@ import { ProcessUnplacedPanel, PROCESS_DRAG_TYPE } from './ProcessUnplacedPanel'
 import { ConcretizeDialog } from './ConcretizeDialog';
 import { SchemaContainerNode, type SchemaContainerFlowNode } from './SchemaContainerNode';
 import {
-  computeSchemaLayout, boxesInDrawOrder, descendantsOf, findContainerAt, layoutSubtree, type SchemaBox,
+  computeSchemaLayout, boxesInDrawOrder, descendantsOf, findContainerAt, freeSpotOutside, layoutSubtree, type SchemaBox,
+  CONTAINER_DEFAULT_WIDTH, CONTAINER_DEFAULT_HEIGHT,
 } from './schema-utils';
 
 const NODE_TYPES = { process: ProcessNode, lane: ProcessLaneNode, container: SchemaContainerNode };
@@ -118,6 +122,8 @@ export interface ProcessViewProps {
   processTitle?: string;
   /** Éléments de l'espace du process (panneau « Non placés ») */
   spaceItems: Item[];
+  /** spaceItems pas encore chargés : le panneau le dit au lieu de « tous posés » */
+  spaceItemsLoading?: boolean;
   referentiels?: SpaceReferentiels;
   highlightType?: string[];
   highlightStatus?: string[];
@@ -151,7 +157,7 @@ export function ProcessView(props: ProcessViewProps) {
 }
 
 function ProcessCanvas({
-  spaceId, processId, processTitle, spaceItems, referentiels,
+  spaceId, processId, processTitle, spaceItems, spaceItemsLoading = false, referentiels,
   highlightType, highlightStatus, searchMatchIds,
   onOpenItem, onCreateNote, titleOnDoubleClick = false, onBack, onOpenProcess, composing = false, onComposingChange, embedded = false, onStartTour, pulseHelp,
 }: ProcessViewProps) {
@@ -161,10 +167,12 @@ function ProcessCanvas({
   } = useProcessCanvas(spaceId, processId);
   // Schéma : regroupement en conteneurs (sinon couloirs de Process) — tiré du registre des types par l'API
   const containers = view?.grouping === 'containers';
+  /** Texte du process, ou sa version pour un schéma */
+  const canvasHint = (process: string, schema: string) => PH[containers ? schema : process];
   // Droit de modifier le process ; le canevas ne se modifie qu'en « Composer » (sinon consultation)
   const canEditProcess = !!view?.canEditProcess;
   const canEdit = canEditProcess && composing;
-  const { screenToFlowPosition, fitView } = useReactFlow();
+  const { screenToFlowPosition, fitView, setCenter } = useReactFlow();
   // Zoom courant : la grille de points compense le zoom pour garder la même taille à l'écran
   const zoom = useStore((s) => s.transform[2]) || 1;
   const canvasRef = useRef<HTMLDivElement>(null);
@@ -554,9 +562,9 @@ function ProcessCanvas({
   /**
    * Pose d'un nouvel élément au point absolu `at` (coin haut-gauche d'une case). Process : dans le couloir sous son
    * centre. Schéma : dans le conteneur sous son centre (il en devient l'enfant, s'il est du même espace), puis ses
-   * descendants posés dedans. itemSpaceId : espace de l'élément s'il est connu (sinon celui du process).
+   * descendants posés dedans. keepParent : ne rattache à aucun conteneur (pose au centre, placeAtCenter). itemSpaceId : espace de l'élément s'il est connu (sinon celui du process).
    */
-  const placeAt = useCallback(async (itemId: string, at: { x: number; y: number }, opts: { container?: boolean; itemSpaceId?: string } = {}, confirm = false): Promise<boolean> => {
+  const placeAt = useCallback(async (itemId: string, at: { x: number; y: number }, opts: { container?: boolean; itemSpaceId?: string; keepParent?: boolean } = {}, confirm = false): Promise<boolean> => {
     if (!containers) {
       const stored = toStored(at);
       return tryPlaceNew(itemId, stored.x, stored.y, stored.laneId, confirm);
@@ -565,7 +573,7 @@ function ProcessCanvas({
     const ok = await tryPlaceNew(itemId, at.x, at.y, null, confirm, attrs, () => placeAt(itemId, at, opts, true));
     if (!ok) return false;
     const itemSpaceId = opts.itemSpaceId ?? spaceId;
-    const target = findContainerAt(schemaBoxes, { x: at.x + PROCESS_NODE_WIDTH / 2, y: at.y + PROCESS_NODE_HEIGHT / 2 });
+    const target = opts.keepParent ? null : findContainerAt(schemaBoxes, { x: at.x + PROCESS_NODE_WIDTH / 2, y: at.y + PROCESS_NODE_HEIGHT / 2 });
     const targetItem = target ? itemById.get(target) : null;
     if (target && targetItem) {
       if (targetItem.spaceId !== itemSpaceId) setNotice(PH.reparentOtherSpace);
@@ -616,9 +624,23 @@ function ProcessCanvas({
     const pos = rect ? screenToFlowPosition({ x: rect.left + rect.width / 2, y: rect.top + rect.height / 2 }) : { x: 0, y: 0 };
     return { x: pos.x - PROCESS_NODE_WIDTH / 2, y: pos.y - PROCESS_NODE_HEIGHT / 2 };
   }, [screenToFlowPosition]);
+  // Pose sans endroit désigné par l'utilisateur, autour de `at` (centre de la vue). Schéma : hors des conteneurs, pour ne
+  // pas changer le parent à son insu ; la vue suit si la place a été décalée. Parent déjà posé : l'élément s'affiche de
+  // toute façon dans ce conteneur, pas de décalage.
+  const placeAtCenter = useCallback(async (itemId: string, at: { x: number; y: number }, opts: { container?: boolean; itemSpaceId?: string } = {}) => {
+    if (!containers) return placeAt(itemId, at, opts);
+    const size = opts.container
+      ? { width: CONTAINER_DEFAULT_WIDTH, height: CONTAINER_DEFAULT_HEIGHT }
+      : { width: PROCESS_NODE_WIDTH, height: PROCESS_NODE_HEIGHT };
+    const parentId = spaceItems.find((i) => i.id === itemId)?.parentId;
+    const spot = parentId && schemaBoxes.has(parentId) ? at : freeSpotOutside(schemaBoxes, at, size);
+    const ok = await placeAt(itemId, spot, { ...opts, keepParent: true });
+    if (ok && spot !== at) void setCenter(spot.x + size.width / 2, spot.y + size.height / 2, { zoom, duration: 300 });
+    return ok;
+  }, [containers, placeAt, spaceItems, schemaBoxes, setCenter, zoom]);
   const pickElsewhere = useCallback(async (itemId: string, itemSpaceId?: string) => {
-    if (await placeAt(itemId, absoluteCenter(), { itemSpaceId })) setPickerOpen(false);
-  }, [absoluteCenter, placeAt]);
+    if (await placeAtCenter(itemId, absoluteCenter(), { itemSpaceId })) setPickerOpen(false);
+  }, [absoluteCenter, placeAtCenter]);
   // Éléments cochés dans la modale (2026-12-10) : posés autour du centre, en cascade (décalage de 24 px, 6 crans) ;
   // ceux refusés « moins visible » attendent une seule confirmation commune, puis sont posés à leur place prévue
   const pickManyElsewhere = useCallback(async (itemIds: string[], itemSpaceId: string) => {
@@ -627,7 +649,7 @@ function ProcessCanvas({
     try {
       for (const [i, id] of itemIds.entries()) {
         const k = i % 6;
-        await placeAt(id, { x: center.x + k * 24, y: center.y + k * 24 }, { itemSpaceId });
+        await placeAtCenter(id, { x: center.x + k * 24, y: center.y + k * 24 }, { itemSpaceId });
       }
     } finally {
       const pending = lessVisibleBatch.current ?? [];
@@ -637,7 +659,7 @@ function ProcessCanvas({
         setLessVisible({ retry: async () => { for (const r of pending) await r(); return true; } });
       }
     }
-  }, [absoluteCenter, placeAt]);
+  }, [absoluteCenter, placeAtCenter]);
 
   // « Texte » du panneau (titre demandé d'abord, 2026-12-10) : élément du titre tapé, posé au centre sans fiche ; les
   // créations enchaînées (moins de 10 s d'écart) sont décalées en cascade pour ne pas s'empiler (6 crans, puis le centre)
@@ -650,8 +672,8 @@ function ProcessCanvas({
     c.count = now - c.lastAt < 10_000 ? (c.count + 1) % 6 : 0;
     c.lastAt = now;
     const center = absoluteCenter();
-    await placeAt(created.id, { x: center.x + c.count * 24, y: center.y + c.count * 24 });
-  }, [onCreateNote, absoluteCenter, placeAt]);
+    await placeAtCenter(created.id, { x: center.x + c.count * 24, y: center.y + c.count * 24 });
+  }, [onCreateNote, absoluteCenter, placeAtCenter]);
 
   // « Réorganiser en processus » : seule disposition automatique, appliquée directement (décision Thomas 2026-10-21 :
   // pas de confirmation) ; remplace la disposition partagée
@@ -723,15 +745,15 @@ function ProcessCanvas({
         className="sticky top-0 z-10 px-2 py-1 border-b border-border bg-background flex-shrink-0"
         containerProps={{ id: 'view-header', 'data-compact': '600', 'data-devzone': 'contenu-barre-vue' }}
         back={{ onClick: () => onBack?.() }}
-        backHint={PH.back}
+        backHint={canvasHint('back', 'schemaBack')}
         title={processTitle && <span data-tour="process-title">{processTitle}</span>}
         modes={(
           <div className="inline-flex" data-tour="process-modes">
             <ItemModeSwitch size="sm" entries={[
               { mode: 'read', active: !composing, onClick: () => onComposingChange?.(false), hint: PH.readMode },
               ...(canEditProcess ? [
-                ...(onOpenProcess ? [{ mode: 'edit' as const, onClick: onOpenProcess, hint: PH.openProcessSheet }] : []),
-                { mode: 'compose' as const, active: composing, onClick: () => onComposingChange?.(true), hint: PH.composeMode },
+                ...(onOpenProcess ? [{ mode: 'edit' as const, onClick: onOpenProcess, hint: canvasHint('openProcessSheet', 'schemaOpenSheet') }] : []),
+                { mode: 'compose' as const, active: composing, onClick: () => onComposingChange?.(true), hint: canvasHint('composeMode', 'schemaComposeMode') },
               ] : []),
             ]} />
           </div>
@@ -767,11 +789,12 @@ function ProcessCanvas({
           <ProcessUnplacedPanel
             items={unplaced}
             canEdit={canEdit}
-            onAdd={(id) => { void placeAt(id, absoluteCenter()); }}
+            onAdd={(id) => { void placeAtCenter(id, absoluteCenter()); }}
             onAddText={onCreateNote ? quickCreate : undefined}
             // Schéma : conteneur posé au centre (vide ou avec ses descendants) ; Process : couloir
-            onMakeLane={(id) => { if (containers) void placeAt(id, absoluteCenter(), { container: true }); else makeLane(id); }}
+            onMakeLane={(id) => { if (containers) void placeAtCenter(id, absoluteCenter(), { container: true }); else makeLane(id); }}
             containers={containers}
+            loading={spaceItemsLoading}
             onSearchElsewhere={() => setPickerOpen(true)}
           />
         )}
@@ -824,7 +847,7 @@ function ProcessCanvas({
           </ReactFlow>
           {!isLoading && placed.length === 0 && lanes.length === 0 && (
             <div className="absolute inset-0 flex items-center justify-center pointer-events-none">
-              <EmptyHelp mode="process" title="Process vide" className="max-w-sm p-6 text-center" />
+              <EmptyHelp mode="process" title={containers ? 'Schéma vide' : 'Process vide'} text={containers ? PH.schemaEmpty : undefined} className="max-w-sm p-6 text-center" />
             </div>
           )}
         </div>
@@ -850,7 +873,7 @@ function ProcessCanvas({
           void p.retry().then((ok) => { if (ok) setPickerOpen(false); });
         }}
         title="Élément moins visible"
-        message={PH.lessVisible}
+        message={canvasHint('lessVisible', 'schemaLessVisible')}
         confirmLabel="Poser quand même"
         confirmVariant="default"
       />

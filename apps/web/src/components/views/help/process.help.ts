@@ -146,7 +146,7 @@ const elements: HelpElements = {
   conteneur: {
     title: 'Un conteneur (schéma)',
     short: 'Un parent, qui entoure ses enfants.',
-    text: 'Sur un schéma, un élément dont des enfants sont posés s\'affiche en rectangle qui les entoure, à plusieurs niveaux (un projet, ses tâches, leurs sous-tâches). C\'est le vrai lien parent → enfant : glissez une case dans un conteneur, elle devient l\'enfant de son élément ; sortez-la sur le vide, elle n\'a plus de parent ; un changement fait depuis la fiche se retrouve ici. Il faut pouvoir modifier la case, et les deux éléments doivent être dans le même espace, sinon elle revient à sa place. Poser un élément pose aussi ses enfants dedans. « Définir comme conteneur » prépare un parent qui n\'a encore aucun enfant posé. Attrapez le titre pour le déplacer avec tout son contenu, tirez ses coins ou ses bords pour l\'agrandir ou le réduire (jamais plus petit que son contenu) ; le chevron le replie. « Retirer du schéma » l\'enlève du canevas sans rien changer aux éléments : son contenu reste en place.',
+    text: 'Sur un schéma, un élément dont des enfants sont posés s\'affiche en rectangle qui les entoure, à plusieurs niveaux (un projet, ses tâches, leurs sous-tâches). C\'est le vrai lien parent → enfant : glissez une case dans un conteneur, elle devient l\'enfant de son élément ; sortez-la sur le vide, elle n\'a plus de parent ; un changement fait depuis la fiche se retrouve ici. Il faut pouvoir modifier la case, et les deux éléments doivent être dans le même espace, sinon elle revient à sa place. Poser un élément pose aussi ses enfants dedans. Ce qui est posé au centre (« + », « Texte », « Ajouter d\'un autre espace ») ne change jamais de parent : si un conteneur occupe le centre, la case est posée à côté ; pour la ranger dedans, glissez-la. « Définir comme conteneur » prépare un parent qui n\'a encore aucun enfant posé. Attrapez le titre pour le déplacer avec tout son contenu, tirez ses coins ou ses bords pour l\'agrandir ou le réduire (jamais plus petit que son contenu) ; le chevron le replie. « Retirer du schéma » l\'enlève du canevas sans rien changer aux éléments : son contenu reste en place.',
     target: '[data-tour="schema-container"]',
     side: 'bottom',
     changes: [{
@@ -192,6 +192,15 @@ export const help: HelpEntry = {
     ...derived.hints,
     makeLane: 'Définir comme couloir : cet élément devient une bande où ranger d\'autres éléments',
     makeContainer: 'Définir comme conteneur : cet élément s\'affiche en rectangle, prêt à recevoir des enfants — une case glissée dedans devient son enfant',
+    // Canevas d'un schéma : remplacent les textes du process (canvasHint, ProcessView)
+    schemaEmpty: 'Le schéma est vide. Glissez un élément depuis le panneau de gauche, ajoutez-en un d\'un autre espace, ou double-cliquez sur le canevas pour noter une idée ; regroupez ensuite les éléments dans des conteneurs.',
+    schemaTrayAdd: 'Pose cet élément au centre de la vue, avec ses enfants, sans changer son parent : si un conteneur occupe la place, il est posé à côté. Pour le ranger dans un conteneur, glissez la ligne dedans.',
+    schemaAddText: 'Texte : demande le titre, puis crée un élément dans l\'espace du schéma et le pose au centre de la vue, hors des conteneurs (sans ouvrir de fiche). Le champ reste ouvert pour enchaîner ; Échap le referme.',
+    schemaBack: 'Retour : revient là d\'où vous avez ouvert le schéma (vue de l\'espace, liste des process, fiche…), sinon à la vue d\'ouverture de l\'espace. Le canevas reste tel quel.',
+    schemaOpenSheet: 'Modifier : ouvre la fiche de ce schéma (titre, description, statut…). Le canevas reste affiché derrière.',
+    schemaComposeMode: 'Composer : le canevas devient modifiable — poser, déplacer, relier, ranger dans des conteneurs (ce qui change le parent des éléments), concrétiser. Les changements sont partagés avec tous les membres.',
+    schemaLessVisible: 'Cet élément est moins visible que le schéma (espace privé ou autre communauté) : les lecteurs du schéma verront son titre et son statut, sans accès à l\'élément lui-même.',
+    trayLoading: 'Chargement des éléments de l\'espace…',
     newSchema: 'Nouveau schéma : crée un élément de type « Schéma » — un canevas pour regrouper, enchaîner puis concrétiser les éléments d\'un projet',
     concretizeIntro: 'La case change de type sur place : elle reste sur le schéma avec ses relations et apparaît dans le planning. Les dates sont facultatives.',
     concretizeDateOrder: 'La fin doit suivre le début.',
@@ -220,7 +229,7 @@ export const help: HelpEntry = {
     copies: "Élément posé à plusieurs endroits de ce process (nombre d'exemplaires). Ses relations sont dessinées entre les exemplaires les plus proches.",
     alreadyPlaced: "Cet élément est déjà sur ce schéma : un schéma garde un seul exemplaire par élément.",
     relationBlocked: 'Impossible de relier cet élément : son espace ne vous est pas ouvert. La relation se crée depuis un élément que vous pouvez ouvrir.',
-    notFound: 'Process introuvable ou inaccessible.',
+    notFound: 'Canevas introuvable ou inaccessible.',
   },
   tour: [
     {

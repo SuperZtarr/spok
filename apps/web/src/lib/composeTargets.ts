@@ -9,20 +9,26 @@
  * Ajouter un type = une entrée ici + ses rappels. Ne pas réintroduire de lien ou bouton propre à un type ailleurs.
  */
 import { articleComposeUrl, articlePageUrl, processComposeUrl, processPageUrl } from './itemOpenMode';
-import { itemTypesWhere } from '@spok/shared';
+import { canvasGrouping, itemTypesWhere } from '@spok/shared';
 
-export type ComposeHint = 'composeMode' | 'composeModeUnsaved' | 'openArticleUnsaved' | 'openProcess' | 'openProcessUnsaved';
+export type ComposeHint = 'composeMode' | 'composeModeUnsaved' | 'openArticleUnsaved' | 'openProcess' | 'openProcessUnsaved' | 'openSchema' | 'openSchemaUnsaved';
 
 type UrlOf = (spaceId: string, itemId: string) => string;
 export type ComposeTarget = { readUrl: UrlOf; composeUrl: UrlOf; hint: ComposeHint; unsavedHint: ComposeHint };
 
-/** Canevas (ProcessView) : page du canevas en consultation ou en composition */
-const CANVAS_TARGET: ComposeTarget = { readUrl: processPageUrl, composeUrl: processComposeUrl, hint: 'openProcess', unsavedHint: 'openProcessUnsaved' };
+/** Canevas (ProcessView) : page du canevas en consultation ou en composition ; phrases selon le regroupement (couloirs / conteneurs) */
+const canvasTarget = (type: string): ComposeTarget => ({
+  readUrl: processPageUrl,
+  composeUrl: processComposeUrl,
+  ...(canvasGrouping(type) === 'containers'
+    ? { hint: 'openSchema' as const, unsavedHint: 'openSchemaUnsaved' as const }
+    : { hint: 'openProcess' as const, unsavedHint: 'openProcessUnsaved' as const }),
+});
 
 export const COMPOSE_TARGETS: Record<string, ComposeTarget> = {
   ARTICLE: { readUrl: articlePageUrl, composeUrl: articleComposeUrl, hint: 'composeMode', unsavedHint: 'openArticleUnsaved' },
   // Types à canevas (Process, Schéma depuis le 2026-12-03) : dérivés du registre des types (propriété canvas)
-  ...Object.fromEntries(itemTypesWhere((t) => !!t.canvas).map((t) => [t, CANVAS_TARGET])),
+  ...Object.fromEntries(itemTypesWhere((t) => !!t.canvas).map((t) => [t, canvasTarget(t)])),
 };
 
 /** Page de travail d'un type (ou undefined pour un élément ordinaire) */

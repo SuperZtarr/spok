@@ -5,6 +5,7 @@
    className (taille/fond du conteneur, par défaut centré plein cadre), children (action éventuelle, ex. bouton Nouveau),
    banner (bandeau d'une ligne au-dessus d'un cadre qui reste utile vide : colonnes de Kanban, Types, Assignés, Priorité ;
    n'affiche que le texte de la fiche, le titre ne sert que de repli).
+   text : autre texte de la même fiche (ses hints) quand une vue a deux états vides (canevas d'un schéma, ProcessView).
    Rappel des filtres affiché d'office : une vue vide l'est souvent parce que la barre filtre tout. */
 import type { ComponentType, ReactNode } from 'react';
 import { Info } from 'lucide-react';
@@ -18,10 +19,11 @@ interface EmptyHelpProps {
   className?: string;
   children?: ReactNode;
   banner?: boolean;
+  text?: string;
 }
 
-export function EmptyHelp({ mode, title, icon: Icon, className, children, banner }: EmptyHelpProps) {
-  const text = VIEW_HELP[mode]?.empty;
+export function EmptyHelp({ mode, title, icon: Icon, className, children, banner, text: ownText }: EmptyHelpProps) {
+  const text = ownText ?? VIEW_HELP[mode]?.empty;
   if (banner) {
     return (
       <div className={className ?? 'mx-2 mt-2 flex items-start gap-2 rounded border border-border bg-muted/40 px-3 py-2 text-sm'}>

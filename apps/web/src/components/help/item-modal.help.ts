@@ -309,6 +309,8 @@ export const help: HelpEntry = {
     // Bouton « Composer » commun Article / Process (lib/composeTargets, 2026-11-25)
     openProcess: 'Composer : le canevas du process devient modifiable, ici dans la fiche : on y pose des éléments de tous vos espaces, on les range en couloirs et on les relie.',
     openProcessUnsaved: 'Le canevas du process s\'ouvrira par « Composer » une fois l\'élément enregistré avec le type « Process ».',
+    openSchema: 'Composer : le canevas du schéma devient modifiable, ici dans la fiche : on y pose des éléments de tous vos espaces, on les regroupe dans des conteneurs, on les relie, puis on les concrétise.',
+    openSchemaUnsaved: 'Le canevas du schéma s\'ouvrira par « Composer » une fois l\'élément enregistré avec le type « Schéma ».',
     openArticleUnsaved:'Enregistrement de l\'article… « Composer » (choix et mise en page des blocs) s\'active dès qu\'il est enregistré avec le type « Article », sans modification en attente.',
     copySheet: 'Copier la fiche : met dans le presse-papier le titre, les champs renseignés, tous les contenus (images, fichiers, liens, schémas), la description, les enfants, relations et contributions. Collée dans Word, un mail ou Notion, elle garde sa mise en forme et ses images ; un fichier joint devient un lien vers le fichier. Dans un éditeur de texte simple, c\'est la version Markdown (adresses des images). Rien n\'est modifié dans SPOK.',
     copySheetDone: 'Fiche copiée',

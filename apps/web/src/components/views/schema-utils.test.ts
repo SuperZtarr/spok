@@ -3,7 +3,7 @@
    conteneur ; repli ; conteneur le plus profond sous un point ; sous-arbre posé d'un coup. */
 import { describe, it, expect } from 'vitest';
 import {
-  computeSchemaLayout, findContainerAt, descendantsOf, layoutSubtree, boxesInDrawOrder,
+  computeSchemaLayout, findContainerAt, freeSpotOutside, descendantsOf, layoutSubtree, boxesInDrawOrder,
   CONTAINER_HEADER_HEIGHT, CONTAINER_PADDING, CONTAINER_DEFAULT_WIDTH, CONTAINER_DEFAULT_HEIGHT,
   CONTAINER_MIN_WIDTH, CONTAINER_MIN_HEIGHT, CONTAINER_COLLAPSED_WIDTH,
   type SchemaPlace,
@@ -73,6 +73,23 @@ describe('computeSchemaLayout', () => {
   it('boucle de parents (données incohérentes) : aucun blocage, affichage libre', () => {
     const boxes = computeSchemaLayout([place('a', 0, 0, { parentId: 'b' }), place('b', 300, 0, { parentId: 'a' })]);
     expect(boxes.size).toBe(2);
+  });
+});
+
+describe('freeSpotOutside : poser au centre sans entrer dans un conteneur', () => {
+  it('place libre gardée ; sinon contre le bord le plus proche', () => {
+    const boxes = computeSchemaLayout([place('p', 0, 0, { container: true, width: 800, height: 600 }), place('x', 1000, 0)]);
+    expect(freeSpotOutside(boxes, { x: 1000, y: 0 })).toEqual({ x: 1000, y: 0 }); // une case n'est pas un obstacle
+    expect(freeSpotOutside(boxes, { x: 700, y: 300 })).toEqual({ x: 800 + CONTAINER_PADDING, y: 300 });
+    expect(freeSpotOutside(boxes, { x: 300, y: 10 })).toEqual({ x: 300, y: -PROCESS_NODE_HEIGHT - CONTAINER_PADDING });
+  });
+  it('conteneurs voisins : jamais dans un autre', () => {
+    const boxes = computeSchemaLayout([
+      place('p', 0, 0, { container: true, width: 800, height: 600 }),
+      place('q', 810, 0, { container: true, width: 800, height: 600 }),
+    ]);
+    const spot = freeSpotOutside(boxes, { x: 700, y: 300 });
+    expect(findContainerAt(boxes, { x: spot.x + PROCESS_NODE_WIDTH / 2, y: spot.y + PROCESS_NODE_HEIGHT / 2 })).toBeNull();
   });
 });
 
