@@ -80,7 +80,7 @@ export function LiveParticipantPage() {
         <main className="min-w-0 flex-1 overflow-auto px-10 py-8">
           {message
             ? <p className="mt-24 text-center text-3xl text-muted-foreground">{message}</p>
-            : state && <div className="mx-auto max-w-6xl"><LiveCurrentContent state={state} live={live} size="screen" participantPreview /></div>}
+            : state && <div className="mx-auto max-w-6xl"><LiveCurrentContent state={state} size="screen" participantPreview /></div>}
         </main>
         {state && agendaOpen && (
           <aside className="w-96 shrink-0 overflow-auto border-l border-border">

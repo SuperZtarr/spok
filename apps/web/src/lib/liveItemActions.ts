@@ -12,9 +12,7 @@
  * préparation de … » (2026-10-28).
  * Séance préparée (2026-12-04) : « Ajouter à la préparation de … (séance pas démarrée) », pour qu'on ne le prenne pas
  * pour une présentation.
- * Préférence « Tout verrouiller » (2026-12-06, lockAll.ts) appliquée à l'ajout.
- * Préférence « Choisir ce qui est diffusé » (2026-12-13, chooseShare.ts) : après l'ajout, la fenêtre Diffuser s'ouvre
- * sur la ligne créée et sur ses sous-éléments ajoutés avec elle (queueShareOfNewRows, rendue par LiveSessionHost).
+ * « Présenter » suit le mode de la séance (2026-12-19) : titre seul en Confidentiel ; l'élément rejoint la préparation.
  * Vocabulaire : « préparation » partout (anciennement « programme », renommé le 2026-10-11, décision Thomas) ;
  * seul l'identifiant technique `agenda` (routes, champs, types) est conservé.
  */
@@ -24,19 +22,13 @@ import type { ItemAction } from '../components/ui/ItemActionMenu';
 import { useActiveLiveSessionStore, type ActiveLiveInfo } from '../stores/activeLiveSession';
 import { liveSessionsApi } from './api';
 import { queryClient } from './queryClient';
-import { lockAllOnAdd } from '../components/live/lockAll';
-import { queueShareOfNewRows } from '../components/live/chooseShare';
 
 const report = (e: unknown) => window.alert(e instanceof Error ? e.message : 'Action impossible');
 
 /** Ajoute à la préparation et pose la liste renvoyée dans le cache de la séance. */
 export async function addToAgenda(info: ActiveLiveInfo, liveSpaceId: string | null, itemId: string, includeChildren: boolean) {
-  const key = ['live-session', liveSpaceId];
-  const before = queryClient.getQueryData<LiveSessionState>(key);
-  const agenda = await liveSessionsApi.addToAgenda(info.sessionId, itemId, undefined, includeChildren, false, lockAllOnAdd());
-  queryClient.setQueryData<LiveSessionState>(key, (prev) => (prev ? { ...prev, agenda } : prev));
-  // Préparation connue avant l'ajout : seules les lignes créées passent par la fenêtre Diffuser
-  if (before?.session.id === info.sessionId) queueShareOfNewRows(info.sessionId, before.agenda, agenda);
+  const agenda = await liveSessionsApi.addToAgenda(info.sessionId, itemId, undefined, includeChildren);
+  queryClient.setQueryData<LiveSessionState>(['live-session', liveSpaceId], (prev) => (prev ? { ...prev, agenda } : prev));
 }
 
 /** « Ajouter à la préparation » : question sur les sous-éléments s'il y en a, sinon ajout direct. */

@@ -1,54 +1,45 @@
 /*
- * Copie d'un item affiché en séance vers l'espace de séance, verrouillée (lockedAt), avec trace d'origine
- * (sourceItemId/sourceSpaceId), tags rendus visibles dans l'espace de séance (mapTagsToSpace, utils/tagScope.ts :
- * global ou même communauté gardé, sinon tag de même nom de la communauté de séance), images R2 de la description et
- * contenus (fichiers dupliqués, utils/itemContentCopy.ts — lot 4) recopiés : une copie ne partage jamais un fichier
- * de la source. Les sous-items ne sont PAS copiés à l'affichage (« ne pas
- * spoiler ») : revealChildInSession les copie un par un sous la copie parente. Réaffichage / re-révélation :
- * si la source n'a pas changé depuis la dernière copie, on la réutilise. Un item déjà dans l'espace de séance
- * est réaffiché tel quel. Une nouvelle copie se range sous la copie de son parent d'origine s'il a déjà été
- * présenté. L'appelant a déjà vérifié que l'utilisateur a accès à l'espace source.
+ * Copie d'un élément projeté en séance vers l'espace de séance, verrouillée (lockedAt), avec trace d'origine
+ * (sourceItemId/sourceSpaceId), tags rendus visibles dans l'espace de séance (mapTagsToSpace, utils/tagScope.ts).
+ * Une copie ne partage jamais un fichier de la source (utils/itemContentCopy.ts, images de la description dupliquées).
+ * Composant par composant (refonte 2026-12-19, remplace share / extraContents / publishReserved) : la copie naît avec
+ * le titre seul, puis reçoit ou perd des composants — DESCRIPTION_PART (description et contenu riche) ou l'id d'un
+ * contenu de la source. « diffused » (LiveSessionAgendaItem.diffusedParts) = { composant : id du contenu dans la copie }.
+ * - projectToSession : copie de la ligne (copyItemId), complétée des composants choisis par `choose`. Source modifiée
+ *   depuis : nouvelle copie, l'ancienne reste dans l'espace de séance telle qu'elle a été montrée.
+ *   latestFirst : composants ajoutés au-dessus de ceux déjà montrés (diffusion à la main).
+ * - withdrawParts : retire des composants de la copie ; leurs fichiers partent à la corbeille du stockage.
+ * - readSessionItem : élément de l'espace de séance et ses sous-éléments présentés.
+ * Les sous-éléments ne sont jamais copiés avec leur parent : chacun est une ligne de la préparation ; sa copie se range
+ * sous celle de son parent d'origine si celui-ci a déjà été présenté. L'appelant a vérifié l'accès à la source et le rôle.
  * cloneSessionCopies : recopie les copies verrouillées d'une séance vers sa « suite ».
- * Les éléments renvoyés portent leurs contenus (LIVE_ITEM_INCLUDE, 2026-12-04) : la fenêtre en direct les affiche.
- * Toute nouvelle copie est relue avec LIVE_ITEM_INCLUDE, même sans tag ni image à réécrire (2026-12-05 : sinon ses
- * contenus manquaient au premier affichage).
- * Diffusion (share, 2026-12-05 — ligne de préparation) : description:false → la copie n'a ni description ni contenu
- * riche ; hiddenContentIds → ces contenus ne sont pas recopiés. Une copie partielle n'est jamais réutilisée et une
- * diffusion partielle refait toujours une copie (isFullShare / isCompleteCopy). Les sous-éléments révélés, eux,
- * sont toujours copiés en entier. extraContents (2026-12-05) : contenus choisis des notes du présentateur qui précèdent
- * la ligne, ajoutés à sa copie (jamais leur texte) — une telle copie n'est jamais réutilisée.
- * publishReserved (2026-12-06) : publie après coup, en direct, la description et/ou des contenus réservés dans la copie
- * affichée. hiddenContentIds peut valoir [ALL_CONTENTS_HIDDEN] (« Tout verrouiller ») : aucun contenu copié.
+ * Les éléments renvoyés portent leurs contenus (LIVE_ITEM_INCLUDE) : la fenêtre en direct les affiche.
  * Question (2026-11-08) : la copie reprend options, réglage et issue (pas les votes : ceux de la séance partent de
  * zéro) ; une question Reportée qui est présentée de nouveau repart « Ouverte ». La suite recopie aussi les votes.
  */
-import { QUESTION_STATUS } from '@spok/shared';
+import { Prisma } from '@spok/database';
+import { DESCRIPTION_PART, QUESTION_STATUS, sourceParts } from '@spok/shared';
 import { isR2Configured, isR2Url, copyR2Object } from './r2.js';
 import { copyQuestionData } from './question.js';
 import { copyItemContents } from './itemContentCopy.js';
+import { itemFileUrls, trashUnusedFiles } from './storageTrash.js';
 import { mapTagsToSpace, type TagToMap } from './tagScope.js';
 
 export class SessionCopyError extends Error {
   constructor(public code: 'NOT_FOUND', message: string) { super(message); }
 }
 
-/** Diffusion d'une ligne de préparation : description copiée ou non, contenus source non copiés ; extraContents =
- *  contenus des notes du présentateur qui la précèdent, montrés avec elle (ajoutés à la copie). */
-export interface CopyShare {
-  description: boolean;
-  hiddenContentIds: string[];
-  extraContents?: Array<{ itemId: string; contentIds: string[] }>;
+/** Composants diffusés d'une ligne : { composant : id du contenu dans la copie }. */
+export type DiffusedParts = Record<string, string>;
+
+interface ProjectParams {
+  sourceItemId: string; sourceSpaceId: string; sessionSpaceId: string; userId: string;
+  /** Copie actuelle de la ligne et ce qu'elle montre déjà */
+  copyItemId?: string | null; diffused?: DiffusedParts;
+  /** Composants que la copie doit montrer, parmi ceux de la source */
+  choose: (parts: string[]) => string[];
+  latestFirst?: boolean;
 }
-
-interface CopyParams { sourceItemId: string; sourceSpaceId: string; sessionSpaceId: string; userId: string; share?: CopyShare }
-
-const isFullShare = (share?: CopyShare) =>
-  !share || (share.description && share.hiddenContentIds.length === 0 && !share.extraContents?.length);
-
-/** Copie précédente complète (ni description ni contenu retirés) : seule une telle copie peut resservir pour une
- *  diffusion complète — une copie partielle ne doit jamais resservir, ni l'inverse. */
-const isCompleteCopy = (copy: any, source: any) =>
-  (copy.contents?.length ?? 0) === (source.contents?.length ?? 0) && !!copy.description === !!source.description;
 
 const IMG_SRC = /<img[^>]+src="([^"]+)"/g;
 /**
@@ -85,118 +76,99 @@ async function sessionTagIds(prisma: any, sessionSpaceId: string, tags: Array<{ 
   return mapTagsToSpace(prisma, tags.map((t) => t.tag), sessionSpaceId);
 }
 
-async function createLockedCopy(prisma: any, source: any, params: CopyParams, parentId: string | null, lockedAt: Date) {
-  // Description non diffusée : ni description ni contenu riche dans la copie (lisible par tous les participants)
-  const src = params.share?.description === false ? { ...source, description: null, content: null } : source;
+/** Copie verrouillée avec le titre seul (tags et données de question compris), sans description ni contenu. */
+async function createLockedCopy(prisma: any, src: any, p: ProjectParams, parentId: string | null): Promise<string> {
   const reopened = src.type === 'QUESTION' && src.status === QUESTION_STATUS.POSTPONED;
   const created = await prisma.item.create({
     data: {
-      type: src.type, title: src.title, description: src.description, content: src.content ?? undefined,
+      type: src.type, title: src.title, description: null,
       status: reopened ? QUESTION_STATUS.OPEN : src.status, priority: src.priority, position: src.position,
       dueDate: src.dueDate, startDate: src.startDate, endDate: src.endDate,
-      spaceId: params.sessionSpaceId, createdById: params.userId, parentId,
-      lockedAt, sourceItemId: src.id, sourceSpaceId: src.spaceId ?? params.sourceSpaceId,
+      spaceId: p.sessionSpaceId, createdById: p.userId, parentId,
+      lockedAt: new Date(), sourceItemId: src.id, sourceSpaceId: src.spaceId ?? p.sourceSpaceId,
     },
   });
   if (src.type === 'QUESTION') await copyQuestionData(prisma, src.id, created.id, { withVotes: false, keepOutcome: !reopened });
-  await copyItemContents(prisma, src.id, created.id, { userId: params.userId, copyFiles: true, skipIds: params.share?.hiddenContentIds });
-  // Contenus choisis des notes du présentateur qui précèdent la ligne : montrés avec elle (2026-12-05)
-  for (const extra of params.share?.extraContents ?? []) {
-    if (extra.contentIds.length) await copyItemContents(prisma, extra.itemId, created.id, { userId: params.userId, copyFiles: true, onlyIds: extra.contentIds });
-  }
-  const images = await copyImages(src, created.id);
-  const tagIds = await sessionTagIds(prisma, params.sessionSpaceId, src.tags ?? []);
+  const tagIds = await sessionTagIds(prisma, p.sessionSpaceId, src.tags ?? []);
   if (tagIds.length > 0) await prisma.itemTag.createMany({ data: tagIds.map((tagId) => ({ itemId: created.id, tagId })) });
-  // Rien à réécrire : relire la copie AVEC ses contenus (renvoyer `created` les perdait : images absentes au premier
-  // affichage, visibles au second qui relit la copie — bug 2026-12-05)
-  if (tagIds.length === 0 && images.description === src.description) {
-    return prisma.item.findUnique({ where: { id: created.id }, include: TAGS_INCLUDE });
-  }
-  return prisma.item.update({ where: { id: created.id }, data: images, include: TAGS_INCLUDE });
+  return created.id;
 }
 
 const flattenTags = (item: any) => ({ ...item, tags: (item.tags ?? []).map((t: any) => t.tag ?? t) });
 
-export async function copyItemToSession(prisma: any, params: CopyParams) {
-  const source = await prisma.item.findFirst({
-    where: { id: params.sourceItemId, spaceId: params.sourceSpaceId },
-    include: TAGS_INCLUDE,
-  });
-  if (!source) throw new SessionCopyError('NOT_FOUND', 'Élément source introuvable');
-
-  // Élément déjà dans l'espace de séance (copie) : on le réaffiche tel quel
-  if (params.sourceSpaceId === params.sessionSpaceId) {
-    const children = await prisma.item.findMany({ where: { parentId: source.id, spaceId: params.sessionSpaceId }, include: TAGS_INCLUDE, orderBy: { position: 'asc' } });
-    return { item: flattenTags(source), children: children.map(flattenTags), reused: true };
-  }
-
-  const previous = await prisma.item.findFirst({
-    where: { spaceId: params.sessionSpaceId, sourceItemId: source.id },
-    orderBy: { lockedAt: 'desc' },
-    include: TAGS_INCLUDE,
-  });
-  // Réutilisée seulement pour une diffusion complète, si elle-même est complète ; une diffusion partielle refait
-  // toujours une copie (le réglage a pu changer entre deux affichages)
-  if (previous?.lockedAt && source.updatedAt <= previous.lockedAt && isFullShare(params.share) && isCompleteCopy(previous, source)) {
-    const children = await prisma.item.findMany({ where: { parentId: previous.id, spaceId: params.sessionSpaceId }, include: TAGS_INCLUDE, orderBy: { position: 'asc' } });
-    return { item: flattenTags(previous), children: children.map(flattenTags), reused: true };
-  }
-
-  // Nouvelle copie : sans sous-items (révélés ensuite un par un). Rangée par défaut sous la copie de son
-  // parent d'origine si celui-ci a déjà été présenté dans la séance (demande Thomas 2026-10-10).
-  const parentCopy = source.parentId
-    ? await prisma.item.findFirst({ where: { spaceId: params.sessionSpaceId, sourceItemId: source.parentId }, orderBy: { lockedAt: 'desc' }, select: { id: true } })
-    : null;
-  const copy = await createLockedCopy(prisma, source, params, parentCopy?.id ?? null, new Date());
-  return { item: flattenTags(copy), children: [], reused: false };
-}
-
-interface PublishParams {
-  copyId: string; sessionSpaceId: string; sourceItemId: string; userId: string;
-  /** Description réservée à publier (avec son contenu riche) ; absent = description inchangée */
-  description?: { description: string | null; content?: unknown };
-  /** Contenus réservés de la source à publier */
-  contentIds: string[];
-}
-
-/**
- * Diffuser en direct ce qui était réservé (demande Thomas 2026-12-06 : tout verrouiller, puis choisir en direct) :
- * la description (images R2 dupliquées, contenu riche compris) et/ou des contenus de la source sont recopiés dans la
- * copie affichée, qui reste verrouillée. Renvoie la copie et ses sous-éléments révélés, comme copyItemToSession
- * (événement display). L'appelant a vérifié le rôle, l'accès à l'espace source et que ces pièces étaient réservées.
- */
-export async function publishReserved(prisma: any, p: PublishParams) {
-  if (p.contentIds.length) {
-    await copyItemContents(prisma, p.sourceItemId, p.copyId, { userId: p.userId, copyFiles: true, onlyIds: p.contentIds });
-  }
-  const data = p.description
-    ? { description: (await copyImages({ description: p.description.description }, p.copyId)).description, ...(p.description.content != null && { content: p.description.content }) }
-    : {};
-  const item = await prisma.item.update({ where: { id: p.copyId }, data, include: TAGS_INCLUDE });
-  const { sessionSpaceId, copyId } = p;
-  const children = await prisma.item.findMany({ where: { parentId: copyId, spaceId: sessionSpaceId }, include: TAGS_INCLUDE, orderBy: { position: 'asc' } });
+/** Élément de l'espace de séance avec ses contenus, et ses sous-éléments présentés ; null s'il n'y est plus. */
+export async function readSessionItem(prisma: any, itemId: string, sessionSpaceId: string) {
+  const item = await prisma.item.findFirst({ where: { id: itemId, spaceId: sessionSpaceId }, include: TAGS_INCLUDE });
+  if (!item) return null;
+  const children = await prisma.item.findMany({ where: { parentId: item.id, spaceId: sessionSpaceId }, include: TAGS_INCLUDE, orderBy: { position: 'asc' } });
   return { item: flattenTags(item), children: children.map(flattenTags) };
 }
 
-interface RevealParams { parentCopyId: string; sourceChildId: string; sourceSpaceId: string; sessionSpaceId: string; userId: string }
+/** Ajoute des composants de la source à la copie ; renvoie ce qui a été ajouté. */
+async function addParts(prisma: any, source: any, copyId: string, parts: string[], userId: string, startPosition?: number): Promise<DiffusedParts> {
+  const added: DiffusedParts = {};
+  const contentIds = parts.filter((p) => p !== DESCRIPTION_PART);
+  if (contentIds.length) {
+    await copyItemContents(prisma, source.id, copyId, {
+      userId, copyFiles: true, onlyIds: contentIds, copied: added,
+      ...(startPosition !== undefined && { startPosition: startPosition - contentIds.length }),
+    });
+  }
+  if (parts.includes(DESCRIPTION_PART)) {
+    const { description } = await copyImages({ description: source.description }, copyId);
+    await prisma.item.update({ where: { id: copyId }, data: { description, ...(source.content != null && { content: source.content }) } });
+    added[DESCRIPTION_PART] = DESCRIPTION_PART;
+  }
+  return added;
+}
 
-/** Révèle un sous-item : copie verrouillée sous la copie parente (réutilisée si l'enfant source est inchangé). */
-export async function revealChildInSession(prisma: any, params: RevealParams) {
-  const child = await prisma.item.findFirst({
-    where: { id: params.sourceChildId, spaceId: params.sourceSpaceId },
-    include: TAGS_INCLUDE,
-  });
-  if (!child) throw new SessionCopyError('NOT_FOUND', 'Sous-élément source introuvable');
-  const previous = await prisma.item.findFirst({
-    where: { parentId: params.parentCopyId, sourceItemId: child.id },
-    orderBy: { lockedAt: 'desc' },
-    include: TAGS_INCLUDE,
-  });
-  if (previous?.lockedAt && child.updatedAt <= previous.lockedAt) return flattenTags(previous);
-  const copy = await createLockedCopy(prisma, child, {
-    sourceItemId: child.id, sourceSpaceId: params.sourceSpaceId, sessionSpaceId: params.sessionSpaceId, userId: params.userId,
-  }, params.parentCopyId, new Date());
-  return flattenTags(copy);
+/** Projette une ligne : sa copie (créée au besoin), complétée des composants choisis. */
+export async function projectToSession(prisma: any, p: ProjectParams) {
+  const source = await prisma.item.findFirst({ where: { id: p.sourceItemId, spaceId: p.sourceSpaceId }, include: TAGS_INCLUDE });
+  if (!source) throw new SessionCopyError('NOT_FOUND', 'Élément source introuvable');
+  const wanted = p.choose(sourceParts(source));
+
+  const copy = p.copyItemId
+    ? await prisma.item.findFirst({ where: { id: p.copyItemId, spaceId: p.sessionSpaceId }, include: TAGS_INCLUDE })
+    : null;
+  let copyId: string;
+  let kept: DiffusedParts = {};
+  let startPosition: number | undefined;
+  if (copy?.lockedAt && source.updatedAt <= copy.lockedAt) {
+    copyId = copy.id;
+    const contents: Array<{ id: string; position?: number }> = copy.contents ?? [];
+    // Un composant effacé de la copie (mode admin) n'est plus diffusé : il sera recopié s'il est demandé
+    kept = Object.fromEntries(Object.entries(p.diffused ?? {}).filter(([part, id]) =>
+      part === DESCRIPTION_PART ? !!copy.description : contents.some((c) => c.id === id)));
+    if (p.latestFirst && contents.length) startPosition = Math.min(...contents.map((c) => c.position ?? 0));
+  } else {
+    const parentCopy = source.parentId
+      ? await prisma.item.findFirst({ where: { spaceId: p.sessionSpaceId, sourceItemId: source.parentId }, orderBy: { lockedAt: 'desc' }, select: { id: true } })
+      : null;
+    copyId = await createLockedCopy(prisma, source, p, parentCopy?.id ?? null);
+  }
+  const added = await addParts(prisma, source, copyId, wanted.filter((part) => !kept[part]), p.userId, startPosition);
+  const displayed = await readSessionItem(prisma, copyId, p.sessionSpaceId);
+  if (!displayed) throw new SessionCopyError('NOT_FOUND', 'Copie de séance introuvable');
+  return { ...displayed, diffused: { ...kept, ...added } as DiffusedParts };
+}
+
+/** Retire des composants de la copie (et leurs fichiers) ; renvoie ce qui reste diffusé. */
+export async function withdrawParts(prisma: any, p: { copyItemId: string; sessionSpaceId: string; diffused: DiffusedParts; parts: string[] }): Promise<DiffusedParts> {
+  const gone = p.parts.filter((part) => p.diffused[part]);
+  const rest = Object.fromEntries(Object.entries(p.diffused).filter(([part]) => !gone.includes(part)));
+  const copy = await prisma.item.findFirst({ where: { id: p.copyItemId, spaceId: p.sessionSpaceId }, include: TAGS_INCLUDE });
+  if (!copy || gone.length === 0) return rest;
+  const contentIds = gone.filter((part) => part !== DESCRIPTION_PART).map((part) => p.diffused[part]);
+  const removed = (copy.contents ?? []).filter((c: any) => contentIds.includes(c.id));
+  if (contentIds.length) await prisma.itemContent.deleteMany({ where: { itemId: copy.id, id: { in: contentIds } } });
+  const withDescription = gone.includes(DESCRIPTION_PART);
+  if (withDescription) await prisma.item.update({ where: { id: copy.id }, data: { description: null, content: Prisma.DbNull } });
+  await trashUnusedFiles(prisma, [{
+    urls: itemFileUrls(withDescription ? [{ description: copy.description }] : [], removed),
+    reason: 'CONTENT_REMOVED', itemId: copy.id, itemTitle: copy.title, spaceId: p.sessionSpaceId,
+  }]);
+  return rest;
 }
 
 interface CloneParams { fromSpaceId: string; toSpaceId: string }

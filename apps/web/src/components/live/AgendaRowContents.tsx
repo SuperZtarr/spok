@@ -1,114 +1,111 @@
 /*
- * AgendaRowContents — onglet « Aperçu » de la régie (LiveRegiePage, demandes Thomas 2026-12-13 : voir les images des
- * éléments avec un filtre sur ce qui n'est pas diffusé, et pouvoir voir le rendu d'un élément avant de le projeter).
- * Pour la carte choisie :
- * - « Rendu à l'écran » : ce que la salle verra si la ligne est projetée avec son réglage actuel — titre, « présenté
- *   par », description si diffusée, contenus diffusés rendus comme à l'affichage (ItemContentsRead, comme
- *   LiveCurrentContent). Note du présentateur : jamais projetée ; ses contenus cochés sont « montrés avec l'élément
- *   suivant ».
- * - « Non diffusé » : description et contenus réservés, estompés (CONFIDENTIAL_STYLE.media), pour soi seul.
- * Sort de chaque contenu : contentShare / descriptionShared (agendaShareSummary.ts). Données : GET
- * …/agenda/:agendaId/source (même requête et même cache que AgendaShareDialog), réservée à l'auteur de la ligne et à
- * l'animateur — l'appelant ne rend ce composant que pour eux. Le réglage (row) vient de l'état de la séance : l'aperçu
- * suit aussitôt un changement de diffusion.
- * Props : sessionId, row, canDisplay (en direct), onDisplay (Projeter), onShare (fenêtre Diffuser).
+ * AgendaRowContents — onglet « Élément » de la régie (LiveRegiePage) : tout ce que contient la carte choisie, et le choix
+ * de ce qui est diffusé, composant par composant (refonte 2026-12-19 : remplace l'aperçu, l'œil et l'encadré réservé).
+ * Regarder n'envoie rien à l'écran. Chaque composant (description, puis chaque contenu) montre son état et UN bouton
+ * (partState.ts) ; images dans leurs vraies couleurs, jamais estompées (demande Thomas : les reconnaître).
+ * « Tout diffuser » : tout ce qui ne l'est pas encore, en une fois. « Projeter » suit le mode (titre seul / tout sauf gardé).
+ * Données : GET …/agenda/:agendaId/source, réservé à l'auteur de la ligne et à l'animateur — l'appelant ne rend ce
+ * composant que pour eux. L'état des composants vient de la ligne (row), tenue à jour par le flux de la séance.
+ * Props : sessionId, row, mode, onScreen (la carte est à l'écran), isLive, onDisplay (Projeter), onParts (diffuser /
+ * garder des composants ; erreurs traitées par l'appelant), readOnly (séance terminée : consultation).
  */
+import { useState } from 'react';
 import { useQuery } from '@tanstack/react-query';
-import { Eye, Lock, Play } from 'lucide-react';
-import type { ItemContent, LiveAgendaItem, LiveAgendaSource } from '@spok/shared';
+import { Check, Play } from 'lucide-react';
+import { DESCRIPTION_PART, sourceParts, type LiveAgendaItem, type LiveDiffusionMode } from '@spok/shared';
 import { liveSessionsApi } from '../../lib/api';
-import { sanitizeHtml } from '../../lib/sanitizeHtml';
-import { ItemContentsRead } from '../contents/ItemContentsSection';
+import { safeHref, sanitizeHtml } from '../../lib/sanitizeHtml';
 import { contentLabel, contentThumb } from './sourceContent';
-import { contentShare, descriptionShared } from './agendaShareSummary';
-import { CONFIDENTIAL_STYLE, LIVE_ACTION_CLASS } from './liveStyles';
+import { PART_STATES, canDiffuse, partAction, partState } from './partState';
+import { LIVE_ACTION_CLASS, LIVE_PANEL_CLASS } from './liveStyles';
+import { LIVE_LABELS, LIVE_MODES } from './liveLabels';
 
 interface Props {
   sessionId: string;
   row: LiveAgendaItem;
-  canDisplay: boolean;
-  onDisplay: () => void;
-  onShare: () => void;
+  mode: LiveDiffusionMode;
+  onScreen: boolean;
+  isLive: boolean;
+  readOnly: boolean;
+  onDisplay: () => Promise<unknown>;
+  onParts: (parts: string[], diffuse: boolean) => Promise<unknown>;
 }
 
-/** Contenu source → forme d'un contenu d'item, pour le rendre comme à l'affichage (ordre de la source conservé). */
-const asItemContents = (contents: LiveAgendaSource['contents'], itemId: string): ItemContent[] =>
-  contents.map((c, i) => ({ ...c, itemId, kind: c.kind as ItemContent['kind'], position: i, createdAt: '', updatedAt: '' }));
-
-export function AgendaRowContents({ sessionId, row, canDisplay, onDisplay, onShare }: Props) {
+export function AgendaRowContents({ sessionId, row, mode, onScreen, isLive, readOnly, onDisplay, onParts }: Props) {
   const { data: source, isLoading, error } = useQuery({
     queryKey: ['live-agenda-source', sessionId, row.id],
     queryFn: () => liveSessionsApi.agendaSource(sessionId, row.id),
   });
-  const contents = source?.contents ?? [];
-  const note = row.presenterNote;
-  const shown = contents.filter((c) => contentShare(row, c.id) !== 'reserved');
-  const reserved = contents.filter((c) => contentShare(row, c.id) === 'reserved');
-  const descShared = descriptionShared(row);
-  const reservedDescription = !!source?.description && !descShared;
+  // Un envoi à la fois : un double clic ne doit pas diffuser puis retirer
+  const [busy, setBusy] = useState(false);
+  const send = async (fn: () => Promise<unknown>) => { setBusy(true); try { await fn(); } finally { setBusy(false); } };
+  const parts = sourceParts(source ?? {});
+  const stateOf = (part: string) => partState(part, row, mode, onScreen);
+  const missing = parts.filter((p) => PART_STATES[stateOf(p)].diffuse);
+  const diffusable = canDiffuse(mode, onScreen, isLive);
+  const notYet = diffusable ? undefined : 'Possible une fois la séance démarrée';
+
+  const footer = (part: string) => {
+    const state = stateOf(part);
+    const def = PART_STATES[state];
+    return (
+      <div className="flex items-center gap-2 border-t border-border px-2 py-1.5">
+        <span className={`inline-flex flex-1 items-center gap-1 text-xs font-medium ${def.text}`}>
+          {row.diffusedParts.includes(part) && <Check className="h-3.5 w-3.5" aria-hidden />}{def.label}
+        </span>
+        {!readOnly && (
+          <button type="button" className={def.diffuse ? LIVE_ACTION_CLASS : LIVE_PANEL_CLASS} disabled={busy || (def.diffuse && !diffusable)}
+            title={def.diffuse ? notYet : undefined} onClick={() => send(() => onParts([part], def.diffuse))}>
+            {partAction(state, mode)}
+          </button>
+        )}
+      </div>
+    );
+  };
 
   return (
     <div data-testid="agenda-row-contents" className="space-y-3">
-      <div className="flex flex-wrap gap-2">
-        {canDisplay && !note && (
-          <button type="button" className={LIVE_ACTION_CLASS} onClick={onDisplay}><Play className="h-3 w-3" /> Projeter</button>
-        )}
-        <button type="button" className="inline-flex items-center gap-1 rounded border border-border px-2 py-0.5 text-xs hover:bg-accent" onClick={onShare}>
-          <Eye className="h-3 w-3" /> Régler la diffusion
-        </button>
-      </div>
+      <p className="font-semibold">{row.title}</p>
+      {!readOnly && (
+        <div className="flex flex-wrap gap-2">
+          {isLive && (
+            <button type="button" className={LIVE_ACTION_CLASS} disabled={busy} title={LIVE_MODES[mode].project} onClick={() => send(onDisplay)}>
+              <Play className="h-3 w-3" /> {onScreen ? LIVE_LABELS.projectAgain : LIVE_LABELS.project}
+            </button>
+          )}
+          {missing.length > 1 && (
+            <button type="button" className={LIVE_PANEL_CLASS} disabled={busy || !diffusable} title={notYet} onClick={() => send(() => onParts(missing, true))}>
+              {LIVE_LABELS.diffuseAll}
+            </button>
+          )}
+        </div>
+      )}
       {isLoading && <p className="text-sm text-muted-foreground">Chargement…</p>}
       {error && <p className="text-sm text-red-600">{error instanceof Error ? error.message : 'Élément source illisible'}</p>}
-      {source && (
-        <>
-          {/* Ce que verra la salle */}
-          <section className="rounded border border-border p-3">
-            <p className="mb-2 text-xs font-medium uppercase tracking-wide text-muted-foreground">
-              {note ? 'Note du présentateur — jamais projetée' : 'Rendu à l\'écran'}
-            </p>
-            {!note && (
-              <>
-                <p className="font-semibold">{row.title}</p>
-                <p className="mb-2 text-xs text-muted-foreground">Présenté par {row.presenter.name}</p>
-                {descShared && source.description && (
-                  <div className="prose prose-sm dark:prose-invert max-w-none text-foreground"
-                    dangerouslySetInnerHTML={{ __html: sanitizeHtml(source.description) }} />
-                )}
-              </>
-            )}
-            {note && shown.length > 0 && <p className="mb-1 text-xs text-muted-foreground">Montré avec l'élément suivant :</p>}
-            {shown.length > 0 && <div className="mt-2"><ItemContentsRead contents={asItemContents(shown, row.sourceItemId)} /></div>}
-            {!note && !descShared && shown.length === 0 && <p className="text-sm text-muted-foreground">Seul le titre sera montré.</p>}
-            {note && shown.length === 0 && <p className="text-sm text-muted-foreground">Rien n'est montré avec l'élément suivant.</p>}
-          </section>
-          {/* Ce qui reste pour soi, estompé */}
-          {(reservedDescription || reserved.length > 0) && (
-            <section className={`p-3 ${CONFIDENTIAL_STYLE.box}`}>
-              <p className={`mb-2 inline-flex items-center gap-1 text-xs font-medium ${CONFIDENTIAL_STYLE.text}`}>
-                <Lock className="h-3 w-3" /> Non diffusé — pour vous seul
-              </p>
-              {reservedDescription && (
-                <div className={`prose prose-sm dark:prose-invert max-w-none ${CONFIDENTIAL_STYLE.media}`}
-                  dangerouslySetInnerHTML={{ __html: sanitizeHtml(source.description!) }} />
-              )}
-              {reserved.length > 0 && (
-                <ul className="mt-2 grid grid-cols-2 gap-2">
-                  {reserved.map((c) => {
-                    const thumb = contentThumb(c);
-                    return (
-                      <li key={c.id} className="overflow-hidden rounded border border-border bg-background">
-                        {thumb && <img src={thumb} alt="" loading="lazy" className={`aspect-video w-full object-contain ${CONFIDENTIAL_STYLE.media}`} />}
-                        <span className={`block truncate px-1.5 py-1 text-xs ${CONFIDENTIAL_STYLE.media}`} title={contentLabel(c) ?? ''}>{contentLabel(c)}</span>
-                      </li>
-                    );
-                  })}
-                </ul>
-              )}
-            </section>
-          )}
-          {!source.description && contents.length === 0 && <p className="text-sm text-muted-foreground">Ni description ni contenu.</p>}
-        </>
+      {source && parts.length === 0 && <p className="text-sm text-muted-foreground">Ni description ni contenu : seul le titre sera montré.</p>}
+      {source?.description && (
+        <section data-testid="live-part" className={`overflow-hidden rounded border-2 ${PART_STATES[stateOf(DESCRIPTION_PART)].frame}`}>
+          <div className="prose prose-sm dark:prose-invert max-w-none max-h-80 overflow-auto p-2 text-foreground" dangerouslySetInnerHTML={{ __html: sanitizeHtml(source.description) }} />
+          {footer(DESCRIPTION_PART)}
+        </section>
       )}
+      {(source?.contents ?? []).map((c) => {
+        const thumb = contentThumb(c);
+        const href = safeHref(c.url ?? undefined);
+        const label = contentLabel(c);
+        const body = (
+          <>
+            {thumb && <img src={thumb} alt={label ?? ''} loading="lazy" className="max-h-72 w-full object-contain" />}
+            {(!thumb || c.name) && <span className="block truncate px-2 py-1 text-xs" title={label ?? ''}>{label}</span>}
+          </>
+        );
+        return (
+          <section key={c.id} data-testid="live-part" className={`overflow-hidden rounded border-2 ${PART_STATES[stateOf(c.id)].frame}`}>
+            {href ? <a href={href} target="_blank" rel="noopener noreferrer" title="Ouvrir en grand, pour vous seul">{body}</a> : body}
+            {footer(c.id)}
+          </section>
+        );
+      })}
     </div>
   );
 }

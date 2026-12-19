@@ -4,7 +4,7 @@
  * UN SEUL flux par onglet : seul LiveSessionHost passe stream: true ; SpacePage et les autres lisent le cache partagé.
  * Les événements sont appliqués sur le cache (applyLiveEvent) ; à chaque reconnexion l'état complet est refetch.
  * Un display plus ancien que le courant (entry.createdAt) est ignoré — convergence si deux présentateurs.
- * Invalide ['items', spaceId] à chaque display/reveal : les copies apparaissent dans les vues de l'espace.
+ * Invalide ['items', spaceId] à chaque display/agenda (composant diffusé ou retiré) : les copies apparaissent dans les vues de l'espace.
  * Compte-rendu : session.reportItemId (posé par les événements ended/report) ; generateReport() le crée ou le régénère ;
  * end() et ces événements invalident ['items', spaceId] pour que la Note apparaisse.
  * start()/end() refetch aussitôt ; les mutations de préparation (dont l'ajout groupé addToAgendaBulk) posent la
@@ -13,19 +13,17 @@
  * Question (2026-11-08) : l'événement « question » relit la question concernée (invalidateQuestion) et les items.
  * Démarrage / fin (start, end, événements started / ended) : invalide aussi ['sidebar-spaces'] — couleur de l'espace
  * de séance dans la barre latérale (2026-12-05).
- * setAgendaShare (2026-12-05) : diffusion d'une ligne (description, contenus copiés à l'affichage, note du présentateur).
- * addToAgenda / addToAgendaBulk : presenterNote = ajout comme note du présentateur (jamais affichée). addToAgenda
- * renvoie la préparation (la fenêtre d'ajout ouvre « Diffuser » sur la ligne créée). Ligne verrouillée dès l'ajout (ni
- * description ni contenu diffusés) si la préférence « Tout verrouiller » est cochée (lockAll.ts, 2026-12-06).
+ * Diffusion (2026-12-19) : setMode (Confidentiel / Ouvert, animateur), setParts (diffuser ou garder des composants d'une
+ * ligne) ; l'élément à l'écran suit par l'événement display. displayItem / displayAgenda renvoient l'id de la copie
+ * affichée (la régie choisit la carte correspondante).
  * Visiteur anonyme : aucune requête (séances réservées aux membres, route authentifiée) — state reste undefined.
  */
 import { useEffect } from 'react';
 import { useQuery, useQueryClient } from '@tanstack/react-query';
-import type { LiveAgendaItem, LiveEvent, LiveSessionState } from '@spok/shared';
+import type { LiveAgendaItem, LiveDiffusionMode, LiveEvent, LiveSessionState } from '@spok/shared';
 import { liveSessionsApi } from '../lib/api';
 import { openLiveStream } from '../lib/liveStream';
 import { invalidateQuestion } from './useQuestion';
-import { lockAllOnAdd } from '../components/live/lockAll';
 import { useAuthStore } from '../stores/auth';
 
 export function applyLiveEvent(state: LiveSessionState, event: LiveEvent): LiveSessionState {
@@ -41,14 +39,10 @@ export function applyLiveEvent(state: LiveSessionState, event: LiveEvent): LiveS
         current: { entry: event.entry, ...event.displayed },
       };
     }
-    case 'reveal': {
-      if (!state.current || state.current.item.id !== event.parentItemId) return state;
-      if (state.current.children.some((c) => c.id === event.child.id)) return state;
-      return { ...state, current: { ...state.current, children: [...state.current.children, event.child] } };
-    }
     case 'join': return { ...state, entries: [...state.entries, event.entry] };
     case 'presence': return { ...state, presence: event.presence };
     case 'roles': return { ...state, roles: event.roles };
+    case 'mode': return { ...state, session: { ...state.session, diffusionMode: event.mode } };
     case 'agenda': return { ...state, agenda: event.agenda };
     case 'started': return { ...state, session: { ...state.session, status: 'LIVE', liveAt: event.liveAt } };
     case 'ended': return {
@@ -95,10 +89,7 @@ export function useLiveSession(spaceId: string | undefined, options: { stream?: 
           invalidateQuestion(queryClient, event.itemId);
           queryClient.invalidateQueries({ queryKey: ['items', spaceId] });
         }
-        if (event.type === 'display' || event.type === 'reveal') {
-          queryClient.invalidateQueries({ queryKey: ['items', spaceId] });
-          queryClient.invalidateQueries({ queryKey: ['live-pending', sessionId] });
-        }
+        if (event.type === 'display' || event.type === 'agenda') queryClient.invalidateQueries({ queryKey: ['items', spaceId] });
       },
     });
     // eslint-disable-next-line react-hooks/exhaustive-deps
@@ -112,10 +103,16 @@ export function useLiveSession(spaceId: string | undefined, options: { stream?: 
     isError,
     isLiveSpace: !!state && !isError,
     displayItem: async (sourceItemId: string, sourceSpaceId?: string) => {
-      await liveSessionsApi.display(sessionId!, { sourceItemId, sourceSpaceId });
+      return (await liveSessionsApi.display(sessionId!, { sourceItemId, sourceSpaceId })).displayed.item.id;
     },
     displayAgenda: async (agendaItemId: string) => { await liveSessionsApi.display(sessionId!, { agendaItemId }); },
-    reveal: async (sourceItemId: string) => { await liveSessionsApi.reveal(sessionId!, sourceItemId); },
+    setMode: async (diffusionMode: LiveDiffusionMode) => {
+      const { mode } = await liveSessionsApi.setMode(sessionId!, diffusionMode);
+      queryClient.setQueryData<LiveSessionState>(key, (prev) => (prev ? applyLiveEvent(prev, { type: 'mode', mode }) : prev));
+    },
+    setParts: async (agendaId: string, parts: string[], diffuse: boolean) => {
+      setAgenda(await liveSessionsApi.setParts(sessionId!, agendaId, parts, diffuse));
+    },
     start: async () => {
       await liveSessionsApi.start(sessionId!); await refetch();
       queryClient.invalidateQueries({ queryKey: ['live-sessions-ongoing'] });
@@ -136,24 +133,14 @@ export function useLiveSession(spaceId: string | undefined, options: { stream?: 
       return reportItemId;
     },
     setPresenters: async (userIds: string[]) => { await liveSessionsApi.setPresenters(sessionId!, userIds); },
-    /** Renvoie la préparation à jour (l'appelant y retrouve la ligne créée : version d'un item, 2026-12-05). */
-    addToAgenda: async (sourceItemId: string, sourceSpaceId?: string, presenterNote = false) => {
-      const agenda = await liveSessionsApi.addToAgenda(sessionId!, sourceItemId, sourceSpaceId, false, presenterNote, lockAllOnAdd());
-      setAgenda(agenda);
-      return agenda;
+    addToAgenda: async (sourceItemId: string, sourceSpaceId?: string) => {
+      setAgenda(await liveSessionsApi.addToAgenda(sessionId!, sourceItemId, sourceSpaceId));
     },
-    /** Renvoie la préparation à jour (l'appelant y retrouve les lignes créées : fenêtre Diffuser, 2026-12-13). */
-    addToAgendaBulk: async (items: Array<{ sourceItemId: string; includeChildren?: boolean }>, sourceSpaceId?: string, presenterNote = false) => {
-      const agenda = await liveSessionsApi.addToAgendaBulk(sessionId!, items, sourceSpaceId, presenterNote, lockAllOnAdd());
-      setAgenda(agenda);
-      return agenda;
+    addToAgendaBulk: async (items: Array<{ sourceItemId: string; includeChildren?: boolean }>, sourceSpaceId?: string) => {
+      setAgenda(await liveSessionsApi.addToAgendaBulk(sessionId!, items, sourceSpaceId));
     },
     removeFromAgenda: async (agendaId: string) => { setAgenda(await liveSessionsApi.removeFromAgenda(sessionId!, agendaId)); },
     reorderAgenda: async (ids: string[]) => { setAgenda(await liveSessionsApi.reorderAgenda(sessionId!, ids)); },
-    /** Diffusion d'une ligne (2026-12-05) : ce que la copie reprendra à l'affichage. */
-    setAgendaShare: async (agendaId: string, share: { shareDescription: boolean; hiddenContentIds: string[]; presenterNote?: boolean; noteSharedContentIds?: string[] }) => {
-      setAgenda(await liveSessionsApi.setAgendaShare(sessionId!, agendaId, share));
-    },
   };
 }
 

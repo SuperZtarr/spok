@@ -2,7 +2,7 @@
  * LiveWindow — fenêtre flottante « en direct » de la séance active, rendue par LiveSessionHost sur TOUTES les
  * pages tant que la séance est LIVE. Fenêtre des PARTICIPANTS ; l'animateur et les présentateurs n'ont qu'une pastille
  * qui ouvre la régie (voir plus bas). Onglet « En cours » : élément présenté (LiveCurrentContent : titre, « présenté
- * par », description diffusée, images sur toute la largeur, autres contenus comme la fiche, sous-items révélés).
+ * par », description diffusée, images sur toute la largeur, autres contenus comme la fiche, sous-éléments déjà présentés).
  * Nettoyage 2026-12-15 : onglet « Rechercher » (PresenterPanel) retiré — il ne servait qu'à l'animateur et aux
  * présentateurs, qui le trouvent dans la régie.
  * Préparation à côté de la fenêtre (demande Thomas 2026-12-04) : sur ordinateur, AgendaPanel compact s'affiche dans
@@ -18,8 +18,7 @@
  * réduit la fenêtre en barre en bas d'écran, « Retour au direct » la rouvre ; chaque nouvel affichage la ramène au premier plan.
  * Question affichée (2026-11-08) : QuestionPanel variant="live" sous le contenu — chacun vote, l'animateur note l'issue
  * en un clic ; décompte relu à chaque événement « question » du flux (useLiveSession). Ses clics n'ouvrent pas la fiche.
- * Description réservée (2026-12-05) : la copie diffusée n'a pas la description réservée ; l'encadré « Réservé au
- * présentateur » (PrivateNotes) est dans la régie.
+ * Ce qui n'est pas diffusé n'est pas dans la copie : il se choisit dans la régie (AgendaRowContents, 2026-12-19).
  * Contenu de l'élément affiché : LiveCurrentContent (2026-12-13, partagé avec la vue participant LiveParticipantPage).
  * Régie (2026-12-13, demande Thomas : la fenêtre flottante servait peu en animation) : pour l'animateur et les
  * présentateurs, la fenêtre devient une pastille « En direct : … — Ouvrir la régie » (LiveRegiePage, où sont aussi
@@ -235,7 +234,7 @@ export function LiveWindow({ state, live, onOpenItem, onGoToSession, onLeave, on
             )}
             {tab === 'live' && (
               <div data-tour="live-content" data-help-zone="live-window:contenu" className="flex-1 overflow-auto p-4 cursor-pointer" onClick={() => current && onOpenItem(current.item.id)}>
-                <LiveCurrentContent state={state} live={live} />
+                <LiveCurrentContent state={state} />
               </div>
             )}
           </div>

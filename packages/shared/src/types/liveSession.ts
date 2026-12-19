@@ -1,16 +1,15 @@
 /*
  * Types des séances de présentation en direct (étape 1 « Socle » + étape 2 « Préparation » : statut PREPARED,
- * préparation LiveAgendaItem, révélation progressive des sous-items — current.children = sous-items révélés ;
+ * préparation LiveAgendaItem ; current.children = sous-éléments déjà présentés, rangés sous leur parent ;
  * « suite » d'une séance terminée : previousSession / nextSession ; compte-rendu : reportItemId, événements
  * ended (porte le compte-rendu créé à la clôture) et report (compte-rendu créé ou régénéré après coup)).
  * LiveEvent = messages SSE de GET /live-sessions/:id/stream — le client les applique sur LiveSessionState.
  * Ne pas y mettre de données d'espaces sources : un participant ne reçoit que des copies de l'espace de séance.
- * Diffusion (2026-12-05) : chaque ligne de préparation dit ce que sa copie reprendra (shareDescription,
- * hiddenContentIds) ; LiveAgendaSource et LivePrivateNotes (données SOURCE) ne vont qu'à l'animateur / au présentateur.
- * depth : indentation de la préparation selon l'arbre des éléments. sharedContentKinds : résumé de ce que diffuse une
- * ligne (plusieurs versions d'un même item, chacune avec son réglage — 2026-12-05).
- * presenterNote (2026-12-05) : ligne « Note du présentateur » — jamais affichée ; LivePrivateNotes.notes = notes qui
- * précèdent la ligne affichée (animateur et auteur de la note seulement).
+ * Diffusion (refonte 2026-12-19, demande Thomas : une seule règle à comprendre) : session.diffusionMode (CONFIDENTIAL /
+ * OPEN) décide de ce que fait « Projeter » ; chaque ligne retient ce qui est déjà diffusé (diffusedParts) et ce que
+ * l'animateur garde (withheldParts). Un composant = DESCRIPTION_PART ou l'id d'un contenu de la source. partsToProject
+ * = LA règle, partagée par l'API et la régie. LiveAgendaSource (donnée SOURCE) ne va qu'à l'animateur / à l'auteur.
+ * depth : indentation de la préparation selon l'arbre des éléments.
  * visibleAgenda (2026-12-13) : préparation selon qui regarde, partagée par l'API et la vue participant du web.
  */
 import type { Item } from './item.js';
@@ -18,6 +17,9 @@ import type { Item } from './item.js';
 export type LiveSessionStatus = 'PREPARED' | 'LIVE' | 'ENDED';
 export type LiveSessionRoleType = 'HOST' | 'PRESENTER';
 export type LiveSessionEntryKind = 'DISPLAY' | 'JOIN';
+/** Mode de la régie : Confidentiel (rien n'est montré sans un clic) ou Ouvert (projeter montre tout sauf ce qu'on garde). */
+export const LIVE_DIFFUSION_MODES = ['CONFIDENTIAL', 'OPEN'] as const;
+export type LiveDiffusionMode = typeof LIVE_DIFFUSION_MODES[number];
 
 export interface LiveUser { id: string; name: string; avatarUrl?: string | null }
 
@@ -38,6 +40,7 @@ export interface LiveSession {
   status: LiveSessionStatus;
   controllerId: string | null;
   currentEntryId: string | null;
+  diffusionMode: LiveDiffusionMode;
   startedAt: string;
   liveAt: string | null;
   endedAt: string | null;
@@ -62,27 +65,18 @@ export interface LiveAgendaItem {
   presentedAt: string | null;
   /** Vignette de l'élément SOURCE (image, aperçu de schéma) : animateur/présentateurs seulement, null pour les participants. */
   thumbnailUrl: string | null;
-  /** Images de l'élément SOURCE (images et aperçus de schéma), diffusées ou non, dans l'ordre (2026-12-15 : cartes de la
-   *  régie, l'image non diffusée estompée) — même visibilité que la vignette : vide pour les autres. */
+  /** Images de l'élément SOURCE (images et aperçus de schéma), diffusées ou non, dans l'ordre — même visibilité que la
+   *  vignette : vide pour les autres. */
   images: Array<{ id: string; url: string }>;
   /** Niveau dans l'arbre (2026-12-05) : nombre d'ancêtres de l'élément source eux-mêmes dans la préparation (0 = racine). */
   depth: number;
-  /** Diffusion (2026-12-05) : false = description non copiée à l'affichage (réservée au présentateur). */
-  shareDescription: boolean;
-  /** Contenus de l'élément source NON copiés à l'affichage (ids de contenus source). */
-  hiddenContentIds: string[];
-  /** Note du présentateur (2026-12-05) : item d'introduction jamais affiché ni copié, réservé à l'animateur et à l'auteur. */
-  presenterNote: boolean;
-  /** Note du présentateur : contenus de l'item source montrés avec l'élément suivant (copiés dans sa copie). Aucun par défaut. */
-  noteSharedContentIds: string[];
-  /** Versions d'un item (2026-12-05) : sortes (IMAGE, FILE…) des contenus diffusés de l'élément source (pour une note :
-   *  ceux montrés avec l'élément suivant), dans l'ordre —
-   *  résumé « description · 1 image » de la ligne. Même visibilité que la vignette (vide sinon). */
-  sharedContentKinds: string[];
+  /** Composants déjà diffusés (présents dans la copie de la séance). Même visibilité que la vignette. */
+  diffusedParts: string[];
+  /** Composants gardés par l'animateur : « Projeter » en mode Ouvert ne les montre pas. Même visibilité que la vignette. */
+  withheldParts: string[];
+  /** Copie de la ligne dans l'espace de séance ; null = jamais projetée. À l'écran si c'est l'élément affiché. */
+  copyItemId: string | null;
 }
-
-/** Note du présentateur montrée dans l'encadré réservé : celles qui précèdent la ligne affichée. */
-export interface LivePresenterNote { agendaId: string; title: string; description: string | null; contents: LiveAgendaSource['contents'] }
 
 /** Élément source d'une ligne, pour régler sa diffusion (animateur ou auteur de la ligne). */
 export interface LiveAgendaSource {
@@ -90,18 +84,24 @@ export interface LiveAgendaSource {
   contents: Array<{ id: string; kind: string; name: string | null; url: string | null; previewUrl: string | null; value: string | null }>;
 }
 
-/**
- * Marqueur de hiddenContentIds (2026-12-06, « Tout verrouiller ») : TOUS les contenus de la source sont réservés,
- * y compris ceux ajoutés après coup. Une ligne verrouillée = shareDescription:false + hiddenContentIds [ALL_CONTENTS_HIDDEN].
- * Toujours tester avec isContentHidden, jamais avec includes(id) seul.
- */
-export const ALL_CONTENTS_HIDDEN = '*';
-export const isContentHidden = (hiddenContentIds: readonly string[], contentId: string) =>
-  hiddenContentIds.includes(ALL_CONTENTS_HIDDEN) || hiddenContentIds.includes(contentId);
+/** Composant « description » d'un élément ; les autres composants sont les ids de ses contenus. */
+export const DESCRIPTION_PART = 'description';
+
+/** Composants d'un élément source, dans l'ordre d'affichage. */
+export const sourceParts = (source: { description?: string | null; contents?: Array<{ id: string }> }): string[] =>
+  [...(source.description ? [DESCRIPTION_PART] : []), ...(source.contents ?? []).map((c) => c.id)];
+
+/** Ce que « Projeter » montre en plus du titre : ce qui est déjà diffusé et, en mode Ouvert, tout ce qui n'est pas gardé. */
+export const partsToProject = (
+  mode: LiveDiffusionMode, parts: readonly string[], row: { diffusedParts: readonly string[]; withheldParts: readonly string[] },
+): string[] => parts.filter((p) => row.diffusedParts.includes(p) || (mode === 'OPEN' && !row.withheldParts.includes(p)));
 
 /** Qui regarde la préparation (visibleAgenda) : userId null = participant qui n'a rien ajouté (vue participant,
  *  2026-12-13 : l'animateur voit dans un autre onglet ce que voit la salle). */
 export interface LiveAgendaViewer { userId: string | null; isHost: boolean; hasRole: boolean }
+
+/** Ligne sans rien de l'élément source que l'autre n'a pas forcément le droit de voir. */
+const withoutSource = (a: LiveAgendaItem): LiveAgendaItem => ({ ...a, thumbnailUrl: null, images: [], diffusedParts: [], withheldParts: [] });
 
 /** Préparation visible — UNE règle pour l'API (état, flux) et la vue participant du web : toutes les lignes pour
  *  l'animateur/les présentateurs ; pour les participants, celles déjà présentées et celles qu'ils ont ajoutées
@@ -109,17 +109,13 @@ export interface LiveAgendaViewer { userId: string | null; isHost: boolean; hasR
  *  droit de voir) : animateur = toutes ; présentateur = celles de SES lignes ; participant = aucune. */
 export function visibleAgenda(agenda: LiveAgendaItem[], viewer: LiveAgendaViewer): LiveAgendaItem[] {
   if (viewer.isHost) return agenda;
-  if (viewer.hasRole) return agenda.map((a) => (a.presenter?.id === viewer.userId ? a : { ...a, thumbnailUrl: null, images: [], sharedContentKinds: [] }));
+  if (viewer.hasRole) return agenda.map((a) => (a.presenter?.id === viewer.userId ? a : withoutSource(a)));
   return agenda
     .filter((a) => a.presentedAt || (viewer.userId !== null && a.presenter?.id === viewer.userId))
-    .map((a) => ({ ...a, thumbnailUrl: null, images: [], sharedContentKinds: [] }));
+    .map(withoutSource);
 }
 
-/** Ce qui est réservé de l'élément affiché (animateur / présentateurs) : description et contenus de la source non
- *  diffusés (2026-12-06 : chacun publiable en direct), et notes du présentateur qui le précèdent. */
-export interface LivePrivateNotes { description: string | null; contents: LiveAgendaSource['contents']; notes: LivePresenterNote[] }
-
-/** Item affiché dans la fenêtre en direct : la copie + ses sous-items déjà révélés. */
+/** Item affiché dans la fenêtre en direct : la copie + ses sous-éléments déjà présentés. */
 export interface LiveDisplayedItem { item: Item; children: Item[] }
 
 export interface LiveSessionState {
@@ -142,12 +138,9 @@ export type LiveEvent =
   | { type: 'report'; reportItemId: string }
   | { type: 'started'; liveAt: string }
   | { type: 'agenda'; agenda: LiveAgendaItem[] }
-  | { type: 'reveal'; parentItemId: string; child: Item }
+  | { type: 'mode'; mode: LiveDiffusionMode }
   /** Question de la séance modifiée (votes, issue, options) : le client relit GET …/items/:itemId/question */
   | { type: 'question'; itemId: string };
-
-/** Sous-item de l'élément courant pas encore révélé (vu seulement par l'animateur/les présentateurs). */
-export interface LivePendingChild { sourceItemId: string; title: string }
 
 /** Séance en cours (préparée ou en direct) à laquelle l'utilisateur est convié — bouton de l'en-tête. */
 export interface LiveSessionOngoing {

@@ -179,7 +179,7 @@ export function LiveSessionBar({ state, live, members, onOpenItem }: Props) {
             <SessionTimeline entries={state.entries} onOpenItem={(id) => { setPanel(null); onOpenItem(id); }} />
           )}
           {panel === 'present' && (
-            <PresenterPanel state={state} onDisplay={(spaceId, itemId) => live.displayItem(itemId, spaceId)} />
+            <PresenterPanel state={state} onDisplay={async (spaceId, itemId) => { await live.displayItem(itemId, spaceId); }} />
           )}
           {panel === 'invitees' && (
             <InviteesPanel sessionId={state.session.id} parentSpaceId={state.session.parentSpaceId} ended={status === 'ENDED'} />

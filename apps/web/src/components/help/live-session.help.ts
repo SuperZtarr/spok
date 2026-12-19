@@ -72,7 +72,7 @@ const elements: HelpElements = {
   },
   present: {
     title: LIVE_LABELS.search,
-    short: 'Les éléments de l\'espace absents de la préparation s\'affichent d\'emblée ; tapez pour chercher dans n\'importe quel espace auquel vous avez accès. « Afficher » le montre à tous : il est copié, verrouillé, dans l\'espace de séance ; le dernier affiché remplace le précédent.',
+    short: 'Les éléments de l\'espace absents de la préparation s\'affichent d\'emblée ; tapez pour chercher dans n\'importe quel espace auquel vous avez accès. « Projeter » le met à l\'écran de tous selon le mode de la séance (titre seul en Confidentiel, tout en Ouvert) et l\'ajoute à la préparation ; il remplace le précédent.',
     text: 'Afficher à tous un élément qui n\'était pas prévu : d\'abord ceux de l\'espace absents de la préparation, puis la recherche. L\'élément est copié, verrouillé, dans l\'espace de séance : les participants voient la copie, jamais l\'espace d\'origine.',
     target: '[data-tour="live-present"]',
     noZone: true,
@@ -97,7 +97,7 @@ const elements: HelpElements = {
   regie: {
     title: LIVE_LABELS.openRegie,
     short: 'Animateur et présentateurs : piloter la séance en plein écran — préparation en grandes cartes, « Suivant », ce que voit la salle, vue participant à caster sur une TV.',
-    text: 'Ouvre la régie, en plein écran : projeter les éléments de la préparation, passer au suivant, voir ce que voit la salle et ce qui vous est réservé.',
+    text: 'Ouvre la régie, en plein écran : projeter les éléments de la préparation, passer au suivant, choisir ce qui est diffusé, voir ce que voit la salle.',
     target: '[data-tour="live-regie"]',
     noZone: true,
     side: 'bottom',
@@ -164,7 +164,7 @@ export const help: HelpEntry = {
     preparedPresenter: 'séance pas démarrée : organisez vos éléments, l\'animateur la démarrera.',
     preparedParticipant: 'séance pas encore démarrée.',
     // Phrase d'explication de la création
-    newSessionIntro: 'Tous les éléments de l\'espace, dans l\'ordre de l\'arbre, à ajouter à la préparation. La flèche déplie les sous-éléments, à tous les niveaux ; cocher ou décocher un élément fait de même pour tous ses sous-éléments, puis ajustez ligne par ligne. Un sous-élément décoché reste à révéler en séance. Vous pourrez compléter la préparation ensuite.',
+    newSessionIntro: 'Tous les éléments de l\'espace, dans l\'ordre de l\'arbre, à ajouter à la préparation. La flèche déplie les sous-éléments, à tous les niveaux ; cocher ou décocher un élément fait de même pour tous ses sous-éléments, puis ajustez ligne par ligne. Un sous-élément décoché n\'est pas perdu : « Rechercher » permet de le projeter en séance. Vous pourrez compléter la préparation ensuite.',
   },
   tour: elementTourSteps('live-session', elements),
 };

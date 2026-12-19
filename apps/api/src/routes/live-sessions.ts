@@ -1,6 +1,6 @@
 /*
  * Routes /live-sessions : séances de présentation en direct (étapes 1 « Socle » et 2 « Préparation »).
- * - Cycle : PREPARED (création) → LIVE (/:id/start, animateur) → ENDED (/:id/end). Afficher/révéler : LIVE seulement.
+ * - Cycle : PREPARED (création) → LIVE (/:id/start, animateur) → ENDED (/:id/end). Projeter/diffuser : LIVE seulement.
  * - Création : OWNER de la communauté de l'espace parent (ou admin en mode admin) → sous-espace PRIVATE daté + rôle HOST ;
  *   les actions d'animation sont réservées à l'animateur (hostId).
  * - Mode admin (admin global + X-Admin-Mode, isAdminModeActive de routes/communities) : TOUS les droits sur TOUTES les
@@ -32,39 +32,29 @@
  *   /:id/agenda/bulk : ajout groupé d'éléments d'un espace en fin de préparation (mêmes règles que la
  *   préparation initiale, resolveParentRows), séance non terminée, HOST/PRESENTER. Espace parent par défaut ;
  *   sourceSpaceId (2026-12-04) : tout autre espace que l'utilisateur peut lire, sauf l'espace de séance.
- * - Révélation progressive : l'affichage ne copie pas les sous-items ; /:id/pending-children (ANIMATEUR seul) liste
- *   les sous-items restants, /:id/reveal en copie un sous la copie courante.
  * - Accès : membres (OWNER/MEMBER effectif) de l'espace parent ; join = membership MEMBER dans l'espace de séance.
  * - Affichage libre : HOST/PRESENTER, le dernier affichage l'emporte (currentEntryId) ; la copie est vérifiée
- *   avec les droits du présentateur sur l'espace source (copyItemToSession, verrouillée).
+ *   avec les droits du présentateur sur l'espace source (projectToSession, verrouillée). Un élément absent de la
+ *   préparation y est ajouté juste après la ligne à l'écran (2026-12-19) : tout ce qui est projeté a sa ligne.
  * - Flux SSE /:id/stream : état poussé via liveHub (une instance API). Le client refetch l'état complet
  *   (by-space) à chaque (re)connexion — le flux ne rejoue pas l'historique.
  * - /by-space/:spaceId : 200 null si l'espace n'est pas une séance (appelé sur chaque espace), 403 si non membre.
  * - Compte-rendu (utils/liveReport) : Note générée à la clôture (/end — un échec n'empêche pas la clôture) ;
  *   /:id/report (animateur, séance ENDED) le crée ou le régénère en gardant la section « Décisions ».
- * Élément affiché (état et événements display / reveal) : copie AVEC ses contenus (LIVE_ITEM_INCLUDE, 2026-12-04) —
+ * Élément affiché (état et événement display) : copie AVEC ses contenus (LIVE_ITEM_INCLUDE, 2026-12-04) —
  * fichiers dupliqués de la copie, jamais ceux de la source.
- * Diffusion d'une ligne (2026-12-05, demande Thomas : réserver la description, partager les images) :
- *   /:id/agenda/:agendaId/source (élément source : description et contenus) et PUT …/share (shareDescription,
- *   hiddenContentIds) — auteur de la ligne ou animateur. L'affichage d'une ligne ne copie que ce qui est diffusé
- *   (copyItemToSession share) ; la suite reprend le réglage. /:id/private-notes : description réservée de l'élément
- *   affiché (source), à l'animateur / aux présentateurs qui lisent l'espace source. Vignette = contenus diffusés seuls.
- * Note du présentateur (2026-12-05, presenterNote) : item d'introduction ajouté à la préparation (ajout unitaire, groupé,
- *   ou PUT …/share) mais JAMAIS affiché (/display → 409) ni copié. /private-notes renvoie aussi `notes` : les notes
- *   consécutives juste avant la ligne de l'élément affiché, à l'animateur (toutes) et à leur auteur (les siennes).
- *   La suite reprend le marquage ; les participants ne voient pas ces lignes (jamais présentées).
- *   Contenus montrés avec l'élément suivant (noteSharedContentIds, PUT …/share, aucun par défaut) : à l'affichage de
- *   la ligne qui suit des notes consécutives, ces contenus sont copiés dans sa copie (noteContentsBefore,
- *   share.extraContents) ; le texte de la note, lui, n'est jamais copié.
+ * Diffusion (refonte 2026-12-19, demande Thomas : « je ne comprends jamais pourquoi un élément s'affiche ou pas » —
+ *   remplace œil, « Tout verrouiller », notes du présentateur, versions, encadré réservé, « À révéler ») :
+ *   - PUT /:id/mode (animateur) : CONFIDENTIAL (défaut) ou OPEN ; ne touche pas ce qui est déjà montré.
+ *   - POST /:id/display : titre seul en CONFIDENTIAL, tout sauf les composants gardés en OPEN ; ce qui a déjà été
+ *     diffusé revient toujours (partsToProject, @spok/shared). Vaut aussi pour « Rechercher » et « Présenter ».
+ *   - PUT …/agenda/:agendaId/parts { parts, diffuse } (auteur de la ligne ou animateur) : diffuse:true montre ces
+ *     composants aussitôt (et projette l'élément s'il ne l'est pas) — en OPEN, élément pas à l'écran : les rend
+ *     seulement à la prochaine projection ; diffuse:false les retire de la copie et les garde.
+ *   - GET …/agenda/:agendaId/source : description et contenus de la source, pour vérifier ce que contient la carte.
+ *   - inTurn : projections et diffusions d'une séance l'une après l'autre (un double clic ne copie pas deux fois).
+ *   - un élément n'a qu'une ligne : l'ajouter de nouveau n'ajoute que ses sous-éléments manquants.
  * Indentation (2026-12-05) : depth de chaque ligne = ancêtres présents dans la préparation (depthIn).
- * Versions d'un item (2026-12-05, demande Thomas : même item, une image par version) : POST /:id/agenda d'un item déjà
- *   présent insère la ligne juste après sa dernière version (suivantes décalées) ; chaque ligne garde son propre réglage
- *   de diffusion. sharedContentKinds = sortes des contenus diffusés (résumé de la ligne), même visibilité que la vignette.
- * « Tout verrouiller » puis diffuser en direct (demande Thomas 2026-12-06) : lockAll sur la création, l'ajout unitaire
- *   et groupé → lignes sans description ni contenus diffusés (lockFields, marqueur ALL_CONTENTS_HIDDEN). En direct,
- *   /private-notes renvoie aussi les contenus réservés de l'élément affiché, et POST /:id/publish { description?,
- *   contentIds? } publie les pièces choisies dans la copie affichée (publishReserved), met la ligne de préparation à
- *   jour (ce qui est publié l'est aussi aux affichages suivants) et réémet l'événement display.
  * Ne jamais envoyer de données d'espace source dans un événement : uniquement des copies. Exception maîtrisée :
  * la préparation (titres/espaces sources) n'est envoyée en entier qu'à l'animateur et aux présentateurs ;
  * les participants ne reçoivent que les lignes déjà présentées (visibleAgenda, broadcastEach), sans vignette.
@@ -74,12 +64,12 @@
  */
 import { FastifyPluginAsync, FastifyReply, FastifyRequest } from 'fastify';
 import { z } from 'zod';
-import { ALL_CONTENTS_HIDDEN, QUESTION_STATUS, isContentHidden, visibleAgenda } from '@spok/shared';
-import type { LiveAgendaItem, LiveAgendaSource, LivePresenterNote, LiveEvent, LiveSessionEntry, LiveSessionOngoing, LiveSessionState, LiveUser } from '@spok/shared';
+import { LIVE_DIFFUSION_MODES, QUESTION_STATUS, partsToProject, sourceParts, visibleAgenda } from '@spok/shared';
+import type { LiveAgendaItem, LiveDisplayedItem, LiveEvent, LiveSessionEntry, LiveSessionOngoing, LiveSessionState, LiveUser } from '@spok/shared';
 import { checkSpaceAccess } from './items.js';
 import { isAdminModeActive } from './communities.js';
 import { liveHub } from '../utils/liveHub.js';
-import { cloneSessionCopies, copyItemToSession, publishReserved, revealChildInSession, SessionCopyError, LIVE_ITEM_INCLUDE } from '../utils/sessionCopy.js';
+import { cloneSessionCopies, projectToSession, readSessionItem, withdrawParts, SessionCopyError, LIVE_ITEM_INCLUDE, type DiffusedParts } from '../utils/sessionCopy.js';
 import { addInvitees, assertInvitable, listInviteCandidates, listInvitees, removeInvitee } from '../utils/liveInvites.js';
 import { generateLiveReport } from '../utils/liveReport.js';
 
@@ -90,46 +80,33 @@ const createSchema = z.object({
   agenda: z.array(z.object({ sourceItemId: z.string(), includeChildren: z.boolean().optional() })).max(2000).optional(),
   // Invités : membres de la communauté sans accès à l'espace parent (utils/liveInvites)
   invitees: z.array(z.string()).max(200).optional(),
-  // « Tout verrouiller » (2026-12-06) : lignes créées sans description ni contenus diffusés
-  lockAll: z.boolean().optional(),
 });
 const presentersSchema = z.object({ userIds: z.array(z.string()) });
 const displaySchema = z.union([
   z.object({ agendaItemId: z.string() }),
   z.object({ sourceItemId: z.string(), sourceSpaceId: z.string().optional() }),
 ]);
-// presenterNote (2026-12-05) : lignes ajoutées comme « Note du présentateur » (jamais affichées)
-const agendaAddSchema = z.object({ sourceItemId: z.string(), sourceSpaceId: z.string().optional(), includeChildren: z.boolean().optional(), presenterNote: z.boolean().optional(),
-  // « Tout verrouiller » (2026-12-06) : ligne ajoutée sans description ni contenus diffusés
-  lockAll: z.boolean().optional() });
+const agendaAddSchema = z.object({ sourceItemId: z.string(), sourceSpaceId: z.string().optional(), includeChildren: z.boolean().optional() });
 const agendaBulkSchema = z.object({
   // 2000 (était 500) : la liste à cocher envoie désormais tous les niveaux d'un espace, une ligne par élément (2026-12-04)
   items: z.array(z.object({ sourceItemId: z.string(), includeChildren: z.boolean().optional() })).min(1).max(2000),
   // Espace des éléments cochés (2026-12-04) ; absent = espace parent
   sourceSpaceId: z.string().optional(),
-  // Tous les éléments cochés ajoutés comme « Note du présentateur » (2026-12-05)
-  presenterNote: z.boolean().optional(),
-  // « Tout verrouiller » (2026-12-06)
-  lockAll: z.boolean().optional(),
 });
 const agendaOrderSchema = z.object({ ids: z.array(z.string()) });
-// Diffuser en direct ce qui était réservé (2026-12-06)
-const publishSchema = z.object({ description: z.boolean().optional(), contentIds: z.array(z.string()).max(200).optional() });
-const agendaShareSchema = z.object({
-  shareDescription: z.boolean(), hiddenContentIds: z.array(z.string()).max(200), presenterNote: z.boolean().optional(),
-  noteSharedContentIds: z.array(z.string()).max(200).optional(),
-});
-const revealSchema = z.object({ sourceItemId: z.string() });
+const modeSchema = z.object({ mode: z.enum(LIVE_DIFFUSION_MODES) });
+// Composants d'un élément (DESCRIPTION_PART ou id d'un contenu de la source) à diffuser ou à garder
+const partsSchema = z.object({ parts: z.array(z.string()).min(1).max(200), diffuse: z.boolean() });
 const suiteSchema = z.object({ name: z.string().trim().min(1).max(120).optional() });
 const inviteesSchema = z.object({ userIds: z.array(z.string()).min(1).max(200) });
 
 const USER_SELECT = { id: true, name: true, avatarUrl: true } as const;
-// Élément source vu par l'animateur / l'auteur d'une ligne (Diffuser, note du présentateur) : description + contenus
+// Élément source vu par l'animateur / l'auteur d'une ligne (régie, carte choisie) : description + contenus
 const SOURCE_VIEW_SELECT = {
   description: true,
   contents: { select: { id: true, kind: true, name: true, url: true, previewUrl: true, value: true }, orderBy: [{ kind: 'asc' as const }, { position: 'asc' as const }] },
 };
-// Copie affichée et sous-éléments révélés : avec leurs contenus (sessionCopy.LIVE_ITEM_INCLUDE, 2026-12-04)
+// Copie affichée et sous-éléments présentés : avec leurs contenus (sessionCopy.LIVE_ITEM_INCLUDE, 2026-12-04)
 const TAGS_INCLUDE = LIVE_ITEM_INCLUDE;
 const HEARTBEAT_MS = 25_000;
 
@@ -235,37 +212,31 @@ async function loadAgenda(prisma: any, sessionId: string): Promise<LiveAgendaIte
   const names = new Map<string, string>((spaces ?? []).map((sp: any) => [sp.id, sp.name]));
   const sourceById = new Map<string, SourceThumb & { parentId?: string | null }>((sources ?? []).map((it: any) => [it.id, it]));
   return rows.map((r: any) => {
-    const hidden: string[] = r.hiddenContentIds ?? [];
     const source = sourceById.get(r.sourceItemId);
-    const noteShown: string[] = r.noteSharedContentIds ?? [];
-    // Note du présentateur : seuls comptent les contenus montrés avec l'élément suivant
-    const shared = r.presenterNote
-      ? (source && { ...source, contents: source.contents.filter((c) => c.id && noteShown.includes(c.id)) })
-      : withoutHidden(source, hidden);
     return {
       id: r.id, presenter: r.presenter, sourceItemId: r.sourceItemId, sourceSpaceId: r.sourceSpaceId,
       sourceSpaceName: names.get(r.sourceSpaceId) ?? null, title: r.title, position: r.position,
       presentedAt: r.presentedAt ? new Date(r.presentedAt).toISOString() : null,
-      // Vignette parmi les contenus DIFFUSÉS seulement (une image réservée ne s'affiche pas en vignette)
-      thumbnailUrl: thumbnailOf(shared),
+      thumbnailUrl: thumbnailOf(source),
       // Toutes les images de la source, diffusées ou non (cartes de la régie, 2026-12-15) : même visibilité que la vignette
       images: (source?.contents ?? []).filter((c) => c.id && c.url && (c.kind === 'IMAGE' || c.kind === 'DIAGRAM')).map((c) => ({ id: c.id!, url: c.url! })),
       depth: depthIn(r.sourceItemId, sourceById),
-      shareDescription: r.shareDescription ?? true,
-      hiddenContentIds: hidden,
-      presenterNote: r.presenterNote ?? false,
-      noteSharedContentIds: noteShown,
-      // Résumé de diffusion (versions d'un item, 2026-12-05)
-      sharedContentKinds: (shared?.contents ?? []).map((c) => c.kind),
+      diffusedParts: Object.keys(asDiffused(r.diffusedParts)), withheldParts: r.withheldParts ?? [], copyItemId: r.copyItemId ?? null,
     };
   });
 }
 
-/** « Tout verrouiller » (2026-12-06) : ligne sans description ni contenus diffusés (tous réservés, même ajoutés plus tard). */
-const lockFields = (lockAll?: boolean) => (lockAll ? { shareDescription: false, hiddenContentIds: [ALL_CONTENTS_HIDDEN] } : {});
+/** diffusedParts lu en base (Json) : { composant : id du contenu dans la copie }. */
+const asDiffused = (v: unknown): DiffusedParts => (v && typeof v === 'object' && !Array.isArray(v) ? { ...(v as DiffusedParts) } : {});
 
-const withoutHidden =(src: (SourceThumb & { contents: Array<{ id?: string; kind: string; url: string | null }> }) | undefined, hidden: string[]) =>
-  src && hidden.length ? { ...src, contents: src.contents.filter((c) => !c.id || !isContentHidden(hidden, c.id)) } : src;
+/** Projections et diffusions d'une même séance, l'une après l'autre (une seule instance API, comme liveHub). */
+const turns = new Map<string, Promise<unknown>>();
+function inTurn<T>(sessionId: string, fn: () => Promise<T>): Promise<T> {
+  const turn = (turns.get(sessionId) ?? Promise.resolve()).catch(() => {}).then(fn);
+  turns.set(sessionId, turn);
+  turn.catch(() => {}).then(() => { if (turns.get(sessionId) === turn) turns.delete(sessionId); });
+  return turn;
+}
 
 /** Indentation (2026-12-05) : nombre d'ancêtres de l'élément qui sont eux-mêmes dans la préparation, en remontant
  *  tant que le parent y figure (garde-fou contre un cycle). */
@@ -314,6 +285,7 @@ export const liveSessionsRoutes: FastifyPluginAsync = async (fastify) => {
       session: {
         id: s.id, spaceId: s.spaceId, parentSpaceId: s.parentSpaceId, hostId: s.hostId, status: s.status,
         controllerId: s.controllerId ?? null, currentEntryId: s.currentEntryId ?? null,
+        diffusionMode: s.diffusionMode ?? 'CONFIDENTIAL',
         startedAt: new Date(s.startedAt).toISOString(), liveAt: s.liveAt ? new Date(s.liveAt).toISOString() : null,
         endedAt: s.endedAt ? new Date(s.endedAt).toISOString() : null,
         previousSession: link(s.previousSession), nextSession: link(s.nextSession),
@@ -438,7 +410,7 @@ export const liveSessionsRoutes: FastifyPluginAsync = async (fastify) => {
       await prisma.liveSessionAgendaItem.createMany({
         data: initialRows.map((row, position) => ({
           sessionId: s.id, presenterId: userId, sourceItemId: row.id, sourceSpaceId: parent.id,
-          title: row.title || 'Sans titre', position, ...lockFields(body.lockAll),
+          title: row.title || 'Sans titre', position,
         })),
       });
     }
@@ -590,78 +562,106 @@ export const liveSessionsRoutes: FastifyPluginAsync = async (fastify) => {
     return { roles };
   });
 
-  /** Notes du présentateur consécutives juste avant une ligne : leurs contenus « montrés avec l'élément suivant ». */
-  /** Accès revérifié comme notesBefore : source lisible par l'appelant, sinon par l'auteur de la note ; note
-   *  dont la source ne se résout plus → ignorée. */
-  async function noteContentsBefore(sessionId: string, rowId: string, request: FastifyRequest) {
-    const rows: any[] = (await prisma.liveSessionAgendaItem.findMany({ where: { sessionId }, orderBy: { position: 'asc' } })) ?? [];
-    const extras: Array<{ itemId: string; contentIds: string[] }> = [];
-    for (let i = rows.findIndex((r) => r.id === rowId) - 1; i >= 0 && rows[i].presenterNote; i--) {
-      const ids: string[] = rows[i].noteSharedContentIds ?? [];
-      if (!ids.length) continue;
-      const src = await resolveSource(prisma, request.user.userId, rows[i].sourceItemId, rows[i].sourceSpaceId, request.isAdminMode)
-        ?? await resolveSource(prisma, rows[i].presenterId, rows[i].sourceItemId, rows[i].sourceSpaceId);
-      if (src) extras.unshift({ itemId: src.id, contentIds: ids });
-    }
-    return extras;
-  }
+  /** Source d'une ligne : lisible par l'appelant, sinon par l'auteur de la ligne (ajoutée par un participant depuis un
+   *  espace que l'animateur ne lit pas : l'accès de son auteur suffit). */
+  const rowSource = async (row: any, request: FastifyRequest) =>
+    await resolveSource(prisma, request.user.userId, row.sourceItemId, row.sourceSpaceId, request.isAdminMode)
+      ?? await resolveSource(prisma, row.presenterId, row.sourceItemId, row.sourceSpaceId);
 
-  // Afficher un élément (host/présentateur) — copie verrouillée + diffusion
-  fastify.post<{ Params: { id: string } }>('/:id/display', { preHandler: [fastify.authenticate] }, async (request, reply) => {
-    const userId = request.user.userId;
-    const s = await prisma.liveSession.findUnique({ where: { id: request.params.id } });
-    if (!s) return reply.notFound('Séance introuvable');
-    if (!(await hasRoleOrAdmin(s, request))) return reply.forbidden('Seuls l\'animateur et les présentateurs peuvent afficher');
-    if (s.status !== 'LIVE') return reply.conflict(s.status === 'PREPARED' ? 'Séance pas encore démarrée' : 'Séance terminée');
-    const body = displaySchema.parse(request.body);
-    let agendaRow: any = null;
-    let sourceItemId: string;
-    let sourceSpaceId: string | undefined;
-    const fromAgenda = (body as { agendaItemId?: string }).agendaItemId;
-    if (fromAgenda) {
-      agendaRow = await prisma.liveSessionAgendaItem.findFirst({ where: { id: fromAgenda, sessionId: s.id } });
-      if (!agendaRow) return reply.notFound('Ligne de préparation introuvable');
-      // Note du présentateur : jamais affichée ni copiée (2026-12-05)
-      if (agendaRow.presenterNote) return reply.conflict('Note du présentateur : elle n\'est jamais diffusée');
-      sourceItemId = agendaRow.sourceItemId;
-      sourceSpaceId = agendaRow.sourceSpaceId;
-    } else {
-      const direct = body as { sourceItemId: string; sourceSpaceId?: string };
-      sourceItemId = direct.sourceItemId;
-      sourceSpaceId = direct.sourceSpaceId;
-    }
-    // Ligne ajoutée par un participant depuis un espace que l'animateur ne lit pas : l'accès de son auteur suffit
-    const src = await resolveSource(prisma, userId, sourceItemId, sourceSpaceId, request.isAdminMode)
-      ??(agendaRow ? await resolveSource(prisma, agendaRow.presenterId, sourceItemId, sourceSpaceId) : null);
-    if (!src) return reply.notFound('Élément source introuvable');
-
-    // Contenus choisis des notes du présentateur juste avant la ligne : montrés avec elle (2026-12-05)
-    const extraContents = agendaRow ? await noteContentsBefore(s.id, agendaRow.id, request) : [];
-    let displayed;
-    try {
-      // Ligne de préparation : sa diffusion décide de ce que la copie reprend ; affichage libre (Rechercher) : tout
-      displayed = await copyItemToSession(prisma, {
-        sourceItemId: src.id, sourceSpaceId: src.spaceId, sessionSpaceId: s.spaceId, userId,
-        share: agendaRow
-          ? { description: agendaRow.shareDescription ?? true, hiddenContentIds: agendaRow.hiddenContentIds ?? [], ...(extraContents.length && { extraContents }) }
-          : undefined,
-      });
-    } catch (err) {
-      if (err instanceof SessionCopyError) return reply.notFound(err.message);
-      throw err;
-    }
+  /** Met un élément à l'écran de tous (nouvelle entrée du fil). */
+  async function putOnScreen(sessionId: string, userId: string, { item, children }: LiveDisplayedItem) {
     const entry = await prisma.liveSessionEntry.create({
-      data: { sessionId: s.id, kind: 'DISPLAY', userId, itemId: displayed.item.id, itemTitle: displayed.item.title },
+      data: { sessionId, kind: 'DISPLAY', userId, itemId: item.id, itemTitle: item.title },
       include: { user: { select: USER_SELECT } },
     });
-    await prisma.liveSession.update({ where: { id: s.id }, data: { currentEntryId: entry.id } });
-    const event: LiveEvent = { type: 'display', entry: toEntry(entry), displayed: { item: displayed.item, children: displayed.children } };
-    liveHub.broadcast(s.id, event);
-    if (agendaRow) {
-      await prisma.liveSessionAgendaItem.update({ where: { id: agendaRow.id }, data: { presentedAt: new Date() } });
-      await broadcastAgenda(s, request);
-    }
+    await prisma.liveSession.update({ where: { id: sessionId }, data: { currentEntryId: entry.id } });
+    const event = { type: 'display' as const, entry: toEntry(entry), displayed: { item, children } };
+    liveHub.broadcast(sessionId, event);
     return { entry: event.entry, displayed: event.displayed };
+  }
+
+  /** Renvoie à tous l'élément déjà à l'écran, après un changement de ses composants. */
+  async function refreshScreen(s: any, displayed: LiveDisplayedItem) {
+    const entry = await prisma.liveSessionEntry.findUnique({ where: { id: s.currentEntryId }, include: { user: { select: USER_SELECT } } });
+    liveHub.broadcast(s.id, { type: 'display', entry: toEntry(entry), displayed: { item: displayed.item, children: displayed.children } });
+  }
+
+  /** Copie d'une ligne complétée des composants choisis ; la ligne retient sa copie et ce qui est diffusé. */
+  async function projectRow(s: any, row: any, src: { id: string; spaceId: string }, userId: string, choose: (parts: string[]) => string[], latestFirst = false, data: object = {}) {
+    const { diffused, ...displayed } = await projectToSession(prisma, {
+      sourceItemId: src.id, sourceSpaceId: src.spaceId, sessionSpaceId: s.spaceId, userId,
+      copyItemId: row.copyItemId ?? null, diffused: asDiffused(row.diffusedParts), choose, latestFirst,
+    });
+    await prisma.liveSessionAgendaItem.update({
+      where: { id: row.id }, data: { presentedAt: new Date(), copyItemId: displayed.item.id, diffusedParts: diffused, ...data },
+    });
+    return displayed;
+  }
+
+  /** Ligne d'un élément projeté hors préparation (Rechercher, Présenter) : la sienne, sinon une nouvelle, juste après la
+   *  ligne à l'écran — « Suivant » reprend ensuite la préparation où elle en était. */
+  async function rowForSource(s: any, src: { id: string; spaceId: string; title: string | null }, userId: string) {
+    const rows: any[] = (await prisma.liveSessionAgendaItem.findMany({ where: { sessionId: s.id }, orderBy: { position: 'asc' } })) ?? [];
+    const own = rows.find((r) => r.sourceItemId === src.id);
+    if (own) return own;
+    const shown = await currentCopy(s);
+    const after = (shown && rows.find((r) => r.copyItemId === shown.id)) ?? rows[rows.length - 1];
+    const position = after ? after.position + 1 : 0;
+    await prisma.liveSessionAgendaItem.updateMany({ where: { sessionId: s.id, position: { gte: position } }, data: { position: { increment: 1 } } });
+    return prisma.liveSessionAgendaItem.create({
+      data: { sessionId: s.id, presenterId: userId, sourceItemId: src.id, sourceSpaceId: src.spaceId, title: src.title || 'Sans titre', position },
+    });
+  }
+
+  // Mode de la régie (animateur) : Confidentiel ou Ouvert — vaut pour la suite, ne touche pas ce qui est déjà montré
+  fastify.put<{ Params: { id: string } }>('/:id/mode', { preHandler: [fastify.authenticate] }, async (request, reply) => {
+    const s = await sessionForHost(reply, request.params.id, request);
+    if (!s) return reply;
+    if (s.status === 'ENDED') return reply.conflict('Séance terminée');
+    const { mode } = modeSchema.parse(request.body);
+    await prisma.liveSession.update({ where: { id: s.id }, data: { diffusionMode: mode } });
+    liveHub.broadcast(s.id, { type: 'mode', mode });
+    return { mode };
+  });
+
+  // Projeter un élément (host/présentateur) — copie verrouillée + diffusion selon le mode de la séance
+  fastify.post<{ Params: { id: string } }>('/:id/display', { preHandler: [fastify.authenticate] }, async (request, reply) => {
+    const userId = request.user.userId;
+    const session = await prisma.liveSession.findUnique({ where: { id: request.params.id } });
+    if (!session) return reply.notFound('Séance introuvable');
+    if (!(await hasRoleOrAdmin(session, request))) return reply.forbidden('Seuls l\'animateur et les présentateurs peuvent afficher');
+    const body = displaySchema.parse(request.body) as { agendaItemId?: string; sourceItemId?: string; sourceSpaceId?: string };
+    return inTurn(session.id, async () => {
+      // Relue à son tour : mode, statut et élément à l'écran ont pu changer pendant l'attente
+      const s = await prisma.liveSession.findUnique({ where: { id: session.id } });
+      if (s.status !== 'LIVE') return reply.conflict(s.status === 'PREPARED' ? 'Séance pas encore démarrée' : 'Séance terminée');
+      let row: any;
+      let src: Awaited<ReturnType<typeof resolveSource>>;
+      if (body.agendaItemId) {
+        row = await prisma.liveSessionAgendaItem.findFirst({ where: { id: body.agendaItemId, sessionId: s.id } });
+        if (!row) return reply.notFound('Ligne de préparation introuvable');
+        src = await rowSource(row, request);
+      } else {
+        src = await resolveSource(prisma, userId, body.sourceItemId!, body.sourceSpaceId, request.isAdminMode);
+        // Élément déjà dans l'espace de séance : réaffiché tel quel (pas de copie de copie, pas de ligne)
+        if (src && src.spaceId === s.spaceId) {
+          const own = await readSessionItem(prisma, src.id, s.spaceId);
+          return own ? putOnScreen(s.id, userId, own) : reply.notFound('Élément source introuvable');
+        }
+        if (src) row = await rowForSource(s, src, userId);
+      }
+      if (!src) return reply.notFound('Élément source introuvable');
+      const state = { diffusedParts: Object.keys(asDiffused(row.diffusedParts)), withheldParts: row.withheldParts ?? [] };
+      try {
+        const displayed = await projectRow(s, row, src, userId, (parts) => partsToProject(s.diffusionMode ?? 'CONFIDENTIAL', parts, state));
+        const shown = await putOnScreen(s.id, userId, displayed);
+        await broadcastAgenda(s, request);
+        return shown;
+      } catch (err) {
+        if (err instanceof SessionCopyError) return reply.notFound(err.message);
+        throw err;
+      }
+    });
   });
 
   // Démarrer (host) : PREPARED → LIVE
@@ -689,27 +689,27 @@ export const liveSessionsRoutes: FastifyPluginAsync = async (fastify) => {
     const rows: Array<{ id: string; title: string | null }> = [src];
     // « Avec ses N sous-éléments » : toute la descendance, dans l'ordre de l'arbre (2026-12-04)
     if (body.includeChildren) rows.push(...((await descendantsInOrder(prisma, [src.id], src.spaceId)).get(src.id) ?? []));
-    // Nouvelle version d'un item déjà présent (2026-12-05) : juste après sa dernière ligne, les suivantes décalées ;
-    // sinon en fin de préparation
-    const lastVersion = await prisma.liveSessionAgendaItem.findFirst({
-      where: { sessionId: s.id, sourceItemId: src.id }, orderBy: { position: 'desc' }, select: { position: true },
-    });
+    // Un élément n'a qu'une ligne (2026-12-19) : déjà là, seuls ses sous-éléments manquants sont ajoutés, à sa suite
+    const ids = new Set(rows.map((r) => r.id));
+    const present: any[] = ((await prisma.liveSessionAgendaItem.findMany({ where: { sessionId: s.id }, orderBy: { position: 'asc' } })) ?? [])
+      .filter((r: any) => ids.has(r.sourceItemId));
+    const missing = rows.filter((r) => !present.some((p) => p.sourceItemId === r.id));
+    if (missing.length === 0) return reply.conflict('Déjà dans la préparation');
     let position: number;
-    if (lastVersion) {
-      position = lastVersion.position + 1;
+    if (present.length) {
+      position = present[present.length - 1].position + 1;
       await prisma.liveSessionAgendaItem.updateMany({
-        where: { sessionId: s.id, position: { gte: position } }, data: { position: { increment: rows.length } },
+        where: { sessionId: s.id, position: { gte: position } }, data: { position: { increment: missing.length } },
       });
     } else {
       const max = await prisma.liveSessionAgendaItem.aggregate({ where: { sessionId: s.id }, _max: { position: true } });
       position = (max?._max?.position ?? -1) + 1;
     }
-    for (const row of rows) {
+    for (const row of missing) {
       await prisma.liveSessionAgendaItem.create({
         data: {
           sessionId: s.id, presenterId: userId, sourceItemId: row.id, sourceSpaceId: src.spaceId,
-          title: row.title || 'Sans titre', position: position++, presenterNote: body.presenterNote ?? false,
-          ...lockFields(body.lockAll),
+          title: row.title || 'Sans titre', position: position++,
         },
       });
     }
@@ -733,13 +733,16 @@ export const liveSessionsRoutes: FastifyPluginAsync = async (fastify) => {
       sourceSpaceId === s.parentSpaceId ? 'member' : 'read');
     if ('forbidden' in resolved) return reply.forbidden(resolved.forbidden);
     if ('badRequest' in resolved) return reply.badRequest(resolved.badRequest);
+    // Un élément n'a qu'une ligne (2026-12-19) : ceux déjà dans la préparation sont laissés où ils sont
+    const present = new Set(((await prisma.liveSessionAgendaItem.findMany({ where: { sessionId: s.id }, select: { sourceItemId: true } })) ?? []).map((r: any) => r.sourceItemId));
+    const missing = resolved.rows.filter((row, i, all) => !present.has(row.id) && all.findIndex((r) => r.id === row.id) === i);
+    if (missing.length === 0) return reply.conflict('Déjà dans la préparation');
     const max = await prisma.liveSessionAgendaItem.aggregate({ where: { sessionId: s.id }, _max: { position: true } });
     const start = (max?._max?.position ?? -1) + 1;
     await prisma.liveSessionAgendaItem.createMany({
-      data: resolved.rows.map((row, i) => ({
+      data: missing.map((row, i) => ({
         sessionId: s.id, presenterId: userId, sourceItemId: row.id, sourceSpaceId,
-        title: row.title || 'Sans titre', position: start + i, presenterNote: body.presenterNote ?? false,
-        ...lockFields(body.lockAll),
+        title: row.title || 'Sans titre', position: start + i,
       })),
     });
     return broadcastAgenda(s, request);
@@ -782,129 +785,72 @@ export const liveSessionsRoutes: FastifyPluginAsync = async (fastify) => {
     return { s, row };
   }
 
-  // Diffusion d'une ligne : élément SOURCE (description, contenus) pour choisir ce qui sera copié (2026-12-05).
+  // Élément SOURCE d'une ligne (description, contenus) : ce que contient la carte choisie dans la régie.
   // Lu avec les droits de l'appelant, sinon ceux de l'auteur de la ligne (même règle que l'affichage).
   fastify.get<{ Params: { id: string; agendaId: string } }>('/:id/agenda/:agendaId/source', { preHandler: [fastify.authenticate] }, async (request, reply) => {
     const found = await shareableRow(reply, request);
     if (!found) return reply;
     const { row } = found;
-    const src = await resolveSource(prisma, request.user.userId, row.sourceItemId, row.sourceSpaceId, request.isAdminMode)
-      ?? await resolveSource(prisma, row.presenterId, row.sourceItemId, row.sourceSpaceId);
+    const src = await rowSource(row, request);
     if (!src) return reply.notFound('Élément source introuvable');
     const item = await prisma.item.findUnique({ where: { id: src.id }, select: SOURCE_VIEW_SELECT });
     return { description: item?.description ?? null, contents: item?.contents ?? [] };
   });
 
-  // Diffusion d'une ligne : description copiée ou non, contenus non copiés (séance non terminée)
-  fastify.put<{ Params: { id: string; agendaId: string } }>('/:id/agenda/:agendaId/share', { preHandler: [fastify.authenticate] }, async (request, reply) => {
+  // Diffuser ou garder des composants d'une ligne (auteur de la ligne ou animateur, séance non terminée)
+  fastify.put<{ Params: { id: string; agendaId: string } }>('/:id/agenda/:agendaId/parts', { preHandler: [fastify.authenticate] }, async (request, reply) => {
     const found = await shareableRow(reply, request);
     if (!found) return reply;
-    const { s, row } = found;
-    if (s.status === 'ENDED') return reply.conflict('Séance terminée');
-    const body = agendaShareSchema.parse(request.body);
-    await prisma.liveSessionAgendaItem.update({
-      where: { id: row.id },
-      data: {
-        shareDescription: body.shareDescription, hiddenContentIds: [...new Set(body.hiddenContentIds)],
-        ...(body.presenterNote !== undefined && { presenterNote: body.presenterNote }),
-        ...(body.noteSharedContentIds !== undefined && { noteSharedContentIds: [...new Set(body.noteSharedContentIds)] }),
-      },
-    });
-    return broadcastAgenda(s, request);
-  });
-
-  // Description réservée de l'élément affiché : celle de la SOURCE quand la copie n'en a pas (non diffusée),
-  // pour l'animateur et les présentateurs seulement, s'ils lisent l'espace source (2026-12-05)
-  fastify.get<{ Params: { id: string } }>('/:id/private-notes', { preHandler: [fastify.authenticate] }, async (request, reply) => {
-    const s = await prisma.liveSession.findUnique({ where: { id: request.params.id } });
-    if (!s) return reply.notFound('Séance introuvable');
-    if (!(await hasRoleOrAdmin(s, request))) return reply.forbidden('Réservé à l\'animateur et aux présentateurs');
-    const copy = await currentCopy(s);
-    if (!copy?.sourceItemId) return { description: null, contents: [], notes: [] };
-    const reserved = await reservedOf(s, copy, request);
-    return { description: reserved.description, contents: reserved.contents, notes: await notesBefore(s, copy.sourceItemId, request) };
-  });
-
-  // Diffuser en direct ce qui était réservé (demande Thomas 2026-12-06 : tout verrouiller, puis choisir en direct) :
-  // l'animateur ou un présentateur publie la description et/ou des contenus réservés de l'élément affiché — recopiés
-  // dans la copie, réaffichée à tous ; la ligne de préparation est mise à jour (publié = diffusé désormais)
-  fastify.post<{ Params: { id: string } }>('/:id/publish', { preHandler: [fastify.authenticate] }, async (request, reply) => {
-    const s = await prisma.liveSession.findUnique({ where: { id: request.params.id } });
-    if (!s) return reply.notFound('Séance introuvable');
-    if (!(await hasRoleOrAdmin(s, request))) return reply.forbidden('Réservé à l\'animateur et aux présentateurs');
-    if (s.status !== 'LIVE') return reply.conflict('Séance pas en direct');
-    const body = publishSchema.parse(request.body ?? {});
-    const copy = await currentCopy(s);
-    if (!copy?.sourceItemId) return reply.conflict('Aucun élément affiché');
-    const reserved = await reservedOf(s, copy, request);
-    if (!reserved.source) return reply.notFound('Élément source illisible');
-    const publishDescription = !!body.description && !!reserved.description;
-    const reservedIds = new Set(reserved.contents.map((c) => c.id));
-    const contentIds = [...new Set(body.contentIds ?? [])].filter((id) => reservedIds.has(id));
-    if (!publishDescription && contentIds.length === 0) return reply.conflict('Rien de réservé à diffuser');
-    const displayed = await publishReserved(prisma, {
-      copyId: copy.id, sessionSpaceId: s.spaceId, sourceItemId: copy.sourceItemId, userId: request.user.userId,
-      ...(publishDescription && { description: { description: reserved.source.description, content: reserved.source.content } }),
-      contentIds,
-    });
-    // Ligne affichée : ce qui vient d'être publié est diffusé aux affichages suivants (marqueur « * » développé)
-    if (reserved.row) {
-      const hidden: string[] = reserved.row.hiddenContentIds ?? [];
-      const allIds = reserved.source.contents.map((c: any) => c.id);
-      const stillHidden = allIds.filter((id: string) => isContentHidden(hidden, id) && !contentIds.includes(id));
-      await prisma.liveSessionAgendaItem.update({
-        where: { id: reserved.row.id },
-        data: { hiddenContentIds: stillHidden, ...(publishDescription && { shareDescription: true }) },
-      });
-    }
-    const entry = await prisma.liveSessionEntry.findUnique({ where: { id: s.currentEntryId! }, include: { user: { select: USER_SELECT } } });
-    const event: LiveEvent = { type: 'display', entry: toEntry(entry), displayed };
-    liveHub.broadcast(s.id, event);
-    if (reserved.row) await broadcastAgenda(s, request);
-    return { entry: event.entry, displayed };
-  });
-
-  /** Réservé de l'élément affiché, si l'appelant lit l'espace source : description (quand la copie n'en a pas) et
-   *  contenus de la source que la ligne affichée ne diffuse pas (aucun pour un affichage libre : tout y est diffusé). */
-  async function reservedOf(s: any, copy: any, request: FastifyRequest) {
-    const none = { description: null as string | null, contents: [] as LiveAgendaSource['contents'], row: null as any, source: null as any };
-    const source = await prisma.item.findUnique({ where: { id: copy.sourceItemId }, select: { ...SOURCE_VIEW_SELECT, content: true, spaceId: true } });
-    if (!source || !(await checkSpaceAccess(prisma, request.user.userId, source.spaceId, request.isAdminMode))) return none;
-    const rows: any[] = (await prisma.liveSessionAgendaItem.findMany({ where: { sessionId: s.id }, orderBy: { position: 'asc' } })) ?? [];
-    const row = displayedRow(rows, copy.sourceItemId)?.r ?? null;
-    const hidden: string[] = row?.hiddenContentIds ?? [];
-    return {
-      description: copy.description ? null : source.description ?? null,
-      contents: row ? (source.contents ?? []).filter((c: any) => isContentHidden(hidden, c.id)) : [],
-      row, source,
-    };
-  }
-
-  /** Ligne de préparation de l'élément affiché : la dernière présentée de cet élément, sinon la première qui le porte. */
-  function displayedRow(rows: any[], sourceItemId: string) {
-    const matching = rows.map((r, i) => ({ r, i })).filter(({ r }) => r.sourceItemId === sourceItemId && !r.presenterNote);
-    return matching.filter(({ r }) => r.presentedAt).sort((a, b) => +new Date(b.r.presentedAt) - +new Date(a.r.presentedAt))[0] ?? matching[0];
-  }
-
-  /** Notes du présentateur qui précèdent, dans la préparation, la ligne de l'élément affiché (lignes presenterNote
-   *  consécutives juste avant elle) ; seulement celles de l'appelant, toutes pour l'animateur (2026-12-05). */
-  async function notesBefore(s: any, sourceItemId: string, request: FastifyRequest): Promise<LivePresenterNote[]> {
-    const rows: any[] = (await prisma.liveSessionAgendaItem.findMany({ where: { sessionId: s.id }, orderBy: { position: 'asc' } })) ?? [];
-    const shown = displayedRow(rows, sourceItemId);
-    if (!shown) return [];
-    const before: any[] = [];
-    for (let i = shown.i - 1; i >= 0 && rows[i].presenterNote; i--) before.unshift(rows[i]);
-    const host = await canHost(s, request);
-    const notes: LivePresenterNote[] = [];
-    for (const row of before.filter((r) => host || r.presenterId === request.user.userId)) {
-      const src = await resolveSource(prisma, request.user.userId, row.sourceItemId, row.sourceSpaceId, request.isAdminMode)
-        ?? await resolveSource(prisma, row.presenterId, row.sourceItemId, row.sourceSpaceId);
-      if (!src) continue;
+    if (!(await hasRoleOrAdmin(found.s, request))) return reply.forbidden('Réservé à l\'animateur et aux présentateurs');
+    const userId = request.user.userId;
+    const body = partsSchema.parse(request.body);
+    return inTurn(found.s.id, async () => {
+      // Relues à leur tour : un clic précédent a pu changer la copie, le mode ou l'élément à l'écran
+      const s = await prisma.liveSession.findUnique({ where: { id: found.s.id } });
+      const row = await prisma.liveSessionAgendaItem.findFirst({ where: { id: found.row.id, sessionId: s.id } });
+      if (!row) return reply.notFound('Ligne introuvable');
+      if (s.status === 'ENDED') return reply.conflict('Séance terminée');
+      const src = await rowSource(row, request);
+      if (!src) return reply.notFound('Élément source introuvable');
       const item = await prisma.item.findUnique({ where: { id: src.id }, select: SOURCE_VIEW_SELECT });
-      notes.push({ agendaId: row.id, title: row.title, description: item?.description ?? null, contents: item?.contents ?? [] });
-    }
-    return notes;
-  }
+      const known = sourceParts(item ?? {});
+      const parts = [...new Set(body.parts)].filter((p) => known.includes(p));
+      if (parts.length === 0) return reply.badRequest('Composant introuvable dans l\'élément');
+      const diffused = asDiffused(row.diffusedParts);
+      const withheld: string[] = row.withheldParts ?? [];
+      const onScreen = !!row.copyItemId && (await currentCopy(s))?.id === row.copyItemId;
+
+      if (!body.diffuse) {
+        const rest = row.copyItemId
+          ? await withdrawParts(prisma, { copyItemId: row.copyItemId, sessionSpaceId: s.spaceId, diffused, parts })
+          : diffused;
+        await prisma.liveSessionAgendaItem.update({
+          where: { id: row.id }, data: { withheldParts: [...new Set([...withheld, ...parts])], diffusedParts: rest },
+        });
+        const displayed = onScreen ? await readSessionItem(prisma, row.copyItemId, s.spaceId) : null;
+        if (displayed) await refreshScreen(s, displayed);
+        return broadcastAgenda(s, request);
+      }
+
+      const withheldParts = withheld.filter((p) => !parts.includes(p));
+      // Mode Ouvert, élément pas à l'écran : ces composants seront montrés à la prochaine projection
+      if (s.diffusionMode === 'OPEN' && !onScreen) {
+        await prisma.liveSessionAgendaItem.update({ where: { id: row.id }, data: { withheldParts } });
+        return broadcastAgenda(s, request);
+      }
+      if (s.status !== 'LIVE') return reply.conflict('Séance pas encore démarrée');
+      try {
+        const displayed = await projectRow(s, row, src, userId,
+          (all) => all.filter((p) => !!diffused[p] || parts.includes(p)), onScreen, { withheldParts });
+        if (onScreen && displayed.item.id === row.copyItemId) await refreshScreen(s, displayed);
+        else await putOnScreen(s.id, userId, displayed);
+      } catch (err) {
+        if (err instanceof SessionCopyError) return reply.notFound(err.message);
+        throw err;
+      }
+      return broadcastAgenda(s, request);
+    });
+  });
 
   // Préparation : réordonner (host : tout ; présentateur : ses lignes entre leurs positions)
   fastify.put<{ Params: { id: string } }>('/:id/agenda/order', { preHandler: [fastify.authenticate] }, async (request, reply) => {
@@ -923,49 +869,6 @@ export const liveSessionsRoutes: FastifyPluginAsync = async (fastify) => {
     }
     await prisma.$transaction(ids.map((id, position) => prisma.liveSessionAgendaItem.update({ where: { id }, data: { position } })));
     return broadcastAgenda(s, request);
-  });
-
-  // Sous-items de l'élément courant pas encore révélés (animateur seul — demande Thomas 2026-10-10)
-  fastify.get<{ Params: { id: string } }>('/:id/pending-children', { preHandler: [fastify.authenticate] }, async (request, reply) => {
-    const userId = request.user.userId;
-    const s = await prisma.liveSession.findUnique({ where: { id: request.params.id } });
-    if (!s) return reply.notFound('Séance introuvable');
-    if (!(await canHost(s, request))) return reply.forbidden('Réservé à l\'animateur');
-    const copy = await currentCopy(s);
-    if (!copy?.sourceItemId || !copy.sourceSpaceId) return [];
-    if (!(await checkSpaceAccess(prisma, userId, copy.sourceSpaceId, request.isAdminMode))) return [];
-    const revealed = await prisma.item.findMany({ where: { parentId: copy.id }, select: { sourceItemId: true } });
-    const revealedIds = new Set(revealed.map((r: any) => r.sourceItemId));
-    const children = await prisma.item.findMany({
-      where: { parentId: copy.sourceItemId, spaceId: copy.sourceSpaceId }, orderBy: { position: 'asc' }, select: { id: true, title: true },
-    });
-    return children.filter((c: any) => !revealedIds.has(c.id)).map((c: any) => ({ sourceItemId: c.id, title: c.title || 'Sans titre' }));
-  });
-
-  // Révéler un sous-item de l'élément courant (animateur seul, LIVE)
-  fastify.post<{ Params: { id: string } }>('/:id/reveal', { preHandler: [fastify.authenticate] }, async (request, reply) => {
-    const userId = request.user.userId;
-    const s = await prisma.liveSession.findUnique({ where: { id: request.params.id } });
-    if (!s) return reply.notFound('Séance introuvable');
-    if (!(await canHost(s, request))) return reply.forbidden('Réservé à l\'animateur');
-    if (s.status !== 'LIVE') return reply.conflict('Séance non démarrée ou terminée');
-    const { sourceItemId } = revealSchema.parse(request.body);
-    const copy = await currentCopy(s);
-    if (!copy?.sourceItemId || !copy.sourceSpaceId) return reply.badRequest('Aucun élément affiché');
-    const child = await prisma.item.findUnique({ where: { id: sourceItemId }, select: { id: true, parentId: true, spaceId: true } });
-    if (!child || child.parentId !== copy.sourceItemId) return reply.badRequest('Ce n\'est pas un sous-élément de l\'élément affiché');
-    if (!(await checkSpaceAccess(prisma, userId, child.spaceId, request.isAdminMode))) return reply.notFound('Élément source introuvable');
-    let revealed;
-    try {
-      revealed = await revealChildInSession(prisma, {
-        parentCopyId: copy.id, sourceChildId: child.id, sourceSpaceId: child.spaceId, sessionSpaceId: s.spaceId, userId,
-      });
-    } catch (err) {
-      if (err instanceof SessionCopyError) return reply.notFound(err.message);
-      throw err;
-    }
-    liveHub.broadcast(s.id, { type: 'reveal', parentItemId: copy.id, child: revealed });
-    return { child: revealed };
   });
 
   // Suite d'une séance terminée (animateur) : nouvelle séance préparée liée à la précédente.
@@ -1015,9 +918,8 @@ export const liveSessionsRoutes: FastifyPluginAsync = async (fastify) => {
       await prisma.liveSessionAgendaItem.createMany({
         data: remaining.map((a: any, position: number) => ({
           sessionId: next.id, presenterId: a.presenterId, sourceItemId: a.sourceItemId, sourceSpaceId: a.sourceSpaceId, title: a.title, position,
-          // Diffusion réglée : reprise dans la suite (2026-12-05)
-          shareDescription: a.shareDescription ?? true, hiddenContentIds: a.hiddenContentIds ?? [], presenterNote: a.presenterNote ?? false,
-          noteSharedContentIds: a.noteSharedContentIds ?? [],
+          // Composants gardés : repris dans la suite (rien n'y est encore diffusé)
+          withheldParts: a.withheldParts ?? [],
         })),
       });
     }

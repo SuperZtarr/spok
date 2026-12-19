@@ -8,6 +8,9 @@
 
 ## EN COURS
 
+- 2026-12-19 — MEP : séances, régie en mode Confidentiel / Ouvert (refonte de la diffusion ; enum LiveDiffusionMode + colonnes diffusionMode, withheldParts, diffusedParts, copyItemId par le db push, ajouts seulement ; annonce live-diffusion-mode datée 2026-12-19). Dev local : db push + generate + redémarrage par la session Start.
+- 2026-12-19 — Séance : refonte de la diffusion (mode Confidentiel / Ouvert, un bouton par composant, vert = déjà diffusé) : inscrit PRÊT POUR MEP, NON COMMITÉ, non vu à l'écran.
+
 - 2026-12-18 — MEP : vue « Vue d'ensemble » d'un espace (premier favori de tous les modes ; annonce view-space-dashboard datée 2026-12-18 ; viewMode.test → 36 vues).
 - 2026-12-18 — Vue « Vue d'ensemble » d'un espace (spaceDashboard) : suivi des tâches + pilotage + contenu sur une page, premier favori de tous les modes ; inscrit PRÊT POUR MEP, NON COMMITÉ.
 

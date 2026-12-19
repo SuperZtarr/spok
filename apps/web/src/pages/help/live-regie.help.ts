@@ -2,14 +2,15 @@
    la séance en plein écran plutôt que dans la fenêtre flottante), écrite en éléments d'aide (help/elements.ts) : un
    texte par fonction, repris par le « ? » (PageHelpButton), le tour et le mode Aide. Registre help/pageHelp.ts.
    Libellés tirés de components/live/liveLabels.ts. Couleurs : orange = séance en direct (LIVE_ACTION_CLASS).
-   Annonces sans date : live-regie (élément preparation), live-participant-view (élément participant, déplacé de
-   live-window le 2026-12-13 avec son bouton), live-regie-preview (élément apercu : rendu d'une carte et non-diffusé
-   estompé, 2026-12-13). 2026-12-15 : images des cartes, non diffusées estompées (élément preparation, annonce
-   live-regie-card-images) ; encadré réservé en tête de colonne quel que soit l'onglet (élément reserve). */
+   Annonces : live-regie (élément preparation), live-participant-view (élément participant). Refonte de la diffusion
+   (2026-12-19) : élément mode (annonce sans date live-diffusion-mode), element (contenu de la carte choisie) ; les
+   éléments apercu et reserve, et leurs annonces, sont retirés avec ces zones. États et couleurs lus dans PART_STATES,
+   LIVE_MODES et liveStyles.ts. */
 import type { HelpEntry } from '../../help/types';
 import { elementTourSteps, helpFromElements, type HelpElements } from '../../help/elements';
-import { LIVE_LABELS } from '../../components/live/liveLabels';
-import { CONFIDENTIAL_STYLE } from '../../components/live/liveStyles';
+import { LIVE_LABELS, LIVE_MODES } from '../../components/live/liveLabels';
+import { DIFFUSED_STYLE, ON_SCREEN_STYLE } from '../../components/live/liveStyles';
+import { PART_STATES } from '../../components/live/partState';
 
 const elements: HelpElements = {
   entete: {
@@ -18,10 +19,22 @@ const elements: HelpElements = {
     text: `Nom et état de la séance. La flèche revient à l'espace de la séance (fil, invités, présentateurs, compte-rendu). L'animateur y démarre la séance (« ${LIVE_LABELS.start} ») puis la termine (« ${LIVE_LABELS.end} », avec confirmation).`,
     side: 'bottom',
   },
+  mode: {
+    title: `${LIVE_MODES.CONFIDENTIAL.label} ou ${LIVE_MODES.OPEN.label}`,
+    short: 'Le choix qui décide de ce que la salle voit quand vous projetez.',
+    text: `« ${LIVE_MODES.CONFIDENTIAL.label} » (au départ de chaque séance) : ${LIVE_LABELS.project.toLowerCase()} met le titre seul à l'écran, puis vous cliquez « Diffuser » sur la description, une image, un fichier… pour les montrer un par un ; « ${LIVE_LABELS.next} » choisit la carte suivante sans rien montrer. « ${LIVE_MODES.OPEN.label} » : ${LIVE_LABELS.project.toLowerCase()} montre tout l'élément, sauf ce que vous gardez avec « Ne pas diffuser » ; « ${LIVE_LABELS.next} » projette la carte suivante. Le mode vaut pour toute la séance et se change à tout moment : ce qui est déjà à l'écran n'en est pas modifié. Seul l'animateur le change. « ${LIVE_LABELS.search} » et « Présenter » depuis un élément suivent aussi le mode.`,
+    side: 'bottom',
+    changes: [{
+      id: 'live-diffusion-mode',
+      kind: 'evolution',
+      text: 'Séances : la régie a deux modes. En Confidentiel, rien ne s\'affiche sans que vous le diffusiez ; en Ouvert, tout s\'affiche sauf ce que vous gardez. Ce choix remplace l\'œil, « Tout verrouiller », les versions et les notes du présentateur. Ce qui a déjà été diffusé est en vert.',
+      date: '2026-12-19',
+    }],
+  },
   suivant: {
-    title: 'Suivant',
-    short: 'Projeter la prochaine ligne non présentée.',
-    text: `« ${LIVE_LABELS.next} » projette la ligne qui suit celle à l'écran et n'a pas encore été présentée (les notes du présentateur sont sautées) ; son titre est dans le bouton. Quand il n'y a plus rien après, il reprend une ligne sautée plus haut ; tout présenté, il est grisé. Séance en direct seulement.`,
+    title: LIVE_LABELS.next,
+    short: 'Passer à la prochaine carte non présentée.',
+    text: `En mode « ${LIVE_MODES.OPEN.label} », « ${LIVE_LABELS.next} » projette la carte qui suit celle à l'écran et n'a pas encore été présentée. En mode « ${LIVE_MODES.CONFIDENTIAL.label} », il la choisit seulement : vous voyez son contenu, la salle ne voit rien de plus. Son titre est dans le bouton. Quand il n'y a plus rien après, il reprend une carte sautée plus haut. Séance en direct seulement.`,
     side: 'bottom',
   },
   participant: {
@@ -39,42 +52,25 @@ const elements: HelpElements = {
   preparation: {
     title: 'La préparation en cartes',
     short: 'Chaque élément à projeter, en grand.',
-    text: `Chaque ligne de la préparation est une carte : ses images (en grand la première diffusée ; s'il y en a plusieurs, toutes en miniatures dessous — celles qui ne seront pas diffusées sont estompées en gris), titre (↳ pour un sous-élément), espace d'origine, présentateur, heure de présentation et ce qu'elle diffuse. « Projeter » l'affiche à tous ; la carte à l'écran est cerclée d'orange, celles déjà présentées sont pâlies. L'œil règle ce qui est diffusé, × retire la ligne, la poignée la déplace (l'animateur toutes, un présentateur les siennes). « Ajouter des éléments » complète la préparation.`,
+    text: `Chaque ligne de la préparation est une carte : ses images (la première en grand, toutes en miniatures s'il y en a plusieurs), titre (↳ pour un sous-élément), espace d'origine, présentateur, heure de présentation. En ${DIFFUSED_STYLE.colorName} avec une coche : déjà présentée, ou image déjà diffusée ; en ${ON_SCREEN_STYLE.colorName} : à l'écran en ce moment. Cliquer sur une carte montre son contenu à droite, sans rien envoyer à l'écran. « ${LIVE_LABELS.project} » la met à l'écran selon le mode ; × la retire, la poignée la déplace (l'animateur toutes, un présentateur les siennes). « Ajouter des éléments » complète la préparation.`,
     side: 'right',
     changes: [{
-      id: 'live-regie-card-images',
-      kind: 'evolution',
-      text: 'Régie : chaque carte montre toutes les images de l\'élément ; celles qui ne seront pas diffusées sont estompées en gris.',
-      date: '2026-12-15',
-    }, {
       id: 'live-regie',
       kind: 'new',
       text: 'Séances : la régie pilote la séance en plein écran — la préparation en grandes cartes, « Suivant » pour projeter la ligne d\'après, et ce que voit la salle à côté. Elle s\'ouvre depuis le bandeau de la séance ou la pastille « En direct ».',
       date: '2026-12-14',
     }],
   },
-  apercu: {
-    title: 'Aperçu d\'une carte',
-    short: 'Le rendu d\'un élément avant de le projeter.',
-    text: `Cliquez sur une carte (hors de ses boutons) : l'onglet « ${LIVE_LABELS.preview} » montre son rendu à l'écran tel que la salle le verra avec son réglage de diffusion actuel — titre, description si elle est diffusée, images et contenus diffusés. En dessous, en ${CONFIDENTIAL_STYLE.colorName} et estompé en gris, ce qu'elle ne diffuse pas, pour vous seul. « Régler la diffusion » ouvre l'œil de la ligne et l'aperçu suit aussitôt ; « Projeter » l'affiche à tous. Une note du présentateur n'est jamais projetée : l'aperçu montre ce qu'elle fait voir avec l'élément suivant. Seuls l'auteur de la ligne et l'animateur voient son contenu.`,
+  element: {
+    title: 'Contenu de la carte',
+    short: 'Tout ce qu\'elle contient, et ce qui en est diffusé.',
+    text: `« ${LIVE_LABELS.element} » montre la description et tous les contenus de la carte choisie, pour vous seul. Sous chacun, son état et un bouton. « ${PART_STATES.onScreen.label} » (${ON_SCREEN_STYLE.colorName}) et « ${PART_STATES.diffused.label} » (${DIFFUSED_STYLE.colorName}) : la salle l'a vu ; le bouton le retire de l'écran et de l'espace de la séance. « ${PART_STATES.hidden.label} » : « Diffuser » le montre aussitôt à tous, et met l'élément à l'écran s'il n'y est pas. En mode « ${LIVE_MODES.OPEN.label} », « ${PART_STATES.planned.label} » : partira avec l'élément ; « ${PART_STATES.withheld.label} » : ne partira pas. Quand vous en diffusez plusieurs l'un après l'autre, le dernier s'affiche au-dessus. « ${LIVE_LABELS.diffuseAll} » envoie tout ce qui reste. Seuls l'auteur de la ligne et l'animateur voient ce contenu.`,
     side: 'left',
-    changes: [{
-      id: 'live-regie-preview',
-      kind: 'evolution',
-      text: 'Régie : cliquez sur une carte pour voir son rendu à l\'écran avant de la projeter, avec ce qu\'elle ne diffuse pas estompé en gris.',
-      date: '2026-12-15',
-    }],
   },
   ecran: {
     title: 'À l\'écran',
     short: 'Ce que voit la salle.',
-    text: `« ${LIVE_LABELS.onScreen} » montre en petit ce que voient les participants. En direct, l'onglet « ${LIVE_LABELS.search} » projette un élément absent de la préparation.`,
-    side: 'left',
-  },
-  reserve: {
-    title: 'Réservé, à diffuser',
-    short: 'Publier en direct ce que l\'élément à l\'écran garde pour vous.',
-    text: `En tête de la colonne de droite, quel que soit l'onglet, tant qu'un élément est à l'écran : l'encadré « Réservé au présentateur », en ${CONFIDENTIAL_STYLE.colorName} — sa description et chacun de ses contenus non diffusés, chacun avec « Diffuser » pour le montrer aussitôt à tous, et « Tout diffuser » ; les notes du présentateur qui le précèdent. Pour l'animateur, les sous-éléments « À révéler ». Rien de réservé : l'encadré n'apparaît pas.`,
+    text: `« ${LIVE_LABELS.onScreen} » montre en petit ce que voient les participants. En direct, l'onglet « ${LIVE_LABELS.search} » projette un élément absent de la préparation : il y est ajouté, et le mode s'applique.`,
     side: 'left',
   },
 };
@@ -83,7 +79,7 @@ const derived = helpFromElements(elements);
 
 export const help: HelpEntry = {
   title: 'Régie de la séance',
-  summary: 'Piloter une séance en plein écran : projeter les éléments de la préparation, passer au suivant, voir ce que voit la salle et ce qui vous est réservé.',
+  summary: 'Piloter une séance en plein écran : projeter les éléments de la préparation, choisir ce qui est diffusé (mode Confidentiel ou Ouvert), passer au suivant, voir ce que voit la salle.',
   ...derived,
   tour: [
     {

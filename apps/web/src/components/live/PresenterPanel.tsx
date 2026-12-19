@@ -1,7 +1,7 @@
 /*
  * PresenterPanel — panneau « Rechercher » (bandeau de séance et fenêtre en direct, animateur/présentateurs, séance en
- * direct) : recherche avec portée (ItemSearchPicker, bornée par l'API aux espaces lisibles) puis « Afficher » → copie
- * verrouillée + diffusion.
+ * direct) : recherche avec portée (ItemSearchPicker, bornée par l'API aux espaces lisibles) puis « Projeter » → l'élément
+ * est ajouté à la préparation et projeté selon le mode de la séance (2026-12-19 : titre seul en Confidentiel).
  * Tant que rien n'est saisi (demande Thomas 2026-12-04) : les éléments de l'espace parent ABSENTS de la préparation
  * (sourceItemId des lignes), pour présenter d'un clic ce qui n'était pas prévu. Même requête (clé et taille) que
  * AddAgendaItemsDialog, relue à chaque ouverture.
@@ -13,6 +13,7 @@ import { useQuery } from '@tanstack/react-query';
 import type { LiveSessionState } from '@spok/shared';
 import { itemsApi } from '../../lib/api';
 import { ItemSearchPicker } from '../ItemSearchPicker';
+import { LIVE_LABELS } from './liveLabels';
 
 interface Props {
   state: LiveSessionState;
@@ -48,7 +49,7 @@ export function PresenterPanel({ state, onDisplay }: Props) {
         communitySpaceId={sessionSpaceId}
         excludeSpaceId={sessionSpaceId}
         browseItems={notInAgenda}
-        actionLabel="Afficher"
+        actionLabel={LIVE_LABELS.project}
         onPick={(hit) => onDisplay(hit.spaceId, hit.id)}
       />
     </div>

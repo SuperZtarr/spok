@@ -1004,6 +1004,7 @@ model LiveSession {
   status         LiveSessionStatus @default(PREPARED)
   controllerId   String?
   currentEntryId String?
+  diffusionMode  LiveDiffusionMode @default(CONFIDENTIAL)
   startedAt      DateTime          @default(now())
   liveAt         DateTime?
   endedAt        DateTime?
@@ -1024,6 +1025,13 @@ model LiveSession {
 
   @@index([parentSpaceId])
   @@map("live_sessions")
+}
+
+// Mode de diffusion de la régie (2026-12-19) : CONFIDENTIAL = projeter ne montre que le titre, chaque composant se diffuse
+// à la main ; OPEN = projeter montre tout, sauf les composants gardés (withheldParts).
+enum LiveDiffusionMode {
+  CONFIDENTIAL
+  OPEN
 }
 
 enum LiveSessionStatus {
@@ -1087,6 +1095,15 @@ model LiveSessionAgendaItem {
   position      Int
   presentedAt   DateTime?
   createdAt     DateTime  @default(now())
+  // Diffusion (2026-12-19) — composant = « description » ou id d'un contenu de la source.
+  // withheldParts : gardés par l'animateur (jamais projetés d'office en mode OPEN).
+  // diffusedParts : déjà diffusés, { composant: id du contenu dans la copie } (« description » pour la description).
+  // copyItemId : copie de la ligne dans l'espace de séance, complétée ou allégée au fil des choix.
+  withheldParts String[] @default([])
+  diffusedParts Json     @default("{}")
+  copyItemId    String?
+  // ANCIENS RÉGLAGES, plus lus ni écrits depuis le 2026-12-19 (colonnes gardées : les retirer effacerait des données en
+  // production) : shareDescription, hiddenContentIds, presenterNote, noteSharedContentIds.
   // Diffusion (2026-12-05) : ce que la copie affichée reprend de la source. false = description non copiée (réservée au
   // présentateur) ; hiddenContentIds = contenus de la source non copiés. Défaut : tout diffusé.
   shareDescription Boolean  @default(true)

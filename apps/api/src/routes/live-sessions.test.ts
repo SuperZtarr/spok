@@ -1,5 +1,5 @@
 /* TNR des routes /live-sessions : création (PREPARED, OWNER communauté), accès (membres du parent), démarrage,
- * préparation (ajout/retrait/ordre), affichage (direct ou depuis la préparation), révélation des sous-items, fin,
+ * préparation (ajout/retrait/ordre), mode Confidentiel / Ouvert et diffusion composant par composant (2026-12-19), fin,
  * compte-rendu (/end le génère sans bloquer la clôture, /:id/report animateur + séance terminée ; liveReport mocké),
  * mode admin (tous les droits sur toutes les séances : une vérification par garde contournée). */
 import { describe, it, expect, beforeEach, vi } from 'vitest'
@@ -10,9 +10,12 @@ import { jwtPlugin } from '../plugins/jwt.js'
 
 vi.mock('../utils/sessionCopy.js', () => ({
   SessionCopyError: class extends Error { code = 'NOT_FOUND' },
-  copyItemToSession: vi.fn(async () => ({ item: { id: 'copy-1', title: 'Budget', tags: [] }, children: [], reused: false })),
-  revealChildInSession: vi.fn(async () => ({ id: 'copy-c1', title: 'Ligne', parentId: 'copy-1', tags: [] })),
-  publishReserved: vi.fn(async () => ({ item: { id: 'copy-1', title: 'Budget', description: '<p>publiée</p>', tags: [] }, children: [] })),
+  projectToSession: vi.fn(async (_p: any, params: any) => ({
+    item: { id: 'copy-1', title: 'Budget', tags: [] }, children: [],
+    diffused: Object.fromEntries(params.choose(['description', 'c1', 'c2']).map((k: string) => [k, `copie-${k}`])),
+  })),
+  withdrawParts: vi.fn(async (_p: any, { diffused, parts }: any) => Object.fromEntries(Object.entries(diffused).filter(([k]) => !parts.includes(k)))),
+  readSessionItem: vi.fn(async (_p: any, id: string) => ({ item: { id, title: 'Budget', tags: [] }, children: [] })),
   cloneSessionCopies: vi.fn(async () => 0),
   LIVE_ITEM_INCLUDE: { tags: { include: { tag: true } }, contents: { select: { id: true } } },
 }))
@@ -110,16 +113,6 @@ describe('/live-sessions', () => {
       const rows = prisma.liveSessionAgendaItem.createMany.mock.calls[0][0].data
       expect(rows.map((r: any) => [r.sourceItemId, r.position])).toEqual([['A', 0], ['A2', 1], ['A1', 2], ['B', 3]])
       expect(rows[0]).toMatchObject({ sessionId: 'ls-1', presenterId: USER, sourceSpaceId: 'parent', title: 'Accueil' })
-      expect(rows[0].hiddenContentIds).toBeUndefined()
-    })
-
-    it('« Tout verrouiller » à la création : lignes créées sans description ni contenu diffusés', async () => {
-      prisma.item.findMany.mockImplementation(async (args: any) => (args.where.id ? [{ id: 'B', title: 'Bilan' }] : []))
-      await app.inject({
-        method: 'POST', url: '/live-sessions', headers: auth(),
-        payload: { parentSpaceId: 'parent', agenda: [{ sourceItemId: 'B' }], lockAll: true },
-      })
-      expect(prisma.liveSessionAgendaItem.createMany.mock.calls[0][0].data[0]).toMatchObject({ sourceItemId: 'B', shareDescription: false, hiddenContentIds: ['*'] })
     })
 
     it("refuse un élément qui n'appartient pas à l'espace parent, sans rien créer", async () => {
@@ -193,6 +186,7 @@ describe('/live-sessions', () => {
     prisma.liveSessionRole.findUnique.mockResolvedValue({ role: 'HOST' })
     prisma.spaceMembership.findUnique.mockResolvedValue({ role: 'MEMBER' })
     prisma.item.findUnique.mockResolvedValue({ id: 'i1', spaceId: 'src', title: 'Budget' })
+    prisma.liveSessionAgendaItem.create.mockResolvedValue({ id: 'new', sourceItemId: 'i1', sourceSpaceId: 'src' })
     prisma.liveSessionEntry.create.mockResolvedValue({ id: 'e2', kind: 'DISPLAY', createdAt: new Date(), userId: USER, itemId: 'copy-1', itemTitle: 'Budget', user: { id: USER, name: 'Thomas', avatarUrl: null } })
     const res = await app.inject({ method: 'POST', url: '/live-sessions/ls-1/display', headers: auth(), payload: { sourceSpaceId: 'src', sourceItemId: 'i1' } })
     expect(res.statusCode).toBe(200)
@@ -336,87 +330,148 @@ describe('/live-sessions', () => {
     prisma.liveSessionEntry.create.mockResolvedValue({ id: 'e3', kind: 'DISPLAY', createdAt: new Date(), userId: USER, itemId: 'copy-1', itemTitle: 'Budget', user: { id: USER, name: 'Thomas', avatarUrl: null } })
     const res = await app.inject({ method: 'POST', url: '/live-sessions/ls-1/display', headers: auth(), payload: { agendaItemId: 'a' } })
     expect(res.statusCode).toBe(200)
-    expect(prisma.liveSessionAgendaItem.update).toHaveBeenCalledWith(expect.objectContaining({ where: { id: 'a' }, data: { presentedAt: expect.any(Date) } }))
+    expect(prisma.liveSessionAgendaItem.update).toHaveBeenCalledWith(expect.objectContaining({
+      where: { id: 'a' }, data: { presentedAt: expect.any(Date), copyItemId: 'copy-1', diffusedParts: {} },
+    }))
   })
 
-  describe('diffusion d\'une ligne et indentation (2026-12-05)', () => {
-    it('display depuis la préparation : la copie suit la diffusion de la ligne', async () => {
-      const { copyItemToSession } = await import('../utils/sessionCopy.js')
-      prisma.liveSession.findUnique.mockResolvedValue(session)
+  describe('diffusion selon le mode (refonte 2026-12-19)', () => {
+    const entry = { id: 'e1', kind: 'DISPLAY', createdAt: new Date(), userId: USER, itemId: 'copy-1', itemTitle: 'Budget', user: { id: USER, name: 'Thomas', avatarUrl: null } }
+    /** Séance, ligne « a » (description, c1, c2 dans la source) ; onScreen : sa copie est à l'écran. */
+    const setup = (over: { mode?: string; status?: string; hostId?: string; row?: any; onScreen?: boolean } = {}) => {
+      prisma.liveSession.findUnique.mockResolvedValue({
+        ...session, status: over.status ?? 'LIVE', hostId: over.hostId ?? USER, diffusionMode: over.mode ?? 'CONFIDENTIAL',
+        currentEntryId: over.onScreen ? 'e1' : null,
+      })
       prisma.liveSessionRole.findUnique.mockResolvedValue({ role: 'HOST' })
-      prisma.liveSessionAgendaItem.findFirst.mockResolvedValue({ id: 'a', sessionId: 'ls-1', sourceItemId: 'i1', sourceSpaceId: 'src', shareDescription: false, hiddenContentIds: ['c2'] })
-      prisma.item.findUnique.mockResolvedValue({ id: 'i1', spaceId: 'src', title: 'Budget' })
       prisma.spaceMembership.findUnique.mockResolvedValue({ role: 'MEMBER' })
-      prisma.liveSessionEntry.create.mockResolvedValue({ id: 'e3', kind: 'DISPLAY', createdAt: new Date(), userId: USER, itemId: 'copy-1', itemTitle: 'Budget', user: { id: USER, name: 'Thomas', avatarUrl: null } })
-      await app.inject({ method: 'POST', url: '/live-sessions/ls-1/display', headers: auth(), payload: { agendaItemId: 'a' } })
-      expect(copyItemToSession).toHaveBeenLastCalledWith(expect.anything(), expect.objectContaining({ share: { description: false, hiddenContentIds: ['c2'] } }))
+      prisma.item.findUnique.mockImplementation(async ({ select }: any) => (select?.contents
+        ? { description: '<p>d</p>', contents: [{ id: 'c1' }, { id: 'c2' }] }
+        : { id: 'i1', spaceId: 'src', title: 'Budget' }))
+      prisma.item.findFirst.mockImplementation(async ({ where }: any) => ({ id: where.id }))
+      prisma.liveSessionEntry.create.mockResolvedValue({ ...entry, id: 'e2' })
+      prisma.liveSessionEntry.findUnique.mockResolvedValue(entry)
+      prisma.liveSessionAgendaItem.findFirst.mockResolvedValue({
+        id: 'a', sessionId: 'ls-1', presenterId: USER, sourceItemId: 'i1', sourceSpaceId: 'src', diffusedParts: {}, withheldParts: [],
+        copyItemId: over.onScreen ? 'copy-1' : null, ...over.row,
+      })
+      prisma.liveSessionAgendaItem.findMany.mockResolvedValue([])
+    }
+    const display = (payload: object = { agendaItemId: 'a' }) => app.inject({ method: 'POST', url: '/live-sessions/ls-1/display', headers: auth(), payload })
+    const setParts = (parts: string[], diffuse: boolean) => app.inject({ method: 'PUT', url: '/live-sessions/ls-1/agenda/a/parts', headers: auth(), payload: { parts, diffuse } })
+    const saved = () => prisma.liveSessionAgendaItem.update.mock.calls.at(-1)![0].data
+
+    it('projeter en Confidentiel : titre seul', async () => {
+      setup()
+      expect((await display()).statusCode).toBe(200)
+      expect(saved()).toMatchObject({ diffusedParts: {}, copyItemId: 'copy-1' })
     })
 
-    it('display : contenus choisis des notes du présentateur juste avant la ligne, montrés avec elle', async () => {
-      const { copyItemToSession } = await import('../utils/sessionCopy.js')
-      prisma.liveSession.findUnique.mockResolvedValue(session)
-      prisma.liveSessionRole.findUnique.mockResolvedValue({ role: 'HOST' })
-      prisma.liveSessionAgendaItem.findFirst.mockResolvedValue({ id: 'a', sessionId: 'ls-1', sourceItemId: 'i1', sourceSpaceId: 'src', shareDescription: true, hiddenContentIds: [] })
+    it('projeter en Ouvert : tout, sauf les composants gardés', async () => {
+      setup({ mode: 'OPEN', row: { withheldParts: ['c2'] } })
+      await display()
+      expect(Object.keys(saved().diffusedParts)).toEqual(['description', 'c1'])
+    })
+
+    it('reprojeter en Confidentiel : ce qui a déjà été diffusé revient', async () => {
+      setup({ row: { diffusedParts: { c1: 'x' }, copyItemId: 'copy-1' } })
+      await display()
+      expect(Object.keys(saved().diffusedParts)).toEqual(['c1'])
+    })
+
+    it('élément hors préparation : ajouté juste après la ligne à l\'écran, et suit le mode', async () => {
+      setup({ onScreen: true })
       prisma.liveSessionAgendaItem.findMany.mockResolvedValue([
-        { id: 'n0', presenterNote: true, sourceItemId: 'note0', noteSharedContentIds: ['x'] },
-        { id: 'b', presenterNote: false, sourceItemId: 'autre' },
-        { id: 'n1', presenterNote: true, sourceItemId: 'note1', noteSharedContentIds: ['img1'] },
-        { id: 'n2', presenterNote: true, sourceItemId: 'note2', noteSharedContentIds: [] },
-        { id: 'a', presenterNote: false, sourceItemId: 'i1' },
+        { id: 'z', position: 0, sourceItemId: 'z', copyItemId: 'copy-1', presenter: {} }, { id: 'y', position: 1, sourceItemId: 'y', presenter: {} },
       ])
-      prisma.item.findUnique.mockImplementation(async ({ where }: any) => ({ id: where.id, spaceId: 'src', title: 'Budget' }))
-      prisma.spaceMembership.findUnique.mockResolvedValue({ role: 'MEMBER' })
-      prisma.liveSessionEntry.create.mockResolvedValue({ id: 'e3', kind: 'DISPLAY', createdAt: new Date(), userId: USER, itemId: 'copy-1', itemTitle: 'Budget', user: { id: USER, name: 'Thomas', avatarUrl: null } })
-      await app.inject({ method: 'POST', url: '/live-sessions/ls-1/display', headers: auth(), payload: { agendaItemId: 'a' } })
-      expect(copyItemToSession).toHaveBeenLastCalledWith(expect.anything(), expect.objectContaining({
-        share: { description: true, hiddenContentIds: [], extraContents: [{ itemId: 'note1', contentIds: ['img1'] }] },
-      }))
+      prisma.item.findMany.mockResolvedValue([])
+      prisma.liveSessionAgendaItem.create.mockResolvedValue({ id: 'new', sourceItemId: 'i1', sourceSpaceId: 'src' })
+      expect((await display({ sourceItemId: 'i1' })).statusCode).toBe(200)
+      expect(prisma.liveSessionAgendaItem.updateMany).toHaveBeenCalledWith({ where: { sessionId: 'ls-1', position: { gte: 1 } }, data: { position: { increment: 1 } } })
+      expect(prisma.liveSessionAgendaItem.create.mock.calls[0][0].data).toMatchObject({ sourceItemId: 'i1', position: 1 })
+      expect(saved().diffusedParts).toEqual({})
     })
 
-    it('display : note dont la source n\'est plus lisible → ses contenus ne sont pas montrés', async () => {
-      const { copyItemToSession } = await import('../utils/sessionCopy.js')
-      prisma.liveSession.findUnique.mockResolvedValue(session)
-      prisma.liveSessionRole.findUnique.mockResolvedValue({ role: 'HOST' })
-      prisma.liveSessionAgendaItem.findFirst.mockResolvedValue({ id: 'a', sessionId: 'ls-1', sourceItemId: 'i1', sourceSpaceId: 'src', shareDescription: true, hiddenContentIds: [] })
-      prisma.liveSessionAgendaItem.findMany.mockResolvedValue([
-        { id: 'n1', presenterNote: true, sourceItemId: 'secret', sourceSpaceId: 'src', presenterId: 'u2', noteSharedContentIds: ['img1'] },
-        { id: 'a', presenterNote: false, sourceItemId: 'i1' },
-      ])
-      prisma.item.findUnique.mockImplementation(async ({ where }: any) => (where.id === 'secret' ? null : { id: where.id, spaceId: 'src', title: 'Budget' }))
-      prisma.spaceMembership.findUnique.mockResolvedValue({ role: 'MEMBER' })
-      prisma.liveSessionEntry.create.mockResolvedValue({ id: 'e4', kind: 'DISPLAY', createdAt: new Date(), userId: USER, itemId: 'copy-1', itemTitle: 'Budget', user: { id: USER, name: 'Thomas', avatarUrl: null } })
-      await app.inject({ method: 'POST', url: '/live-sessions/ls-1/display', headers: auth(), payload: { agendaItemId: 'a' } })
-      expect(copyItemToSession).toHaveBeenLastCalledWith(expect.anything(), expect.objectContaining({
-        share: { description: true, hiddenContentIds: [] },
-      }))
+    it('élément hors préparation qui y est déjà : sa ligne est projetée, aucune n\'est créée', async () => {
+      setup()
+      prisma.liveSessionAgendaItem.findMany.mockResolvedValue([{ id: 'a', position: 0, sourceItemId: 'i1', sourceSpaceId: 'src', presenter: {} }])
+      prisma.item.findMany.mockResolvedValue([])
+      await display({ sourceItemId: 'i1' })
+      expect(prisma.liveSessionAgendaItem.create).not.toHaveBeenCalled()
+      expect(prisma.liveSessionAgendaItem.update.mock.calls[0][0].where).toEqual({ id: 'a' })
     })
 
-    it('display libre (Rechercher) : tout diffusé (pas de share)', async () => {
-      const { copyItemToSession } = await import('../utils/sessionCopy.js')
-      prisma.liveSession.findUnique.mockResolvedValue(session)
-      prisma.liveSessionRole.findUnique.mockResolvedValue({ role: 'HOST' })
-      prisma.item.findUnique.mockResolvedValue({ id: 'i1', spaceId: 'src', title: 'Budget' })
-      prisma.spaceMembership.findUnique.mockResolvedValue({ role: 'MEMBER' })
-      prisma.liveSessionEntry.create.mockResolvedValue({ id: 'e4', kind: 'DISPLAY', createdAt: new Date(), userId: USER, itemId: 'copy-1', itemTitle: 'Budget', user: { id: USER, name: 'Thomas', avatarUrl: null } })
-      await app.inject({ method: 'POST', url: '/live-sessions/ls-1/display', headers: auth(), payload: { sourceItemId: 'i1' } })
-      expect(copyItemToSession).toHaveBeenLastCalledWith(expect.anything(), expect.objectContaining({ share: undefined }))
+    it('Diffuser un composant, élément à l\'écran : ajouté à ce qui est montré, sans nouvelle entrée du fil', async () => {
+      const { projectToSession } = await import('../utils/sessionCopy.js')
+      const { liveHub } = await import('../utils/liveHub.js')
+      const broadcast = vi.spyOn(liveHub, 'broadcast')
+      setup({ onScreen: true, row: { diffusedParts: { c1: 'x' }, withheldParts: ['c2'] } })
+      expect((await setParts(['c2', 'inconnu'], true)).statusCode).toBe(200)
+      expect(projectToSession).toHaveBeenLastCalledWith(expect.anything(), expect.objectContaining({ copyItemId: 'copy-1', latestFirst: true }))
+      expect(saved()).toMatchObject({ withheldParts: [] })
+      expect(Object.keys(saved().diffusedParts)).toEqual(['c1', 'c2'])
+      expect(prisma.liveSessionEntry.create).not.toHaveBeenCalled()
+      expect(broadcast).toHaveBeenCalledWith('ls-1', expect.objectContaining({ type: 'display', entry: expect.objectContaining({ id: 'e1' }) }))
+      broadcast.mockRestore()
     })
 
-    it('PUT share : refusé au présentateur sur la ligne d\'un autre', async () => {
-      prisma.liveSession.findUnique.mockResolvedValue({ ...session, hostId: 'other' })
-      prisma.liveSessionAgendaItem.findFirst.mockResolvedValue({ id: 'a', presenterId: 'other', sessionId: 'ls-1' })
-      const res = await app.inject({ method: 'PUT', url: '/live-sessions/ls-1/agenda/a/share', headers: auth(), payload: { shareDescription: false, hiddenContentIds: [] } })
-      expect(res.statusCode).toBe(403)
+    it('Diffuser en Confidentiel, élément pas à l\'écran : il est projeté avec ce composant', async () => {
+      setup()
+      await setParts(['c1'], true)
+      expect(Object.keys(saved().diffusedParts)).toEqual(['c1'])
+      expect(prisma.liveSessionEntry.create).toHaveBeenCalledTimes(1)
+    })
+
+    it('Diffuser en Ouvert, élément pas à l\'écran : rendu à la prochaine projection, rien n\'est montré', async () => {
+      setup({ mode: 'OPEN', status: 'PREPARED', row: { withheldParts: ['c1', 'c2'] } })
+      expect((await setParts(['c1'], true)).statusCode).toBe(200)
+      expect(saved()).toEqual({ withheldParts: ['c2'] })
+      expect(prisma.liveSessionEntry.create).not.toHaveBeenCalled()
+    })
+
+    it('Diffuser en Confidentiel avant le démarrage → 409, rien n\'est écrit', async () => {
+      setup({ status: 'PREPARED' })
+      expect((await setParts(['c1'], true)).statusCode).toBe(409)
       expect(prisma.liveSessionAgendaItem.update).not.toHaveBeenCalled()
     })
 
-    it('PUT share : l\'auteur de la ligne enregistre la diffusion (doublons retirés)', async () => {
-      prisma.liveSession.findUnique.mockResolvedValue({ ...session, hostId: 'other' })
-      prisma.liveSessionAgendaItem.findFirst.mockResolvedValue({ id: 'a', presenterId: USER, sessionId: 'ls-1' })
-      prisma.liveSessionAgendaItem.findMany.mockResolvedValue([])
-      const res = await app.inject({ method: 'PUT', url: '/live-sessions/ls-1/agenda/a/share', headers: auth(), payload: { shareDescription: false, hiddenContentIds: ['c1', 'c1'] } })
-      expect(res.statusCode).toBe(200)
-      expect(prisma.liveSessionAgendaItem.update).toHaveBeenCalledWith({ where: { id: 'a' }, data: { shareDescription: false, hiddenContentIds: ['c1'] } })
+    it('Ne pas diffuser : retiré de la copie à l\'écran et gardé pour la suite', async () => {
+      const { withdrawParts } = await import('../utils/sessionCopy.js')
+      setup({ mode: 'OPEN', onScreen: true, row: { diffusedParts: { c1: 'x', c2: 'y' } } })
+      await setParts(['c1'], false)
+      expect(withdrawParts).toHaveBeenLastCalledWith(expect.anything(), expect.objectContaining({ copyItemId: 'copy-1', parts: ['c1'] }))
+      expect(saved()).toEqual({ withheldParts: ['c1'], diffusedParts: { c2: 'y' } })
+    })
+
+    it('composants : composant inconnu → 400 ; séance terminée → 409 ; ligne d\'un autre, présentateur → 403', async () => {
+      setup()
+      expect((await setParts(['inconnu'], true)).statusCode).toBe(400)
+      setup({ status: 'ENDED' })
+      expect((await setParts(['c1'], false)).statusCode).toBe(409)
+      setup({ hostId: 'other', row: { presenterId: 'other' } })
+      expect((await setParts(['c1'], true)).statusCode).toBe(403)
+    })
+
+    it('mode : animateur seul, valeur connue, séance non terminée ; annoncé à tous sans toucher l\'écran', async () => {
+      const { liveHub } = await import('../utils/liveHub.js')
+      const broadcast = vi.spyOn(liveHub, 'broadcast')
+      const setMode = (mode: string) => app.inject({ method: 'PUT', url: '/live-sessions/ls-1/mode', headers: auth(), payload: { mode } })
+      setup()
+      expect((await setMode('OPEN')).json()).toEqual({ mode: 'OPEN' })
+      expect(prisma.liveSession.update).toHaveBeenCalledWith({ where: { id: 'ls-1' }, data: { diffusionMode: 'OPEN' } })
+      expect(broadcast.mock.calls.map((c) => c[1])).toEqual([{ type: 'mode', mode: 'OPEN' }])
+      broadcast.mockRestore()
+      expect((await setMode('AUTRE')).statusCode).not.toBe(200)
+      setup({ status: 'ENDED' })
+      expect((await setMode('OPEN')).statusCode).toBe(409)
+      setup({ hostId: 'other' })
+      expect((await setMode('OPEN')).statusCode).toBe(403)
+    })
+
+    it('modes partagés = enum de la base', async () => {
+      const { LIVE_DIFFUSION_MODES } = await import('@spok/shared')
+      const { LiveDiffusionMode } = await import('@spok/database')
+      expect([...LIVE_DIFFUSION_MODES].sort()).toEqual(Object.keys(LiveDiffusionMode).sort())
     })
 
     it('GET source : description et contenus de l\'élément source', async () => {
@@ -431,171 +486,27 @@ describe('/live-sessions', () => {
       expect(res.json()).toEqual({ description: '<p>secret</p>', contents: [expect.objectContaining({ id: 'c1' })] })
     })
 
-    it('private-notes : refusé au participant', async () => {
-      prisma.liveSession.findUnique.mockResolvedValue({ ...session, hostId: 'other' })
-      prisma.liveSessionRole.findUnique.mockResolvedValue(null)
-      const res = await app.inject({ method: 'GET', url: '/live-sessions/ls-1/private-notes', headers: auth() })
-      expect(res.statusCode).toBe(403)
-    })
-
-    it('private-notes : description de la source quand la copie affichée n\'en a pas', async () => {
-      prisma.liveSession.findUnique.mockResolvedValue({ ...session, currentEntryId: 'e1' })
-      prisma.liveSessionRole.findUnique.mockResolvedValue({ role: 'HOST' })
-      prisma.liveSessionEntry.findUnique.mockResolvedValue({ id: 'e1', itemId: 'copy-1' })
-      prisma.item.findFirst.mockResolvedValue({ id: 'copy-1', description: null, sourceItemId: 'i1', sourceSpaceId: 'src' })
-      prisma.item.findUnique.mockResolvedValue({ description: '<p>notes</p>', spaceId: 'src' })
-      prisma.spaceMembership.findUnique.mockResolvedValue({ role: 'MEMBER' })
-      const res = await app.inject({ method: 'GET', url: '/live-sessions/ls-1/private-notes', headers: auth() })
-      expect(res.json()).toEqual({ description: '<p>notes</p>', contents: [], notes: [] })
-    })
-
-    it('private-notes : contenus réservés de la ligne affichée (« * » = tous)', async () => {
-      prisma.liveSession.findUnique.mockResolvedValue({ ...session, currentEntryId: 'e1' })
-      prisma.liveSessionRole.findUnique.mockResolvedValue({ role: 'HOST' })
-      prisma.liveSessionEntry.findUnique.mockResolvedValue({ id: 'e1', itemId: 'copy-1' })
-      prisma.item.findFirst.mockResolvedValue({ id: 'copy-1', description: null, sourceItemId: 'i1', sourceSpaceId: 'src' })
-      prisma.item.findUnique.mockResolvedValue({ description: '<p>d</p>', spaceId: 'src', contents: [{ id: 'c1', kind: 'IMAGE' }, { id: 'c2', kind: 'FILE' }] })
-      prisma.spaceMembership.findUnique.mockResolvedValue({ role: 'MEMBER' })
-      prisma.liveSessionAgendaItem.findMany.mockResolvedValue([{ id: 'a', sourceItemId: 'i1', presenterNote: false, hiddenContentIds: ['*'], shareDescription: false }])
-      const res = await app.inject({ method: 'GET', url: '/live-sessions/ls-1/private-notes', headers: auth() })
-      expect(res.json().contents.map((c: any) => c.id)).toEqual(['c1', 'c2'])
-      prisma.liveSessionAgendaItem.findMany.mockResolvedValue([{ id: 'a', sourceItemId: 'i1', presenterNote: false, hiddenContentIds: ['c2'], shareDescription: false }])
-      const res2 = await app.inject({ method: 'GET', url: '/live-sessions/ls-1/private-notes', headers: auth() })
-      expect(res2.json().contents.map((c: any) => c.id)).toEqual(['c2'])
-    })
-
-    it('note du présentateur : jamais affichée (409), rien n\'est copié', async () => {
-      const { copyItemToSession } = await import('../utils/sessionCopy.js')
-      const before = (copyItemToSession as any).mock.calls.length
-      prisma.liveSession.findUnique.mockResolvedValue(session)
-      prisma.liveSessionRole.findUnique.mockResolvedValue({ role: 'HOST' })
-      prisma.liveSessionAgendaItem.findFirst.mockResolvedValue({ id: 'n', sessionId: 'ls-1', sourceItemId: 'i1', sourceSpaceId: 'src', presenterNote: true })
-      const res = await app.inject({ method: 'POST', url: '/live-sessions/ls-1/display', headers: auth(), payload: { agendaItemId: 'n' } })
-      expect(res.statusCode).toBe(409)
-      expect((copyItemToSession as any).mock.calls.length).toBe(before)
-    })
-
-    it('ajout comme note du présentateur (unitaire et groupé)', async () => {
-      prisma.liveSession.findUnique.mockResolvedValue(session)
-      prisma.liveSessionRole.findUnique.mockResolvedValue({ role: 'HOST' })
-      prisma.spaceMembership.findUnique.mockResolvedValue({ role: 'MEMBER' })
-      prisma.item.findUnique.mockResolvedValue({ id: 'i1', spaceId: 'src', title: 'Intro' })
-      prisma.liveSessionAgendaItem.aggregate.mockResolvedValue({ _max: { position: 2 } })
-      prisma.liveSessionAgendaItem.findMany.mockResolvedValue([])
-      await app.inject({ method: 'POST', url: '/live-sessions/ls-1/agenda', headers: auth(), payload: { sourceItemId: 'i1', presenterNote: true } })
-      expect(prisma.liveSessionAgendaItem.create.mock.calls[0][0].data).toMatchObject({ sourceItemId: 'i1', presenterNote: true })
-    })
-
-    it('publish : participant refusé ; rien de réservé → 409 ; sinon pièces publiées, ligne mise à jour, réaffichée', async () => {
-      const { publishReserved } = await import('../utils/sessionCopy.js')
-      const { liveHub } = await import('../utils/liveHub.js')
-      const broadcast = vi.spyOn(liveHub, 'broadcast')
-      const live = { ...session, status: 'LIVE', currentEntryId: 'e1' }
-      prisma.liveSession.findUnique.mockResolvedValue(live)
-      prisma.liveSessionRole.findUnique.mockResolvedValue(null)
-      expect((await app.inject({ method: 'POST', url: '/live-sessions/ls-1/publish', headers: auth(), payload: { description: true } })).statusCode).toBe(403)
-
-      prisma.liveSessionRole.findUnique.mockResolvedValue({ role: 'PRESENTER' })
-      prisma.liveSessionEntry.findUnique.mockResolvedValue({ id: 'e1', itemId: 'copy-1', kind: 'DISPLAY', createdAt: new Date(), userId: USER, itemTitle: 'Budget', user: { id: USER, name: 'Thomas', avatarUrl: null } })
-      prisma.spaceMembership.findUnique.mockResolvedValue({ role: 'MEMBER' })
-      prisma.item.findFirst.mockResolvedValue({ id: 'copy-1', description: '<p>déjà</p>', sourceItemId: 'i1' })
-      prisma.item.findUnique.mockResolvedValue({ description: '<p>déjà</p>', content: null, spaceId: 'src', contents: [{ id: 'c1' }, { id: 'c2' }] })
-      prisma.liveSessionAgendaItem.findMany.mockResolvedValue([{ id: 'a', sourceItemId: 'i1', presenterNote: false, hiddenContentIds: [], shareDescription: true }])
-      expect((await app.inject({ method: 'POST', url: '/live-sessions/ls-1/publish', headers: auth(), payload: { description: true, contentIds: ['c1'] } })).statusCode).toBe(409)
-
-      prisma.item.findFirst.mockResolvedValue({ id: 'copy-1', description: null, sourceItemId: 'i1' })
-      prisma.item.findUnique.mockResolvedValue({ description: '<p>réservée</p>', content: null, spaceId: 'src', contents: [{ id: 'c1' }, { id: 'c2' }] })
-      prisma.liveSessionAgendaItem.findMany.mockResolvedValue([{ id: 'a', sourceItemId: 'i1', presenterNote: false, hiddenContentIds: ['*'], shareDescription: false }])
-      const res = await app.inject({ method: 'POST', url: '/live-sessions/ls-1/publish', headers: auth(), payload: { description: true, contentIds: ['c1', 'autre'] } })
-      expect(res.statusCode).toBe(200)
-      expect(publishReserved).toHaveBeenLastCalledWith(expect.anything(), expect.objectContaining({
-        copyId: 'copy-1', sourceItemId: 'i1', contentIds: ['c1'], description: { description: '<p>réservée</p>', content: null },
-      }))
-      expect(prisma.liveSessionAgendaItem.update).toHaveBeenCalledWith({ where: { id: 'a' }, data: { hiddenContentIds: ['c2'], shareDescription: true } })
-      expect(broadcast).toHaveBeenCalledWith('ls-1', expect.objectContaining({ type: 'display' }))
-      broadcast.mockRestore()
-    })
-
-    it('« Tout verrouiller » dès l\'ajout ; absent = tout diffusé', async () => {
+    it('élément déjà présent : 409 ; avec ses sous-éléments, seuls les manquants, à sa suite', async () => {
       prisma.liveSession.findUnique.mockResolvedValue(session)
       prisma.liveSessionRole.findUnique.mockResolvedValue({ role: 'HOST' })
       prisma.spaceMembership.findUnique.mockResolvedValue({ role: 'MEMBER' })
       prisma.item.findUnique.mockResolvedValue({ id: 'i1', spaceId: 'src', title: 'Photo' })
-      prisma.liveSessionAgendaItem.findFirst.mockResolvedValue(null)
-      prisma.liveSessionAgendaItem.aggregate.mockResolvedValue({ _max: { position: 0 } })
-      prisma.liveSessionAgendaItem.findMany.mockResolvedValue([])
-      await app.inject({ method: 'POST', url: '/live-sessions/ls-1/agenda', headers: auth(), payload: { sourceItemId: 'i1', lockAll: true } })
-      expect(prisma.liveSessionAgendaItem.create.mock.calls[0][0].data).toMatchObject({ sourceItemId: 'i1', shareDescription: false, hiddenContentIds: ['*'] })
-      await app.inject({ method: 'POST', url: '/live-sessions/ls-1/agenda', headers: auth(), payload: { sourceItemId: 'i1' } })
-      expect(prisma.liveSessionAgendaItem.create.mock.calls[1][0].data.hiddenContentIds).toBeUndefined()
+      prisma.liveSessionAgendaItem.findMany.mockResolvedValue([{ id: 'a', sourceItemId: 'i1', position: 1, presenter: {} }])
+      const add = (payload: object) => app.inject({ method: 'POST', url: '/live-sessions/ls-1/agenda', headers: auth(), payload })
+      expect((await add({ sourceItemId: 'i1' })).statusCode).toBe(409)
+      prisma.item.findMany.mockImplementation(async ({ where }: any) => (where.parentId?.in?.includes('i1') ? [{ id: 'k', title: 'Enfant', parentId: 'i1' }] : []))
+      await add({ sourceItemId: 'i1', includeChildren: true })
+      expect(prisma.liveSessionAgendaItem.updateMany).toHaveBeenCalledWith({ where: { sessionId: 'ls-1', position: { gte: 2 } }, data: { position: { increment: 1 } } })
+      expect(prisma.liveSessionAgendaItem.create.mock.calls.map((c: any[]) => [c[0].data.sourceItemId, c[0].data.position])).toEqual([['k', 2]])
     })
 
-    it('nouvelle version d\'un item déjà présent : insérée juste après sa dernière ligne, suivantes décalées', async () => {
-      prisma.liveSession.findUnique.mockResolvedValue(session)
-      prisma.liveSessionRole.findUnique.mockResolvedValue({ role: 'HOST' })
-      prisma.spaceMembership.findUnique.mockResolvedValue({ role: 'MEMBER' })
-      prisma.item.findUnique.mockResolvedValue({ id: 'i1', spaceId: 'src', title: 'Photo' })
-      prisma.liveSessionAgendaItem.findFirst.mockResolvedValue({ position: 1 })
-      prisma.liveSessionAgendaItem.findMany.mockResolvedValue([])
-      await app.inject({ method: 'POST', url: '/live-sessions/ls-1/agenda', headers: auth(), payload: { sourceItemId: 'i1' } })
-      expect(prisma.liveSessionAgendaItem.updateMany).toHaveBeenCalledWith({
-        where: { sessionId: 'ls-1', position: { gte: 2 } }, data: { position: { increment: 1 } },
-      })
-      expect(prisma.liveSessionAgendaItem.create.mock.calls[0][0].data).toMatchObject({ sourceItemId: 'i1', position: 2 })
-    })
-
-    it('résumé de diffusion : sortes des contenus diffusés seulement', async () => {
-      prisma.liveSession.findUnique.mockResolvedValue(session)
-      prisma.liveSessionRole.findUnique.mockResolvedValue({ role: 'HOST' })
-      prisma.spaceMembership.findUnique.mockResolvedValue({ role: 'MEMBER' })
-      prisma.item.findUnique.mockResolvedValue({ id: 'i1', spaceId: 'src', title: 'Photo' })
-      prisma.liveSessionAgendaItem.findFirst.mockResolvedValue(null)
-      prisma.liveSessionAgendaItem.aggregate.mockResolvedValue({ _max: { position: 0 } })
-      prisma.liveSessionAgendaItem.findMany.mockResolvedValue([
-        { id: 'a', sessionId: 'ls-1', presenterId: USER, presenter: { id: USER, name: 'Moi' }, sourceItemId: 'i1', sourceSpaceId: 'src', title: 'Photo', position: 0, hiddenContentIds: ['c1'] },
-      ])
-      prisma.item.findMany.mockResolvedValue([{ id: 'i1', parentId: null, contents: [{ id: 'c1', kind: 'IMAGE', url: 'u1' }, { id: 'c2', kind: 'IMAGE', url: 'u2' }, { id: 'c3', kind: 'FILE', url: 'u3' }] }])
-      const res = await app.inject({ method: 'POST', url: '/live-sessions/ls-1/agenda', headers: auth(), payload: { sourceItemId: 'i1' } })
-      expect(res.json()[0].sharedContentKinds).toEqual(['IMAGE', 'FILE'])
-      expect(res.json()[0].thumbnailUrl).toBe('u2')
-    })
-
-    it('private-notes : notes du présentateur juste avant la ligne affichée (les siennes ; pas celles d\'avant un autre élément)', async () => {
-      prisma.liveSession.findUnique.mockResolvedValue({ ...session, hostId: 'other', currentEntryId: 'e1' })
-      prisma.liveSessionRole.findUnique.mockResolvedValue({ role: 'PRESENTER' })
-      prisma.liveSessionEntry.findUnique.mockResolvedValue({ id: 'e1', itemId: 'copy-1' })
-      prisma.item.findFirst.mockResolvedValue({ id: 'copy-1', description: '<p>diffusée</p>', sourceItemId: 'x', sourceSpaceId: 'src' })
-      prisma.liveSessionAgendaItem.findMany.mockResolvedValue([
-        { id: 'n0', presenterNote: true, presenterId: USER, sourceItemId: 'note0', sourceSpaceId: 'src', title: 'Avant autre' },
-        { id: 'a', presenterNote: false, presenterId: USER, sourceItemId: 'y', sourceSpaceId: 'src', title: 'Autre' },
-        { id: 'n1', presenterNote: true, presenterId: USER, sourceItemId: 'note1', sourceSpaceId: 'src', title: 'Intro 1' },
-        { id: 'n2', presenterNote: true, presenterId: 'someone', sourceItemId: 'note2', sourceSpaceId: 'src', title: 'Intro d\'un autre' },
-        { id: 'b', presenterNote: false, presenterId: USER, sourceItemId: 'x', sourceSpaceId: 'src', title: 'Affiché', presentedAt: new Date() },
-      ])
-      prisma.spaceMembership.findUnique.mockResolvedValue({ role: 'MEMBER' })
-      prisma.item.findUnique.mockImplementation(async ({ where, select }: any) => (select?.contents
-        ? { description: `<p>${where.id}</p>`, contents: [] }
-        : { id: where.id, spaceId: 'src', title: where.id }))
-      const res = await app.inject({ method: 'GET', url: '/live-sessions/ls-1/private-notes', headers: auth() })
-      expect(res.json()).toEqual({ description: null, contents: [], notes: [{ agendaId: 'n1', title: 'Intro 1', description: '<p>note1</p>', contents: [] }] })
-    })
-
-    it('private-notes : rien quand la description est diffusée', async () => {
-      prisma.liveSession.findUnique.mockResolvedValue({ ...session, currentEntryId: 'e1' })
-      prisma.liveSessionRole.findUnique.mockResolvedValue({ role: 'HOST' })
-      prisma.liveSessionEntry.findUnique.mockResolvedValue({ id: 'e1', itemId: 'copy-1' })
-      prisma.item.findFirst.mockResolvedValue({ id: 'copy-1', description: '<p>diffusée</p>', sourceItemId: 'i1', sourceSpaceId: 'src' })
-      const res = await app.inject({ method: 'GET', url: '/live-sessions/ls-1/private-notes', headers: auth() })
-      expect(res.json()).toEqual({ description: null, contents: [], notes: [] })
-    })
-
-    it('préparation : niveau (depth) selon les ancêtres présents, vignette parmi les contenus diffusés', async () => {
+    it('préparation : niveau (depth) selon les ancêtres présents, vignette et composants d\'une ligne', async () => {
       prisma.liveSession.findUnique.mockResolvedValue({ ...session, roles: [{ userId: USER, role: 'HOST', user: { id: USER, name: 'T' } }], entries: [] })
       prisma.spaceMembership.findUnique.mockResolvedValue({ role: 'OWNER' })
       const row = (id: string, item: string, position: number, extra: any = {}) =>
         ({ id, presenterId: USER, sourceItemId: item, sourceSpaceId: 'src', title: id, position, presentedAt: null, presenter: { id: USER, name: 'T' }, ...extra })
       prisma.liveSessionAgendaItem.findMany.mockResolvedValue([
-        row('r1', 'p', 0), row('r2', 'c', 1, { hiddenContentIds: ['img-c'] }), row('r3', 'g', 2), row('r4', 'x', 3),
+        row('r1', 'p', 0), row('r2', 'c', 1, { withheldParts: ['img-c'], diffusedParts: { description: 'description' } }), row('r3', 'g', 2), row('r4', 'x', 3),
       ])
       prisma.item.findMany.mockImplementation(async ({ where }: any) => (where?.id?.in
         ? [
@@ -608,7 +519,7 @@ describe('/live-sessions', () => {
       const res = await app.inject({ method: 'GET', url: '/live-sessions/by-space/sess-space', headers: auth() })
       const agenda = res.json().agenda
       expect(agenda.map((a: any) => a.depth)).toEqual([0, 1, 2, 0])
-      expect(agenda[1]).toMatchObject({ thumbnailUrl: null, shareDescription: true, hiddenContentIds: ['img-c'] })
+      expect(agenda[1]).toMatchObject({ thumbnailUrl: 'https://cdn/c.webp', withheldParts: ['img-c'], diffusedParts: ['description'], copyItemId: null })
     })
   })
 
@@ -617,58 +528,6 @@ describe('/live-sessions', () => {
     prisma.liveSessionRole.findUnique.mockResolvedValue({ role: 'HOST' })
     const res = await app.inject({ method: 'POST', url: '/live-sessions/ls-1/display', headers: auth(), payload: { sourceItemId: 'i1' } })
     expect(res.statusCode).toBe(409)
-  })
-
-  describe('révélation des sous-items', () => {
-    const current = { ...session, currentEntryId: 'e2' }
-    beforeEach(() => {
-      prisma.liveSession.findUnique.mockResolvedValue(current)
-      prisma.liveSessionRole.findUnique.mockResolvedValue({ role: 'HOST' })
-      prisma.liveSessionEntry.findUnique.mockResolvedValue({ id: 'e2', itemId: 'copy-1' })
-      prisma.item.findFirst.mockResolvedValue({ id: 'copy-1', spaceId: 'sess-space', sourceItemId: 'src-1', sourceSpaceId: 'src' })
-      prisma.spaceMembership.findUnique.mockResolvedValue({ role: 'MEMBER' })
-    })
-
-    it("reveal et pending-children réservés à l'animateur (présentateur → 403)", async () => {
-      prisma.liveSession.findUnique.mockResolvedValue({ ...current, hostId: 'other' })
-      prisma.liveSessionRole.findUnique.mockResolvedValue({ role: 'PRESENTER' })
-      const reveal = await app.inject({ method: 'POST', url: '/live-sessions/ls-1/reveal', headers: auth(), payload: { sourceItemId: 'c1' } })
-      expect(reveal.statusCode).toBe(403)
-      const pending = await app.inject({ method: 'GET', url: '/live-sessions/ls-1/pending-children', headers: auth() })
-      expect(pending.statusCode).toBe(403)
-    })
-
-    it('reveal par un participant → 403', async () => {
-      prisma.liveSession.findUnique.mockResolvedValue({ ...current, hostId: 'other' })
-      prisma.liveSessionRole.findUnique.mockResolvedValue(null)
-      const res = await app.inject({ method: 'POST', url: '/live-sessions/ls-1/reveal', headers: auth(), payload: { sourceItemId: 'c1' } })
-      expect(res.statusCode).toBe(403)
-    })
-
-    it("reveal d'un item qui n'est pas enfant de l'élément courant → 400", async () => {
-      prisma.item.findUnique.mockResolvedValue({ id: 'x', parentId: 'other', spaceId: 'src' })
-      const res = await app.inject({ method: 'POST', url: '/live-sessions/ls-1/reveal', headers: auth(), payload: { sourceItemId: 'x' } })
-      expect(res.statusCode).toBe(400)
-    })
-
-    it('reveal : copie sous la copie courante', async () => {
-      prisma.item.findUnique.mockResolvedValue({ id: 'c1', parentId: 'src-1', spaceId: 'src' })
-      const { revealChildInSession } = await import('../utils/sessionCopy.js')
-      const res = await app.inject({ method: 'POST', url: '/live-sessions/ls-1/reveal', headers: auth(), payload: { sourceItemId: 'c1' } })
-      expect(res.statusCode).toBe(200)
-      expect(revealChildInSession).toHaveBeenCalledWith(expect.anything(), expect.objectContaining({ parentCopyId: 'copy-1', sourceChildId: 'c1' }))
-    })
-
-    it('pending-children exclut les enfants déjà révélés', async () => {
-      prisma.item.findMany.mockImplementation(async ({ where }: any) => {
-        if (where.parentId === 'copy-1') return [{ sourceItemId: 'c1' }]
-        if (where.parentId === 'src-1') return [{ id: 'c1', title: 'Un' }, { id: 'c2', title: 'Deux' }]
-        return []
-      })
-      const res = await app.inject({ method: 'GET', url: '/live-sessions/ls-1/pending-children', headers: auth() })
-      expect(res.statusCode).toBe(200)
-      expect(res.json()).toEqual([{ sourceItemId: 'c2', title: 'Deux' }])
-    })
   })
 
   describe('préparation avec sous-éléments', () => {
@@ -918,7 +777,7 @@ describe('/live-sessions', () => {
       expect(prisma.liveSessionRole.createMany).toHaveBeenCalledWith({ data: [{ sessionId: 'ls-2', userId: 'pres-1', role: 'PRESENTER' }] })
       const agenda = prisma.liveSessionAgendaItem.createMany.mock.calls[0][0].data
       // Diffusion reprise (défaut : tout diffusé)
-      expect(agenda).toEqual([{ sessionId: 'ls-2', presenterId: 'pres-1', sourceItemId: 'i2', sourceSpaceId: 'src', title: 'Reste', position: 0, shareDescription: true, hiddenContentIds: [], presenterNote: false, noteSharedContentIds: [] }])
+      expect(agenda).toEqual([{ sessionId: 'ls-2', presenterId: 'pres-1', sourceItemId: 'i2', sourceSpaceId: 'src', title: 'Reste', position: 0, withheldParts: [] }])
       expect(cloneSessionCopies).toHaveBeenCalledWith(expect.anything(), { fromSpaceId: 'sess-space', toSpaceId: 'sp-2' })
       expect(prisma.spaceMembership.create).toHaveBeenCalledWith({ data: { userId: 'pres-1', spaceId: 'sp-2', role: 'MEMBER' } })
     })
@@ -1171,6 +1030,7 @@ describe('/live-sessions', () => {
       prisma.liveSessionAgendaItem.aggregate.mockResolvedValue({ _max: { position: null } })
       prisma.liveSessionEntry.create.mockResolvedValue({ id: 'e1', kind: 'DISPLAY', createdAt: new Date(), user: presenter, itemId: 'copy-1', itemTitle: 'Budget' })
       prisma.item.findUnique.mockResolvedValue({ id: 'src', spaceId: 'parent', title: 'Budget' })
+      prisma.liveSessionAgendaItem.create.mockResolvedValue({ id: 'new', sourceItemId: 'src', sourceSpaceId: 'parent' })
       prisma.item.findMany.mockResolvedValue([{ id: 'A', title: 'Accueil' }])
       prisma.item.count.mockResolvedValue(2)
     })
@@ -1186,9 +1046,7 @@ describe('/live-sessions', () => {
       { name: 'préparation : ajout', method: 'POST', url: '/live-sessions/ls-1/agenda', payload: { sourceItemId: 'src' }, status: 'LIVE', ok: 200 },
       { name: 'préparation : ajout groupé', method: 'POST', url: '/live-sessions/ls-1/agenda/bulk', payload: { items: [{ sourceItemId: 'A' }] }, status: 'LIVE', ok: 200 },
       { name: 'préparation : sous-éléments à proposer', method: 'GET', url: '/live-sessions/ls-1/source-children?sourceItemId=src', status: 'LIVE', ok: 200 },
-      { name: 'sous-éléments à révéler', method: 'GET', url: '/live-sessions/ls-1/pending-children', status: 'LIVE', ok: 200 },
-      // Rien d'affiché : la garde passe, la requête échoue ensuite sur 400 (pas 403)
-      { name: 'révéler', method: 'POST', url: '/live-sessions/ls-1/reveal', payload: { sourceItemId: 'c' }, status: 'LIVE', ok: 400 },
+      { name: 'mode de la régie', method: 'PUT', url: '/live-sessions/ls-1/mode', payload: { mode: 'OPEN' }, status: 'LIVE', ok: 200 },
       { name: 'terminer', method: 'POST', url: '/live-sessions/ls-1/end', status: 'LIVE', ok: 200 },
       { name: 'compte-rendu', method: 'POST', url: '/live-sessions/ls-1/report', status: 'ENDED', ok: 200 },
       { name: 'état de la séance (by-space)', method: 'GET', url: '/live-sessions/by-space/sess-space', status: 'LIVE', ok: 200 },

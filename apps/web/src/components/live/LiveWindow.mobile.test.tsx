@@ -10,7 +10,7 @@ import { LiveWindow } from './LiveWindow'
 
 const entry = (id: string) => ({ id, kind: 'DISPLAY', createdAt: '2026-10-10T10:00:00Z', user: { id: 'u', name: 'Anim' }, itemId: 'c', itemTitle: 'T' })
 const state = (entryId: string): any => ({
-  session: { id: 'ls', spaceId: 'sp', status: 'LIVE' }, spaceName: 'S', roles: [], myRole: 'PARTICIPANT',
+  session: { id: 'ls', spaceId: 'sp', status: 'LIVE', diffusionMode: 'CONFIDENTIAL' }, spaceName: 'S', roles: [], myRole: 'PARTICIPANT',
   entries: [], agenda: [], presence: [],
   current: { entry: entry(entryId), item: { id: 'c', title: `Élément ${entryId}`, type: 'NOTE' }, children: [] },
 })

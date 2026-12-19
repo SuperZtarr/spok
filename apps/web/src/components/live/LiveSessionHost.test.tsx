@@ -16,7 +16,7 @@ import { useActiveLiveSessionStore } from '../../stores/activeLiveSession'
 import { useAuthStore } from '../../stores/auth'
 
 const state = (status: string) => ({
-  session: { id: 'ls', spaceId: 'sp', parentSpaceId: 'p', hostId: 'h', status, controllerId: null, currentEntryId: null, startedAt: 'x', liveAt: null, endedAt: null },
+  session: { id: 'ls', spaceId: 'sp', parentSpaceId: 'p', hostId: 'h', status, diffusionMode: 'CONFIDENTIAL', controllerId: null, currentEntryId: null, startedAt: 'x', liveAt: null, endedAt: null },
   spaceName: '2026-10-10', roles: [], myRole: 'PARTICIPANT', entries: [], agenda: [], current: null, presence: [],
 })
 

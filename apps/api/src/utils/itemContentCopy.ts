@@ -8,34 +8,30 @@
  * Le lot 5 (copier/coller, fusion, déplacement) réutilise ce module.
  * Aperçu d'un fichier (previewUrl, excerpt — 2026-11-11) : recopié comme l'adresse, image dupliquée si copyFiles.
  * Coordonnées (value, 2026-11-25) : recopiées, sauvegardées et restaurées comme le reste.
- * skipIds (2026-12-05) : contenus à ne pas recopier (diffusion d'une ligne de séance, sessionCopy) ; onlyIds : ne
- * recopier que ceux-là (contenus d'une note du présentateur ajoutés à la copie de l'élément suivant). skipIds avec
- * ALL_CONTENTS_HIDDEN (« Tout verrouiller », 2026-12-06) : aucun contenu recopié.
+ * Séance (sessionCopy, 2026-12-19) : onlyIds = ne recopier que ces contenus ; startPosition = les ranger à partir de
+ * cette position (au-dessus des contenus déjà là) ; copied = rempli avec { id source : id de la copie }.
  */
-import { isContentHidden } from '@spok/shared';
 import { isR2Configured, isR2Url, copyR2Object } from './r2.js';
 import { itemFileUrls, restoreTrashedFiles } from './storageTrash.js';
 
 export async function copyItemContents(
-  prisma: any, fromItemId: string, toItemId: string, opts: { userId: string; copyFiles: boolean; skipIds?: string[]; onlyIds?: string[] },
+  prisma: any, fromItemId: string, toItemId: string, opts: { userId: string; copyFiles: boolean; onlyIds?: string[]; startPosition?: number; copied?: Record<string, string> },
 ): Promise<number> {
   const all = await prisma.itemContent.findMany({ where: { itemId: fromItemId }, orderBy: [{ position: 'asc' }, { createdAt: 'asc' }] });
-  // skipIds : contenus non diffusés en séance (2026-12-05) — ni recopiés, ni leurs fichiers dupliqués ;
-  // onlyIds : seulement ceux-là (contenus d'une note du présentateur montrés avec l'élément suivant)
-  const kept = opts.onlyIds ? all.filter((c: any) => opts.onlyIds!.includes(c.id)) : all;
-  // skipIds peut contenir ALL_CONTENTS_HIDDEN (« * » : tout réservé, 2026-12-06)
-  const contents = opts.skipIds?.length ? kept.filter((c: any) => !isContentHidden(opts.skipIds!, c.id)) : kept;
+  const contents = opts.onlyIds ? all.filter((c: any) => opts.onlyIds!.includes(c.id)) : all;
   const copyOf = async (u: string | null) =>
     (opts.copyFiles && u && isR2Configured() && isR2Url(u) ? copyR2Object(u, toItemId) : u);
-  for (const c of contents) {
+  for (const [i, c] of contents.entries()) {
     const url = await copyOf(c.url);
     const previewUrl = await copyOf(c.previewUrl ?? null);
-    await prisma.itemContent.create({
+    const created = await prisma.itemContent.create({
       data: {
         itemId: toItemId, kind: c.kind, url, name: c.name, mimeType: c.mimeType, size: c.size, xml: c.xml,
-        previewUrl, excerpt: c.excerpt ?? null, value: c.value ?? null, position: c.position, createdById: opts.userId,
+        previewUrl, excerpt: c.excerpt ?? null, value: c.value ?? null,
+        position: opts.startPosition === undefined ? c.position : opts.startPosition + i, createdById: opts.userId,
       },
     });
+    if (opts.copied && created) opts.copied[c.id] = created.id;
   }
   return contents.length;
 }

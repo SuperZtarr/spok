@@ -1,4 +1,4 @@
-/* Tests de applyLiveEvent : convergence (deux présentateurs), fin/démarrage de séance, préparation, révélation de sous-items. */
+/* Tests de applyLiveEvent : convergence (deux présentateurs), fin/démarrage de séance, préparation, mode de diffusion. */
 import { describe, it, expect, vi } from 'vitest'
 
 vi.mock('../lib/api', () => ({ liveSessionsApi: {}, getValidAccessToken: vi.fn(), LIVE_API_URL: '/api' }))
@@ -42,12 +42,10 @@ describe('applyLiveEvent', () => {
     expect(applyLiveEvent(state, { type: 'agenda', agenda }).agenda).toBe(agenda)
   })
 
-  it("reveal ajoute le sous-item à l'élément courant (sans doublon), ignore un autre parent", () => {
-    const state: any = { session: {}, entries: [], current: { entry: newer, item: { id: 'c2' }, children: [] } }
-    const child: any = { id: 'k1', title: 'Ligne' }
-    const next = applyLiveEvent(state, { type: 'reveal', parentItemId: 'c2', child })
-    expect(next.current!.children.map((c) => c.id)).toEqual(['k1'])
-    expect(applyLiveEvent(next, { type: 'reveal', parentItemId: 'c2', child }).current!.children).toHaveLength(1)
-    expect(applyLiveEvent(state, { type: 'reveal', parentItemId: 'other', child }).current!.children).toHaveLength(0)
+  it('mode change le mode de la séance, rien d\'autre', () => {
+    const state: any = { session: { diffusionMode: 'CONFIDENTIAL' }, entries: [], current: { entry: newer } }
+    const next = applyLiveEvent(state, { type: 'mode', mode: 'OPEN' })
+    expect(next.session.diffusionMode).toBe('OPEN')
+    expect(next.current).toBe(state.current)
   })
 })

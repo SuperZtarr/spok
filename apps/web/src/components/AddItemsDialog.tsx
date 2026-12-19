@@ -14,8 +14,7 @@
  * ItemSearchPicker ; excludeSpaceId n'est jamais proposé au parcours non plus), search (props d'ItemSearchPicker),
  * browse : alreadyIds / alreadyLabel / alreadyDisabled (déjà présents chez l'appelant), defaultChecked (séance : tout
  * coché sauf le déjà-présent ; ailleurs rien), filter (éléments jamais proposés, ex. articles), intro, extra(espace)
- * (sous l'arbre : processus de l'Article), options (pied, à gauche : cases de l'Article) ; top / afterSearch : zones de
- * l'appelant (cases de la séance).
+ * (sous l'arbre : processus de l'Article), options (pied, à gauche : cases de l'Article).
  * Règles : aucune logique propre à un appelant ici (elle passe par les props) ; textes par défaut dans
  * help/itemSearch.hints.ts (ADD_ITEMS_HINTS), ceux d'un appelant dans sa fiche d'aide.
  */
@@ -60,15 +59,13 @@ interface Props {
   excludeSpaceId?: string;
   search: Omit<ItemSearchPickerProps, 'spaceId' | 'communitySpaceId' | 'excludeSpaceId' | 'autoFocus'>;
   browse?: AddItemsBrowse;
-  top?: ReactNode;
-  afterSearch?: ReactNode;
 }
 
 /** Valeur du menu « Communauté » pour les espaces personnels (sans communauté). */
 const PERSONAL = 'personal';
 const groupKey = (communityId: string | null) => communityId ?? PERSONAL;
 
-export function AddItemsDialog({ isOpen, onClose, title, devName, intro, spaceId, communitySpaceId, excludeSpaceId, search, browse, top, afterSearch }: Props) {
+export function AddItemsDialog({ isOpen, onClose, title, devName, intro, spaceId, communitySpaceId, excludeSpaceId, search, browse }: Props) {
   const { data: allSpaces } = useQuery({
     queryKey: ['spaces'],
     queryFn: () => spacesApi.list(),
@@ -137,9 +134,7 @@ export function AddItemsDialog({ isOpen, onClose, title, devName, intro, spaceId
   return (
     <Modal isOpen={isOpen} onClose={onClose} title={title} devName={devName}>
       {intro && <p className="text-sm text-muted-foreground mb-3">{intro}</p>}
-      {top}
       <ItemSearchPicker {...search} autoFocus spaceId={spaceId} communitySpaceId={communitySpaceId} excludeSpaceId={excludeSpaceId} />
-      {afterSearch}
       {browse && (
         <div className="mt-4 border-t border-border pt-3">
           <p className="text-sm text-muted-foreground mb-2">{browse.intro ?? H.browseIntro}</p>

@@ -4,21 +4,20 @@
  * Route /live/:spaceId/regie (spaceId = espace de la séance), hors Layout, plein écran. Ouverte par « Ouvrir la régie »
  * (bandeau de la séance LiveSessionBar, pastille de la séance en direct LiveWindow). Usage type : la régie sur
  * l'ordinateur de l'animateur, la vue participant (LiveParticipantPage) castée sur la TV.
- * - En-tête : nom et état de la séance (LIVE_STATUS_STYLE), « Suivant » (projette la prochaine ligne non présentée,
- *   nextRowId — agendaProgress.ts), « Vue participant » (nouvel onglet), Démarrer / Terminer (animateur, avec
- *   confirmation pour Terminer), retour à l'espace de la séance.
- * - Centre : la préparation en grandes cartes (AgendaPanel layout="cards") — projeter, diffuser, ordonner, ajouter.
- * - Colonne de droite : en tête, quel que soit l'onglet (2026-12-15, demande Thomas : les boutons « Diffuser » des
- *   contenus disparaissaient sur l'onglet Aperçu), l'encadré réservé de l'élément à l'écran (PrivateNotes, Diffuser
- *   pièce par pièce) et « À révéler » (PendingChildren, animateur) ; onglet « À l'écran » : ce que voit la salle
- *   (LiveCurrentContent sur asParticipantView) ; onglet « Rechercher »
- *   (PresenterPanel) pour projeter un élément hors préparation.
- * - Onglet « Aperçu » (2026-12-13) : clic sur une carte → son rendu à l'écran avec sa diffusion actuelle, puis ce
- *   qu'elle ne diffuse pas, estompé (AgendaRowContents) ; Projeter, Régler la diffusion. Contenu source réservé à
- *   l'auteur de la ligne et à l'animateur : pour une autre ligne, un message.
+ * - En-tête : nom et état de la séance (LIVE_STATUS_STYLE), mode Confidentiel / Ouvert (DiffusionModeSwitch, animateur —
+ *   refonte 2026-12-19 : tout le comportement de diffusion en découle), « Suivant », « Vue participant » (nouvel onglet),
+ *   Démarrer / Terminer (animateur, avec confirmation pour Terminer), retour à l'espace de la séance.
+ *   Suivant (nextRowId, agendaProgress.ts) : en Ouvert, projette la prochaine ligne non présentée ; en Confidentiel,
+ *   choisit la carte suivante sans rien montrer.
+ * - Centre : la préparation en grandes cartes (AgendaPanel layout="cards") — projeter, ordonner, ajouter. Un clic sur une
+ *   carte la choisit, projeter une carte aussi.
+ * - Colonne de droite : « Élément » = tout ce que contient la carte choisie et ce qui en est diffusé (AgendaRowContents ;
+ *   contenu source réservé à l'auteur de la ligne et à l'animateur, un message sinon) ; « À l'écran » = ce que voit la
+ *   salle (LiveCurrentContent sur asParticipantView) ; « Rechercher » (PresenterPanel) = projeter un élément hors
+ *   préparation, qui y est ajouté et suit le mode.
  * Flux temps réel : la page fait de cette séance la séance active (setActive) ; LiveSessionHost (monté sur cette
- * route, sans fenêtre flottante) tient le seul flux de l'onglet et les fenêtres « avec les sous-éléments ? » /
- * « Diffuser » ; la page lit le cache (useLiveSession sans stream).
+ * route, sans fenêtre flottante) tient le seul flux de l'onglet et la fenêtre « avec les sous-éléments ? » ; la page lit
+ * le cache (useLiveSession sans stream).
  * Participant (pas de rôle) : la page le renvoie à la vue participant. Libellés : liveLabels.ts.
  */
 import { useEffect, useState } from 'react';
@@ -29,21 +28,19 @@ import { useLiveSession } from '../hooks/useLiveSession';
 import { useActiveLiveSessionStore } from '../stores/activeLiveSession';
 import { AgendaPanel } from '../components/live/AgendaPanel';
 import { LiveCurrentContent } from '../components/live/LiveCurrentContent';
-import { PrivateNotes } from '../components/live/PrivateNotes';
-import { PendingChildren } from '../components/live/PendingChildren';
+import { DiffusionModeSwitch } from '../components/live/DiffusionModeSwitch';
 import { PresenterPanel } from '../components/live/PresenterPanel';
 import { AgendaRowContents } from '../components/live/AgendaRowContents';
-import { AgendaShareDialog } from '../components/live/AgendaShareDialog';
 import { useAuthStore } from '../stores/auth';
 import { asParticipantView, participantViewUrl } from '../components/live/participantView';
 import { nextRowId, projectedRowId } from '../components/live/agendaProgress';
-import { LIVE_LABELS } from '../components/live/liveLabels';
+import { LIVE_LABELS, LIVE_MODES } from '../components/live/liveLabels';
 import { LIVE_ACTION_CLASS, LIVE_PANEL_CLASS, LIVE_STATUS_STYLE } from '../components/live/liveStyles';
 import { ConfirmModal } from '../components/ConfirmModal';
 import { PageHelpButton } from '../help/PageHelpButton';
 import { pageHint } from '../help/pageHint';
 
-type Side = 'screen' | 'preview' | 'search';
+type Side = 'element' | 'screen' | 'search';
 
 export function LiveRegiePage() {
   const { spaceId } = useParams();
@@ -51,11 +48,13 @@ export function LiveRegiePage() {
   useEffect(() => { if (spaceId) setActive(spaceId); }, [spaceId, setActive]);
   const live = useLiveSession(spaceId);
   const state = live.state;
-  const [side, setSide] = useState<Side>('screen');
+  const [side, setSide] = useState<Side>('element');
   const userId = useAuthStore((s) => s.user?.id) ?? '';
-  // Carte choisie : son aperçu (rendu à l'écran, ce qui n'est pas diffusé) dans l'onglet Aperçu
+  // Carte choisie (son contenu dans l'onglet Élément) ; pour un élément projeté par la recherche, sa ligne arrive par le
+  // flux : la carte est retrouvée par sa copie
   const [selectedId, setSelectedId] = useState<string | null>(null);
-  const [sharingId, setSharingId] = useState<string | null>(null);
+  const [searchedCopyId, setSearchedCopyId] = useState<string | null>(null);
+  const select = (rowId: string) => { setSelectedId(rowId); setSearchedCopyId(null); setSide('element'); };
   const [confirmEnd, setConfirmEnd] = useState(false);
   const [error, setError] = useState<string | null>(null);
   useEffect(() => { document.title = state ? `${state.spaceName} — régie` : 'Régie'; }, [state?.spaceName]); // eslint-disable-line react-hooks/exhaustive-deps
@@ -75,12 +74,18 @@ export function LiveRegiePage() {
   const isHost = state.myRole === 'HOST';
   const isLive = status === 'LIVE';
   const statusStyle = LIVE_STATUS_STYLE[status];
+  const mode = state.session.diffusionMode;
   const projectedId = projectedRowId(state.agenda, state.current);
-  const nextId = isLive ? nextRowId(state.agenda, projectedId) : null;
-  const next = nextId ? state.agenda.find((a) => a.id === nextId) : null;
   const current = state.current;
-  const selected = selectedId ? state.agenda.find((a) => a.id === selectedId) ?? null : null;
-  const sharing = sharingId ? state.agenda.find((a) => a.id === sharingId) ?? null : null;
+  const selected = state.agenda.find((a) => (searchedCopyId ? a.copyItemId === searchedCopyId : a.id === selectedId)) ?? null;
+  // Suivant : part de la carte choisie en Confidentiel (rien n'est montré), de la carte projetée en Ouvert
+  const nextId = isLive ? nextRowId(state.agenda, (mode === 'CONFIDENTIAL' ? selected?.id : null) ?? projectedId) : null;
+  const next = nextId ? state.agenda.find((a) => a.id === nextId) : null;
+  const goNext = () => {
+    if (!next) return;
+    select(next.id);
+    if (mode === 'OPEN') run(() => live.displayAgenda(next.id));
+  };
   const canSee = (row: { presenter: { id: string } }) => isHost || row.presenter.id === userId;
   const tabBtn = (t: Side) => `px-2 py-1 text-xs rounded ${side === t ? 'bg-accent text-foreground font-semibold' : 'text-muted-foreground hover:bg-accent'}`;
 
@@ -93,12 +98,14 @@ export function LiveRegiePage() {
         <span className={`${statusStyle.markClass}`} aria-hidden>{statusStyle.mark}</span>
         <span className="truncate text-lg font-medium">{state.spaceName}</span>
         <span className={`text-xs ${statusStyle.text}`}>{statusStyle.label}</span>
+        <DiffusionModeSwitch mode={mode} disabled={!isHost || status === 'ENDED'} onChange={(m) => run(() => live.setMode(m))} />
+        <span className="hidden truncate text-xs text-muted-foreground lg:inline">{LIVE_MODES[mode].hint}</span>
         <span className="flex-1" />
         {error && <span className="text-xs text-red-600">{error}</span>}
         {isLive && (
           <button type="button" data-help-zone="live-regie:suivant" className={LIVE_ACTION_CLASS} disabled={!next}
-            title={next ? `Projeter « ${next.title} »` : 'Tout a été présenté'}
-            onClick={() => next && run(() => live.displayAgenda(next.id))}>
+            title={!next ? 'Rien d\'autre à présenter' : mode === 'OPEN' ? `Projeter « ${next.title} »` : `Choisir « ${next.title} », sans rien montrer`}
+            onClick={goNext}>
             <SkipForward className="h-3.5 w-3.5" /> {LIVE_LABELS.next}{next ? ` : ${next.title}` : ''}
           </button>
         )}
@@ -113,32 +120,25 @@ export function LiveRegiePage() {
       <div className="flex min-h-0 flex-1 flex-col md:flex-row">
         <main data-help-zone="live-regie:preparation" className="min-w-0 flex-1 overflow-auto">
           <AgendaPanel state={state} live={live} layout="cards" selectedId={selected?.id ?? null}
-            onSelect={(row) => { setSelectedId(row.id); setSide('preview'); }} />
+            onSelect={(row) => select(row.id)} />
         </main>
         <aside data-help-zone="live-regie:ecran" className="flex w-full shrink-0 flex-col border-t border-border md:w-[26rem] md:border-l md:border-t-0">
           <div className="flex items-center gap-1 border-b border-border px-2 py-1">
+            <button type="button" data-help-zone="live-regie:element" className={tabBtn('element')} onClick={() => setSide('element')}>{LIVE_LABELS.element}</button>
             <button type="button" className={tabBtn('screen')} onClick={() => setSide('screen')}>{LIVE_LABELS.onScreen}</button>
-            <button type="button" data-help-zone="live-regie:apercu" className={tabBtn('preview')} onClick={() => setSide('preview')}>{LIVE_LABELS.preview}</button>
             {isLive && <button type="button" className={tabBtn('search')} onClick={() => setSide('search')}>{LIVE_LABELS.search}</button>}
           </div>
           <div className="min-h-0 flex-1 overflow-auto p-3">
-            {/* Élément à l'écran, pour vous seul et quel que soit l'onglet (2026-12-15) : ce qui reste réservé, avec
-                « Diffuser » pièce par pièce, et les sous-éléments à révéler */}
-            {current && (
-              <div data-help-zone="live-regie:reserve" className="mb-3 space-y-2">
-                <PrivateNotes sessionId={state.session.id} entryId={current.entry.id} />
-                {isHost && <PendingChildren sessionId={state.session.id} entryId={current.entry.id} live={live} />}
-              </div>
-            )}
-            {side === 'preview' ? (
+            {side === 'element' ? (
               !selected
-                ? <p className="text-sm text-muted-foreground">Cliquez sur une carte pour voir son rendu à l'écran et ce qu'elle ne diffuse pas.</p>
+                ? <p className="text-sm text-muted-foreground">Cliquez sur une carte pour voir ce qu'elle contient. Rien n'est envoyé à l'écran.</p>
                 : !canSee(selected)
                   ? <p className="text-sm text-muted-foreground">« {selected.title} » est une ligne d'un autre présentateur : seuls son auteur et l'animateur voient son contenu.</p>
-                  : <AgendaRowContents sessionId={state.session.id} row={selected} canDisplay={isLive}
-                      onDisplay={() => run(() => live.displayAgenda(selected.id))} onShare={() => setSharingId(selected.id)} />
+                  : <AgendaRowContents key={selected.id} sessionId={state.session.id} row={selected} mode={mode} onScreen={selected.id === projectedId}
+                      isLive={isLive} readOnly={status === 'ENDED'} onDisplay={() => run(() => live.displayAgenda(selected.id))}
+                      onParts={(parts, diffuse) => run(() => live.setParts(selected.id, parts, diffuse))} />
             ) : side === 'search' && isLive ? (
-              <PresenterPanel state={state} onDisplay={(sourceSpaceId, itemId) => live.displayItem(itemId, sourceSpaceId)} />
+              <PresenterPanel state={state} onDisplay={async (sourceSpaceId, itemId) => { setSearchedCopyId(await live.displayItem(itemId, sourceSpaceId)); setSide('element'); }} />
             ) : (
               <>
                 {/* Ce que voit la salle (même rendu que la vue participant, en petit) */}
@@ -146,7 +146,7 @@ export function LiveRegiePage() {
                   {current
                     ? <>
                         <p className="mb-1 font-semibold">{current.item.title || 'Sans titre'}</p>
-                        <LiveCurrentContent state={asParticipantView(state)} live={live} participantPreview />
+                        <LiveCurrentContent state={asParticipantView(state)} participantPreview />
                       </>
                     : <p className="text-sm text-muted-foreground">{isLive ? 'Rien à l\'écran pour l\'instant.' : statusStyle.label}</p>}
                 </div>
@@ -155,10 +155,6 @@ export function LiveRegiePage() {
           </div>
         </aside>
       </div>
-      {sharing && (
-        <AgendaShareDialog sessionId={state.session.id} row={sharing}
-          onSave={(share) => live.setAgendaShare(sharing.id, share)} onClose={() => setSharingId(null)} />
-      )}
       {createPortal(
         <ConfirmModal
           isOpen={confirmEnd}
