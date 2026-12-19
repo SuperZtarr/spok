@@ -5,6 +5,11 @@
    Statuts : par catégorie (ouverts, « à faire », fermés — isClosedStatus / statusIdsIn), jamais de valeur en dur.
    Aperçus d'éléments (2026-11-19) : TASK_PREVIEWS, une définition par carte (requête filtrée par le serveur + texte
    des critères affiché sous le titre). Avant : filtre côté navigateur d'une liste tronquée à 200 → cartes incomplètes.
+   Carte « Priorités » (2026-12-19) : éléments ouverts Urgente / Haute, niveaux et libellés tirés de PRIORITY_REGISTRY ;
+   seule carte dont les lignes portent la pastille de priorité (showPriority), puisqu'elle est triée par priorité.
+   Lignes des aperçus cliquables (2026-12-19) : élément → /spaces/:id?item= (fiche dans son espace, comme la Recherche) ;
+   notification → lue + sa page, comme la cloche (sans lien : ouvre la cloche). Clé ['notifications', 'home'] : rafraîchie
+   avec la cloche.
    « Voir tout » des Non lus ouvre la cloche (useNotificationPanelStore) : il n'existe pas de page /notifications.
    FirstTimeSetup (2026-10-16) : « Créer une communauté » ouvre directement la modale (/communities?new=community) ;
    « Créer un espace personnel » le crée (POST /spaces PERSONAL) et l'ouvre — l'écran n'apparaît que sans aucun
@@ -14,11 +19,11 @@ import { useMemo } from 'react';
 import { Link, useNavigate } from 'react-router-dom';
 import logoUrl from '../../assets/logo.png';
 import { useQuery, useMutation, useQueryClient } from '@tanstack/react-query';
-import { Users, FolderKanban, Rocket, LogIn, Plus, ArrowRight, LayoutDashboard, Search, Mail, Star, Clock, Activity, AlertTriangle, CalendarDays, Bell } from 'lucide-react';
+import { Users, FolderKanban, Rocket, LogIn, Plus, ArrowRight, LayoutDashboard, Search, Mail, Star, Clock, Activity, AlertTriangle, CalendarDays, Bell, Flag } from 'lucide-react';
 import { communitiesApi, spacesApi, activityApi, userTasksApi, notificationsApi } from '../../lib/api';
 import type { GlobalTask, GlobalTaskFilters } from '../../lib/api';
 import type { Notification } from '@spok/shared';
-import { OPEN_CATEGORIES, isClosedStatus, statusIdsIn } from '@spok/shared';
+import { OPEN_CATEGORIES, PRIORITY_REGISTRY, getPriority, isClosedStatus, statusIdsIn } from '@spok/shared';
 import { TYPE_LABELS } from '../../constants/ui';
 import { TYPE_ICONS } from '../../constants/ui';
 import { useAuthStore } from '../../stores/auth';
@@ -226,12 +231,28 @@ type TaskPreviewDef = {
   variant?: 'default' | 'danger';
   criteria: string;
   params: (today: Date) => GlobalTaskFilters;
+  /** Pastille de priorité sur chaque ligne (carte triée par priorité) */
+  showPriority?: boolean;
 };
 
 const OPEN_STATUS_PARAM = () => statusIdsIn(OPEN_CATEGORIES).join(',');
 const PREVIEW_SORT = { sortBy: 'dueDate', sortDir: 'asc', pageSize: 5 } as const;
 
+/** Niveaux retenus par la carte « Priorités », du plus haut au plus bas (ordre du registre) */
+const HIGH_PRIORITIES = PRIORITY_REGISTRY.filter((p) => p.key === 'URGENT' || p.key === 'HIGH');
+
 const TASK_PREVIEWS: TaskPreviewDef[] = [
+  {
+    key: 'priorities',
+    title: 'Priorités',
+    icon: <Flag className={`w-3.5 h-3.5 ${HIGH_PRIORITIES[0].text}`} />,
+    criteria: `Non terminés, de priorité ${HIGH_PRIORITIES.map((p) => p.label).join(' ou ')}, créés par vous ou assignés à vous.`,
+    showPriority: true,
+    params: () => ({
+      status: OPEN_STATUS_PARAM(), myTasks: true, priority: HIGH_PRIORITIES.map((p) => p.value).join(','),
+      sortBy: 'priority', sortDir: 'desc', pageSize: PREVIEW_SORT.pageSize,
+    }),
+  },
   {
     key: 'upcoming',
     title: 'Échéances proches',
@@ -276,36 +297,49 @@ function TaskPreviewCard({ def }: { def: TaskPreviewDef }) {
       count={data?.total ?? 0}
       items={data?.data ?? []}
       to="/dashboard"
-      renderItem={(task: GlobalTask) => <TaskPreviewRow key={task.id} task={task} />}
+      renderItem={(task: GlobalTask) => <TaskPreviewRow key={task.id} task={task} showPriority={def.showPriority} />}
     />
   );
 }
 
-function TaskPreviewRow({ task }: { task: GlobalTask }) {
+/** Ligne d'aperçu cliquable (élément ou notification) : toute la largeur, survol et focus clavier visibles. */
+const PREVIEW_ROW_CLASS = 'w-full text-left flex items-center gap-2 px-3 py-1.5 hover:bg-accent focus-visible:bg-accent transition-colors';
+
+function TaskPreviewRow({ task, showPriority }: { task: GlobalTask; showPriority?: boolean }) {
+  const priority = showPriority ? getPriority(task.priority) : null;
   const Icon = TYPE_ICONS[task.type as keyof typeof TYPE_ICONS] || TYPE_ICONS.NOTE;
   const isOverdue = !!(task.dueDate && new Date(task.dueDate) < startOfDay(new Date()) && !isClosedStatus(task.status));
   return (
-    <div className="flex items-center gap-2 px-3 py-1.5">
+    <Link
+      to={`/spaces/${task.spaceId}?item=${task.id}`}
+      title={`${task.title} — ${task.spaceName}`}
+      className={PREVIEW_ROW_CLASS}
+    >
       <Icon className="w-3.5 h-3.5 text-muted-foreground flex-shrink-0" />
       <span className="flex-1 min-w-0 truncate text-xs">{task.title}</span>
+      {priority && (
+        <span title={`Priorité ${priority.label}`} className={`text-[10px] px-1 rounded font-medium flex-shrink-0 ${priority.badge}`}>
+          {priority.shortLabel}
+        </span>
+      )}
       {task.dueDate && (
         <span className={`text-[10px] flex-shrink-0 ${isOverdue ? 'text-red-600 font-medium' : 'text-muted-foreground'}`}>
           {new Date(task.dueDate).toLocaleDateString('fr-FR', { day: 'numeric', month: 'short' })}
         </span>
       )}
-    </div>
+    </Link>
   );
 }
 
-function NotifPreviewRow({ notif }: { notif: Notification }) {
+function NotifPreviewRow({ notif, onOpen }: { notif: Notification; onOpen: (notif: Notification) => void }) {
   return (
-    <div className="flex items-center gap-2 px-3 py-1.5">
+    <button type="button" onClick={() => onOpen(notif)} title={notif.title} className={PREVIEW_ROW_CLASS}>
       <Bell className="w-3.5 h-3.5 text-muted-foreground flex-shrink-0" />
       <span className="flex-1 min-w-0 truncate text-xs">{notif.title}</span>
       <span className="text-[10px] text-muted-foreground flex-shrink-0">
         {new Date(notif.createdAt).toLocaleDateString('fr-FR', { day: 'numeric', month: 'short' })}
       </span>
-    </div>
+    </button>
   );
 }
 
@@ -318,6 +352,19 @@ const SHORTCUTS = [
 export function HomeView() {
   const user = useAuthStore(s => s.user);
   const openNotifications = useNotificationPanelStore(s => s.setOpen);
+  const navigate = useNavigate();
+  const queryClient = useQueryClient();
+
+  const markReadMutation = useMutation({
+    mutationFn: notificationsApi.markRead,
+    onSuccess: () => queryClient.invalidateQueries({ queryKey: ['notifications'] }),
+  });
+  // Même effet que dans la cloche ; sans page à ouvrir, la cloche montre le message complet
+  const openNotif = (notif: Notification) => {
+    markReadMutation.mutate(notif.id);
+    if (notif.link) navigate(notif.link);
+    else openNotifications(true);
+  };
 
   const { data: communities, isLoading: loadingCommunities } = useQuery({
     queryKey: ['communities', user?.id || 'public'],
@@ -344,7 +391,7 @@ export function HomeView() {
   });
 
   const { data: notifData } = useQuery({
-    queryKey: ['home-notifications'],
+    queryKey: ['notifications', 'home'],
     queryFn: () => notificationsApi.list(20, 0),
     enabled: !!user,
     staleTime: 60_000,
@@ -460,7 +507,7 @@ export function HomeView() {
 
         {/* Dashboard preview sections */}
         {!!user && (
-          <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-3 mb-8" data-tour="home-previews" data-help-zone="home:apercus">
+          <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 2xl:grid-cols-5 gap-3 mb-8" data-tour="home-previews" data-help-zone="home:apercus">
             {TASK_PREVIEWS.map((def) => <TaskPreviewCard key={def.key} def={def} />)}
             <DashboardPreviewCard
               title="Non lus"
@@ -469,7 +516,7 @@ export function HomeView() {
               count={unreadNotifs.length}
               items={unreadNotifs}
               onSeeAll={() => openNotifications(true)}
-              renderItem={(notif: Notification) => <NotifPreviewRow key={notif.id} notif={notif} />}
+              renderItem={(notif: Notification) => <NotifPreviewRow key={notif.id} notif={notif} onOpen={openNotif} />}
             />
           </div>
         )}

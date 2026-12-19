@@ -8,6 +8,13 @@
 
 ## EN COURS
 
+- 2026-12-19 — MEP : 3 lots (canevas Process / Schéma : quatre écarts corrigés ; régie de séance : cartes par grappe et séparation réglable ; accueil : aperçus cliquables et carte « Priorités »). 3 annonces datées 2026-12-19. Pas de schéma.
+- 2026-12-19 — Régie de séance : cartes par grappe, filtre À présenter, séparation réglable ; spec cmxm91dq1012r7jqtr4cdysj7 en to_validate : inscrit PRÊT POUR MEP, NON COMMITÉ.
+
+- 2026-12-19 — Accueil : lignes des aperçus cliquables + carte « Priorités » ; spec cmnq9c9cp001w5yz2p8lyntm3 en to_validate : inscrit PRÊT POUR MEP, NON COMMITÉ, non vu à l'écran.
+
+- 2026-12-19 — Canevas Process / Schéma dans la fiche : quatre écarts corrigés ; spec Schéma cmx7yotlr00n66tl9hgihdwrs en to_validate : inscrit PRÊT POUR MEP, NON COMMITÉ, non vu à l'écran.
+
 - 2026-12-19 — MEP : séances, régie en mode Confidentiel / Ouvert (refonte de la diffusion ; enum LiveDiffusionMode + colonnes diffusionMode, withheldParts, diffusedParts, copyItemId par le db push, ajouts seulement ; annonce live-diffusion-mode datée 2026-12-19). Dev local : db push + generate + redémarrage par la session Start.
 - 2026-12-19 — Séance : refonte de la diffusion (mode Confidentiel / Ouvert, un bouton par composant, vert = déjà diffusé) : inscrit PRÊT POUR MEP, NON COMMITÉ, non vu à l'écran.
 
