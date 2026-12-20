@@ -8,6 +8,9 @@
 
 ## EN COURS
 
+- 2026-12-20 — MEP : envoi d'images plus rapide, image lourde réencodée en WebP avant l'envoi (2a9aa1d)
+- 2026-12-20 — Envoi d'images lent : PNG lourds envoyés bruts, réencodage WebP au-delà de 300 Ko : inscrit PRÊT POUR MEP, NON COMMITÉ.
+
 - 2026-12-20 — MEP : 3 lots (carte mentale : étiquettes allégées, icône Fichiers, menu ⋮ flottant ; nouveautés : 124 annonces de détail retirées, règles d'aide allégées ; images et fichiers : une seule entrée, plusieurs à la fois, images reconnues). Pas d'annonce, pas de schéma.
 - 2026-12-20 — « Images et fichiers » (fiche et vue Documents) : envoi groupé, images reconnues ; spec cmw89jpr60004pz2gmgdiwkeh en to_validate : inscrit PRÊT POUR MEP, NON COMMITÉ, non vu à l'écran.
 
