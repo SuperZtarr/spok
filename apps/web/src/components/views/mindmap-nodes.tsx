@@ -1,7 +1,10 @@
 /* Nœuds React Flow de la MindMap : item, espace, portail — rendu et poignées.
  * Intérieur d'un nœud d'item = vignette commune au format ligne (components/item/ItemVignette, lib/itemFace.ts, décision
- * Thomas 2026-11-08), dans la couleur du nœud : miniature ou icône, titre sur une ligne, info principale, pastilles.
- * Le libellé du statut n'y figure pas : le fond le dit déjà (Thomas 2026-12-05).
+ * Thomas 2026-11-08), dans la couleur du nœud : miniature ou icône, titre sur une ligne, pastilles des contenus.
+ * La largeur va au titre : ni statut (le fond le dit, Thomas 2026-12-05), ni date, ni extension, ni pastille de priorité
+ * (la bordure la dit ; gardée sur un portail, dont la bordure est en pointillés), Thomas 2026-12-20. La pastille
+ * Fichiers (icône et nombre) s'affiche dès qu'il y a un fichier, même quand sa 1re page sert de miniature. Le menu ⋮ flotte
+ * par-dessus au survol, sans place réservée.
  * Le nœud n'en est que le cadre (zone fragile, ne pas y toucher sans vérifier les arêtes) : fond = statut, bordure =
  * priorité, poignées, dépli, menu ⋮, largeur 90-260 px.
  * Radial unique (2026-12-06) : plus d'épingle ni de « Réorganiser les enfants » — la carte place tout. La poignée de
@@ -12,7 +15,7 @@ import { useRef, useContext } from 'react';
 import { Handle, Position, useReactFlow } from '@xyflow/react';
 import type { SpaceWithRole } from '@spok/shared';
 import { getTypeIcon, getPriorityConfig } from '../../constants/ui';
-import { itemFace } from '../../lib/itemFace';
+import { badgesOf, itemFace } from '../../lib/itemFace';
 import { ItemVignette } from '../item/ItemVignette';
 
 // Border thickness + color based on priority (higher priority = thicker)
@@ -72,6 +75,9 @@ export interface MindMapNodeProps {
 
 export function MindMapNode({ data }: MindMapNodeProps) {
   const { item, hexColor, textColor, onEdit, onDelete, onUpdateStatus, onAddChild, onAddPortal, onToggleCollapse, onMoveToSpace, onDuplicateToSpace, onConvertToSpace, onSelfAssign, onMerge, onAbsorbChildren, onSplitDescription, onOpen, onOpenInNewTab, statusOptions, isRoot, hasChildren, isCollapsed, childCount, hasPortalSupport, isHighlighted, isDimmed, isSearchMatch, isDropTarget, canEdit, onDragRelease, isPortal, portalSpaceName: _portalSpaceName } = data;
+  const baseFace = itemFace(item, 'ligne', { type: item.type, status: null });
+  // 1re page d'un fichier en miniature : ce fichier compte quand même dans la pastille (Thomas 2026-12-20)
+  const face = baseFace.cover.kind === 'document' ? { ...baseFace, badges: badgesOf(item, { kind: 'icon' }) } : baseFace;
   const { dropTargetId: _dt } = useContext(SidebarDropContext); void _dt; // abonnement context (déclenche re-render sur highlight sidebar)
   const { setNodes, screenToFlowPosition, getNode } = useReactFlow();
   const dragStartRef = useRef<{ screenX: number; screenY: number; nodeX: number; nodeY: number } | null>(null);
@@ -154,7 +160,7 @@ export function MindMapNode({ data }: MindMapNodeProps) {
         </span>
       )}
 
-      <div className="flex items-center gap-2">
+      <div className="relative flex items-center gap-2">
         {/* 1. Collapse/Expand button — shows child count badge when collapsed */}
         {hasChildren ? (
           <button
@@ -178,19 +184,24 @@ export function MindMapNode({ data }: MindMapNodeProps) {
           </button>
         ) : null}
 
-        {/* 2. Vignette commune, format ligne : miniature ou icône, titre, info principale, pastilles (couleur du nœud) */}
+        {/* 2. Vignette commune, format ligne : miniature ou icône, titre, pastilles des contenus (couleur du nœud) */}
         <ItemVignette
           format="ligne"
           title={item.title}
           Icon={getTypeIcon(item.type)}
           color={textColor}
-          // Pas de libellé de statut : le fond du nœud le porte déjà (place rendue au titre, demande Thomas 2026-12-05)
-          face={itemFace(item, 'ligne', { type: item.type, status: null })}
+          // Place rendue au titre : le fond dit le statut, la bordure la priorité (sauf portail, bordure en pointillés)
+          showMeta={false}
+          showPriority={!!isPortal}
+          face={face}
           titleClassName="font-medium"
         />
 
-        {/* 3. Action menu */}
-        <div className="ml-auto flex-shrink-0 opacity-0 group-hover:opacity-100 transition-opacity nodrag nopan">
+        {/* 3. Menu ⋮ : flotte au bout du titre au survol (fond du nœud), aucune place réservée au repos */}
+        <div
+          className="absolute right-0 top-1/2 -translate-y-1/2 rounded opacity-0 pointer-events-none group-hover:opacity-100 group-hover:pointer-events-auto focus-within:opacity-100 focus-within:pointer-events-auto transition-opacity nodrag nopan"
+          style={{ backgroundColor: hexColor }}
+        >
           <ItemActionMenu
             groups={buildItemMenuGroups(item.id, {
               onEdit: canEdit ? onEdit : undefined,
