@@ -44,7 +44,7 @@ export interface CommunityMembership {
 export interface CommunityMember {
   id: string;
   userId: string;
-  /** Présent seulement pour le propriétaire de la communauté ou l'admin en mode admin (règle members-email-scope) */
+  /** Présent seulement en mode admin (règle members-email-scope) */
   email?: string;
   name: string;
   role: CommunityRole;
@@ -112,11 +112,12 @@ export interface CommunityEmailSummary {
   id: string;
   subject: string;
   sentAt: string;
-  sentBy: { id: string; name: string; email: string };
+  sentBy: { id: string; name: string };
   recipientCount: number;
 }
 
 export interface CommunityEmailDetail extends CommunityEmailSummary {
   html: string;
-  recipients: { userId: string; name: string; email: string; sentAt: string }[];
+  /** email : mode admin seulement (règle members-email-scope) */
+  recipients: { userId: string; name: string; email?: string; sentAt: string }[];
 }

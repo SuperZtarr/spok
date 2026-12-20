@@ -284,7 +284,8 @@ export async function importRawDocument(prisma: any, doc: ParsedRawDocument, ctx
     unmatchedUsers: [], copiedFiles: 0,
   };
 
-  // Personnes : par e-mail, parmi les membres de la destination SEULEMENT (communauté, sinon espace parent) — le fichier
+  // Personnes : par e-mail ; sans e-mail, seul l'importateur se reconnaît à son identifiant (ceux des autres membres sont
+  // visibles de tous : s'y fier laisserait un fichier trafiqué leur attribuer des contenus). Recherche parmi les membres de la destination SEULEMENT (communauté, sinon espace parent) — le fichier
   // vient de l'utilisateur : sans cette borne, il attribuerait des éléments à n'importe quel compte et sonderait les e-mails
   const fileUsers = new Map(doc.users.map((u) => [u.id, u]));
   const emails = doc.users.map((u) => u.email).filter((e): e is string => !!e);
@@ -302,7 +303,7 @@ export async function importRawDocument(prisma: any, doc: ParsedRawDocument, ctx
   ].filter((v): v is string => !!v));
   for (const id of referenced) {
     const u = fileUsers.get(id);
-    const match = u?.email ? byEmail.get(u.email.toLowerCase()) : undefined;
+    const match = u?.email ? byEmail.get(u.email.toLowerCase()) : u?.id === ctx.userId ? ctx.userId : undefined;
     if (match) userMap.set(id, match);
     else report.unmatchedUsers.push(u?.name || id);
   }

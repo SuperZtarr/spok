@@ -27,7 +27,7 @@ describe('liveInvites', () => {
       { userId: 'host', user: { id: 'host', name: 'Hôte', email: 'h@x' } },
     ])
     vi.mocked(checkSpaceAccess).mockImplementation(async (_p, uid) => (uid === 'b' ? ({ role: 'MEMBER' } as any) : null))
-    expect(await listInviteCandidates(prisma as any, 'parent', ['host'])).toEqual([{ userId: 'a', name: 'Alice', email: 'a@x' }])
+    expect(await listInviteCandidates(prisma as any, 'parent', ['host'])).toEqual([{ userId: 'a', name: 'Alice' }])
   })
 
   it('validation : refuse un non-membre de la communauté', async () => {

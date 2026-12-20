@@ -60,9 +60,9 @@ describe('routes raw-export', () => {
     expect(res.body).not.toContain('alice@x.fr')
   })
 
-  it('export : pas d\'e-mails si l\'appelant n\'est pas propriétaire d\'un sous-espace', async () => {
+  it('export : pas d\'e-mails pour un propriétaire hors mode admin', async () => {
     prisma.spaceMembership.findUnique.mockImplementation(async ({ where }: any) =>
-      ({ role: where.userId_spaceId.spaceId === 's1' ? 'OWNER' : 'MEMBER' }))
+      (where.userId_spaceId ? { role: 'OWNER' } : null))
     prisma.space.findUnique.mockResolvedValue({ communityId: null })
     prisma.space.findMany.mockImplementation(async ({ where }: any) => {
       if (where.parentId === 's1') return [{ id: 's2' }]

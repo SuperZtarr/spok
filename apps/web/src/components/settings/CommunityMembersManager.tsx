@@ -74,6 +74,7 @@ export function CommunityMembersManager({
         onAddMember={(userId, role) => addMemberMutation.mutate({ userId, role })}
         onRemoveMember={(memberId) => removeMemberMutation.mutate(memberId)}
         onUpdateRole={(memberId, role) => updateRoleMutation.mutate({ memberId, role: role as CommunityRole })}
+        onInvite={(email) => communitiesApi.invite(communityId, { email, role: 'MEMBER' })}
         isUpdating={addMemberMutation.isPending || removeMemberMutation.isPending || updateRoleMutation.isPending}
       />
     </RoleGuard>

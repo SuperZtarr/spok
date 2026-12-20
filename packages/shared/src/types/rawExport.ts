@@ -1,8 +1,8 @@
 /* Document de l'export brut réimportable (registre : constants/rawExport.ts) et compte rendu de son import.
    Identifiants : ceux de la base d'origine, servant seulement de références INTERNES au fichier (parentId, tagIds,
    relations…) — l'import recrée tout avec de nouveaux identifiants. Dates en ISO 8601, null = absent.
-   Personnes (users) : rapprochées à l'import par leur e-mail ; email n'est écrit que si l'auteur de l'export voit les
-   e-mails des membres (propriétaire de l'espace ou de la communauté, mode admin — règle members-email-scope).
+   Personnes (users) : rapprochées à l'import par leur e-mail (sans e-mail : l'importateur seulement) ; email n'est
+   écrit que si l'export est fait en mode admin (règle members-email-scope).
    Compte rendu : clés de created / dropped = celles des libellés du registre (RAW_IMPORT_*_LABELS). */
 import type { RAW_IMPORT_CREATED_LABELS, RAW_IMPORT_DROPPED_LABELS } from '../constants/rawExport.js';
 

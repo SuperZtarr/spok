@@ -1,17 +1,17 @@
-/* Tests de InviteePicker : filtre par nom/e-mail, cocher/décocher, message si personne n'est invitable. */
+/* Tests de InviteePicker : filtre par nom, cocher/décocher, message si personne n'est invitable. */
 import { describe, it, expect, vi } from 'vitest'
 import { render, fireEvent } from '@testing-library/react'
 import { InviteePicker } from './InviteePicker'
 
 const candidates = [
-  { userId: 'a', name: 'Alice Martin', email: 'alice@x.fr' },
-  { userId: 'b', name: 'Bruno', email: 'bruno@y.fr' },
+  { userId: 'a', name: 'Alice Martin' },
+  { userId: 'b', name: 'Bruno' },
 ]
 
 describe('InviteePicker', () => {
-  it('filtre par nom ou e-mail', () => {
+  it('filtre par nom', () => {
     const { getByPlaceholderText, queryByText } = render(<InviteePicker candidates={candidates} selected={[]} onChange={() => {}} />)
-    fireEvent.change(getByPlaceholderText('Rechercher un membre de la communauté'), { target: { value: 'y.fr' } })
+    fireEvent.change(getByPlaceholderText('Rechercher un membre de la communauté'), { target: { value: 'brun' } })
     expect(queryByText('Alice Martin')).toBeNull()
     expect(queryByText('Bruno')).not.toBeNull()
   })

@@ -170,4 +170,5 @@ export interface LiveSessionSummary {
 export interface LiveInvitee { userId: string; user: LiveUser; invitedAt: string }
 
 /** Membre de la communauté pouvant être invité (aucun accès à l'espace parent). */
-export interface LiveInviteCandidate { userId: string; name: string; email: string }
+/** Sans e-mail : les noms suffisent pour inviter (règle members-email-scope). */
+export interface LiveInviteCandidate { userId: string; name: string }

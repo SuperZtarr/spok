@@ -27,7 +27,7 @@ const elements: HelpElements = {
   membres: {
     title: 'Membres',
     short: 'Les accès en 3 colonnes.',
-    text: 'Les accès en 3 colonnes : non-membres → membres → propriétaires. Invitez de nouvelles personnes par email.',
+    text: 'Les accès en 3 colonnes : non-membres → membres → propriétaires. Dans une communauté, les non-membres listés sont ceux de cette communauté. Invitez toute autre personne par e-mail, en bas de la colonne.',
     target: '[data-tour="space-tab-members"]',
     noZone: true,
     side: 'bottom',

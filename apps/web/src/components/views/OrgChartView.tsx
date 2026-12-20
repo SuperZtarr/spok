@@ -1,6 +1,6 @@
 /* Vue Organigramme : membres d'un espace groupés par rôle, rendu en arbre de boîtes (BoxTreeDiagram).
    Affichée seulement dans les paramètres de l'espace (propriétaires, admin en mode admin) ; l'e-mail sous le nom
-   est facultatif, l'API ne l'envoie qu'à ces profils (règle members-email-scope). */
+   est facultatif, l'API ne l'envoie qu'en mode admin (règle members-email-scope). */
 import { useMemo } from 'react';
 import { useQuery } from '@tanstack/react-query';
 import { spacesApi } from '../../lib/api';

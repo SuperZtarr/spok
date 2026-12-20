@@ -12,8 +12,8 @@
  * Images avatar/cover : formats et tailles via validateUpload('image') de @spok/shared.
  * Cadrage de la couverture (coverZoom) : bornes COVER_ZOOM de @spok/shared — sous 100 = image plus étroite que le bandeau.
  * Suppression : utils/spaceDeletion.ts (deleteCommunityTree), en transaction — tout ou rien.
- * GET /:id/members (règle members-email-scope) : connecté avec accès → noms et rôles sans e-mail ; OWNER de la
- * communauté ou admin en mode admin → e-mails en plus.
+ * GET /:id/members (règle members-email-scope) : connecté avec accès → noms et rôles sans e-mail, propriétaire
+ * compris ; mode admin → e-mails en plus (2026-12-20). Idem pour les destinataires des emails envoyés.
  * Tags de communauté : nom unique sans casse parmi ceux de la communauté ET les tags globaux (utils/tagScope.ts).
  * isAdminModeActive / isOwnerOrAdmin exportés pour routes/tags.ts (même garde de gestion des tags).
  * Contexte : valeurs de COMMUNITY_CONTEXTS (@spok/shared) — DOCUMENTATION et EXPLORATION ajoutés le 2026-11-13.
@@ -30,6 +30,7 @@ import { wrapEmailTemplate } from '../utils/emailTemplate.js';
 import { createInvitation as createInvitationHelper, autoJoinCommunitySpaces } from './invitations.js';
 import { communityReferentielsRoutes } from './community-referentiels.js';
 import { communityScope, findTagByName } from '../utils/tagScope.js';
+import { sharesCommunityWith, canAddDirectly, INVITE_INSTEAD_MESSAGE } from '../utils/memberCandidates.js';
 
 const createCommunitySchema = z.object({
   name: z.string().min(1),
@@ -608,8 +609,8 @@ export const communitiesRoutes: FastifyPluginAsync = async (fastify) => {
     }
 
     // Règle members-email-scope (décision Thomas 2026-11-06) : noms et rôles pour tout connecté qui peut lire la
-    // communauté, e-mails au propriétaire de la communauté et à l'admin en mode admin seulement.
-    const canSeeEmails = membership?.role === 'OWNER' || isAdminBypass;
+    // communauté ; e-mails en mode admin seulement, jamais au propriétaire (décision Thomas 2026-12-20).
+    const canSeeEmails = isAdminBypass;
 
     const members = await fastify.prisma.communityMembership.findMany({
       where: { communityId: request.params.id },
@@ -634,7 +635,8 @@ export const communitiesRoutes: FastifyPluginAsync = async (fastify) => {
     }));
   });
 
-  // List users not yet members of this community
+  // Personnes ajoutables directement (règle member-candidates-scope) : hors mode admin, seulement celles qui partagent
+  // une communauté avec l'appelant, sans e-mail ; mode admin : tous les comptes actifs, avec e-mail.
   fastify.get<{ Params: { id: string } }>('/:id/available-users', { preHandler: [fastify.authenticate] }, async (request, reply) => {
     if (!(await isOwnerOrAdmin(fastify.prisma, request.params.id, request.user.userId, request.isAdminMode))) {
       return reply.forbidden('Only owners can view available users');
@@ -647,15 +649,17 @@ export const communitiesRoutes: FastifyPluginAsync = async (fastify) => {
 
     const memberIds = existingMemberIds.map(m => m.userId);
 
+    const adminMode = await isAdminModeActive(fastify.prisma, request.user.userId, request.isAdminMode);
     const users = await fastify.prisma.user.findMany({
       where: {
         id: { notIn: memberIds },
         disabledAt: null,
+        ...(adminMode ? {} : sharesCommunityWith(request.user.userId)),
       },
       select: {
         id: true,
-        email: true,
         name: true,
+        ...(adminMode ? { email: true } : {}),
       },
       orderBy: { name: 'asc' },
     });
@@ -685,6 +689,11 @@ export const communitiesRoutes: FastifyPluginAsync = async (fastify) => {
       });
       if (existing) return reply.conflict('User is already a member');
 
+      if (!(await isAdminModeActive(fastify.prisma, request.user.userId, request.isAdminMode))
+        && !(await canAddDirectly(fastify.prisma, request.user.userId, userId))) {
+        return reply.forbidden(INVITE_INSTEAD_MESSAGE);
+      }
+
       const newMembership = await fastify.prisma.communityMembership.create({
         data: {
           userId,
@@ -692,14 +701,13 @@ export const communitiesRoutes: FastifyPluginAsync = async (fastify) => {
           role: role as any,
         },
         include: {
-          user: { select: { id: true, email: true, name: true } },
+          user: { select: { id: true, name: true } },
         },
       });
 
       return {
         id: newMembership.id,
         userId: newMembership.userId,
-        email: newMembership.user.email,
         name: newMembership.user.name,
         role: newMembership.role,
         joinedAt: newMembership.joinedAt,
@@ -744,7 +752,7 @@ export const communitiesRoutes: FastifyPluginAsync = async (fastify) => {
         where: { email: body.email, communityId: request.params.id, status: 'PENDING' },
       });
       if (existingInvitation) {
-        return reply.conflict('An invitation is already pending for this email');
+        return reply.conflict('Une invitation est déjà en attente pour cet e-mail');
       }
 
       const invitation = await createInvitationHelper(fastify.prisma as unknown as PrismaClient, {
@@ -795,7 +803,7 @@ export const communitiesRoutes: FastifyPluginAsync = async (fastify) => {
       const invitations = await fastify.prisma.invitation.findMany({
         where: { communityId: request.params.id },
         include: {
-          invitedBy: { select: { id: true, name: true, email: true } },
+          invitedBy: { select: { id: true, name: true } },
         },
         orderBy: { createdAt: 'desc' },
       });
@@ -869,7 +877,6 @@ export const communitiesRoutes: FastifyPluginAsync = async (fastify) => {
           user: {
             select: {
               id: true,
-              email: true,
               name: true,
             },
           },
@@ -879,7 +886,6 @@ export const communitiesRoutes: FastifyPluginAsync = async (fastify) => {
       return {
         id: updated.id,
         userId: updated.userId,
-        email: updated.user.email,
         name: updated.user.name,
         role: updated.role,
         joinedAt: updated.joinedAt,
@@ -1286,7 +1292,7 @@ export const communitiesRoutes: FastifyPluginAsync = async (fastify) => {
       const emails = await fastify.prisma.communityEmail.findMany({
         where: { communityId: request.params.id },
         include: {
-          sentBy: { select: { id: true, name: true, email: true } },
+          sentBy: { select: { id: true, name: true } },
           _count: { select: { recipients: true } },
         },
         orderBy: { sentAt: 'desc' },
@@ -1314,7 +1320,7 @@ export const communitiesRoutes: FastifyPluginAsync = async (fastify) => {
       const email = await fastify.prisma.communityEmail.findUnique({
         where: { id: request.params.emailId, communityId: request.params.id },
         include: {
-          sentBy: { select: { id: true, name: true, email: true } },
+          sentBy: { select: { id: true, name: true } },
           recipients: {
             include: { user: { select: { id: true, name: true, email: true } } },
             orderBy: { sentAt: 'asc' },
@@ -1323,6 +1329,9 @@ export const communitiesRoutes: FastifyPluginAsync = async (fastify) => {
       });
 
       if (!email) return reply.notFound('Email not found');
+
+      // Adresses des destinataires : mode admin seulement (règle members-email-scope)
+      const canSeeEmails = await isAdminModeActive(fastify.prisma, request.user.userId, request.isAdminMode);
 
       return {
         id: email.id,
@@ -1334,7 +1343,7 @@ export const communitiesRoutes: FastifyPluginAsync = async (fastify) => {
         recipients: email.recipients.map((r) => ({
           userId: r.user.id,
           name: r.user.name,
-          email: r.user.email,
+          ...(canSeeEmails ? { email: r.user.email } : {}),
           sentAt: r.sentAt,
         })),
       };

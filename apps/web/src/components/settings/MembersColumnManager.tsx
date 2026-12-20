@@ -4,9 +4,11 @@
    Sans onLeave (communautés), aucune action sur sa propre ligne.
    Mode admin (2026-10-29) : le nom d'une personne ouvre sa fiche « Profil utilisateur » d'administration (UserProfileModal
    avec targetUserId) — on va aux paramètres de la personne, pas à une vue. Hors mode admin : nom non cliquable.
-   E-mail d'un membre facultatif : l'API ne l'envoie qu'au propriétaire et à l'admin en mode admin (règle members-email-scope). */
+   E-mail d'un membre facultatif : l'API ne l'envoie qu'en mode admin (règle members-email-scope).
+   « Non-membres » (règle member-candidates-scope) : hors mode admin, seulement les personnes qui partagent une communauté,
+   sans e-mail. onInvite : champ « Inviter par e-mail » au pied de cette colonne, seul chemin vers les autres personnes. */
 import { useState, useMemo } from 'react';
-import { Users, Crown, User, ChevronRight, ChevronLeft, Loader2, Search } from 'lucide-react';
+import { Users, Crown, User, ChevronRight, ChevronLeft, Loader2, Search, Mail } from 'lucide-react';
 import { RoleGuard } from '../RoleGuard';
 import { useAdminMode } from '../DevDbStatus';
 import { UserProfileModal } from '../UserProfileModal';
@@ -21,7 +23,7 @@ interface MemberInfo {
 
 interface AvailableUser {
   id: string;
-  email: string;
+  email?: string;
   name: string;
 }
 
@@ -36,6 +38,8 @@ interface MembersColumnManagerProps {
   onUpdateRole: (memberId: string, role: string) => void;
   /** Quitter (espaces) : active les actions sur sa propre ligne (se rétrograder, quitter). */
   onLeave?: () => void;
+  /** Inviter par e-mail comme membre : la promesse rejetée porte le message d'erreur à afficher. */
+  onInvite?: (email: string) => Promise<unknown>;
   isUpdating?: boolean;
 }
 
@@ -63,6 +67,56 @@ function UserCard({ name, email, isSelf, onOpen }: { name: string; email?: strin
   );
 }
 
+/** Champ « Inviter par e-mail » : envoie l'invitation et dit le résultat en ligne. */
+function InviteByEmail({ onInvite }: { onInvite: (email: string) => Promise<unknown> }) {
+  const [email, setEmail] = useState('');
+  const [sending, setSending] = useState(false);
+  const [result, setResult] = useState<{ ok: boolean; text: string } | null>(null);
+
+  const submit = async (e: React.FormEvent) => {
+    e.preventDefault();
+    const to = email.trim();
+    if (!to || sending) return;
+    setSending(true);
+    setResult(null);
+    try {
+      await onInvite(to);
+      setEmail('');
+      setResult({ ok: true, text: `Invitation envoyée à ${to}` });
+    } catch (err) {
+      setResult({ ok: false, text: err instanceof Error ? err.message : 'Invitation impossible' });
+    } finally {
+      setSending(false);
+    }
+  };
+
+  return (
+    <form onSubmit={submit} className="p-2 border-t space-y-1">
+      <p className="text-[11px] text-muted-foreground">Personne absente de la liste ? Elle reçoit un e-mail et devient membre en acceptant.</p>
+      <div className="flex items-center gap-1">
+        <input
+          type="email"
+          required
+          value={email}
+          onChange={(e) => setEmail(e.target.value)}
+          placeholder="Inviter par e-mail..."
+          aria-label="Inviter par e-mail"
+          className="flex-1 min-w-0 px-2 py-1 text-xs border border-border rounded bg-background"
+        />
+        <button
+          type="submit"
+          disabled={sending || !email.trim()}
+          className="p-1.5 rounded border border-border hover:bg-accent disabled:opacity-40"
+          aria-label="Envoyer l'invitation"
+        >
+          {sending ? <Loader2 className="w-3.5 h-3.5 animate-spin" /> : <Mail className="w-3.5 h-3.5" />}
+        </button>
+      </div>
+      {result && <p role="status" className={`text-[11px] ${result.ok ? 'text-muted-foreground' : 'text-destructive'}`}>{result.text}</p>}
+    </form>
+  );
+}
+
 export function MembersColumnManager({
   members,
   availableUsers,
@@ -73,6 +127,7 @@ export function MembersColumnManager({
   onRemoveMember,
   onUpdateRole,
   onLeave,
+  onInvite,
   isUpdating,
 }: MembersColumnManagerProps) {
   // Mode admin : le nom d'une personne ouvre sa fiche « Profil utilisateur » d'administration (accès en colonnes)
@@ -90,7 +145,7 @@ export function MembersColumnManager({
     if (!searchAvailable) return availableUsers;
     const q = searchAvailable.toLowerCase();
     return availableUsers.filter(u =>
-      u.name?.toLowerCase().includes(q) || u.email.toLowerCase().includes(q)
+      u.name?.toLowerCase().includes(q) || u.email?.toLowerCase().includes(q)
     );
   }, [availableUsers, searchAvailable]);
 
@@ -169,6 +224,11 @@ export function MembersColumnManager({
             ))
           )}
         </div>
+        {isOwner && onInvite && (
+          <RoleGuard role="OWNER">
+            <InviteByEmail onInvite={onInvite} />
+          </RoleGuard>
+        )}
       </div>
 
       {/* Column 2: Members */}

@@ -18,7 +18,7 @@ export function InviteePicker({ candidates, selected, onChange, emptyState }: {
     return <>{emptyState ?? <p className="text-xs text-muted-foreground">Aucun membre de la communauté à inviter.</p>}</>;
   }
   const q = query.trim().toLowerCase();
-  const shown = q ? candidates.filter((c) => c.name.toLowerCase().includes(q) || c.email.toLowerCase().includes(q)) : candidates;
+  const shown = q ? candidates.filter((c) => c.name.toLowerCase().includes(q)) : candidates;
   const toggle = (id: string) => onChange(selected.includes(id) ? selected.filter((x) => x !== id) : [...selected, id]);
   return (
     <div>
@@ -34,7 +34,6 @@ export function InviteePicker({ candidates, selected, onChange, emptyState }: {
             <label className="flex items-center gap-2 cursor-pointer">
               <input type="checkbox" aria-label={c.name} checked={selected.includes(c.userId)} onChange={() => toggle(c.userId)} />
               <span className="truncate">{c.name}</span>
-              <span className="ml-auto text-xs text-muted-foreground truncate">{c.email}</span>
             </label>
           </li>
         ))}

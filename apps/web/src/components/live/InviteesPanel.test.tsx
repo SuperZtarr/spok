@@ -7,8 +7,8 @@ import { QueryClient, QueryClientProvider } from '@tanstack/react-query'
 const api = vi.hoisted(() => ({
   invitees: vi.fn(async () => [{ userId: 'u1', user: { id: 'u1', name: 'Alice' }, invitedAt: '2026-10-11T10:00:00Z' }]),
   inviteCandidates: vi.fn(async () => [
-    { userId: 'u1', name: 'Alice', email: 'a@x' },
-    { userId: 'u2', name: 'Bruno', email: 'b@x' },
+    { userId: 'u1', name: 'Alice' },
+    { userId: 'u2', name: 'Bruno' },
   ]),
   invite: vi.fn(async () => []),
   uninvite: vi.fn(async () => []),
@@ -41,7 +41,7 @@ describe('InviteesPanel', () => {
   })
 
   it('tous les candidats déjà invités : le dit, sans prétendre qu\'ils ont accès à l\'espace', async () => {
-    api.inviteCandidates.mockResolvedValueOnce([{ userId: 'u1', name: 'Alice', email: 'a@x' }])
+    api.inviteCandidates.mockResolvedValueOnce([{ userId: 'u1', name: 'Alice' }])
     const { findByText, queryByText } = renderPanel()
     await findByText('Tous les membres invitables sont déjà invités.')
     expect(queryByText(/ont déjà accès/)).toBeNull()

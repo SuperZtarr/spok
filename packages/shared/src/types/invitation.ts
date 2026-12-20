@@ -14,7 +14,7 @@ export interface Invitation {
   communityId?: string | null;
   spaceId?: string | null;
   invitedById: string;
-  invitedBy?: { id: string; name: string; email: string };
+  invitedBy?: { id: string; name: string };
   community?: { id: string; name: string } | null;
   space?: { id: string; name: string } | null;
   expiresAt: string;
@@ -29,5 +29,5 @@ export interface CreateInvitationInput {
 }
 
 export interface InvitationWithDetails extends Invitation {
-  invitedBy: { id: string; name: string; email: string };
+  invitedBy: { id: string; name: string };
 }

@@ -14,7 +14,7 @@ const api = vi.hoisted(() => ({
     { id: 'b', title: 'Bilan', parentId: null, position: 2 },
   ] })),
 }))
-const live = vi.hoisted(() => ({ inviteCandidates: vi.fn(async () => [{ userId: 'u1', name: 'Alice', email: 'alice@x.fr' }]) }))
+const live = vi.hoisted(() => ({ inviteCandidates: vi.fn(async () => [{ userId: 'u1', name: 'Alice' }]) }))
 vi.mock('../../lib/api', () => ({ itemsApi: api, liveSessionsApi: live }))
 
 import { NewSessionDialog } from './NewSessionDialog'

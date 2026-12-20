@@ -23,7 +23,7 @@ const elements: HelpElements = {
   apercu: {
     title: 'Aperçu',
     short: 'Ce qui sera créé, ce qui sera laissé de côté.',
-    text: 'Nombre d\'espaces, d\'éléments, de contenus, de relations et de contributions qui seront créés. Sont aussi listées les références vers des éléments absents du fichier (abandonnées) et les personnes sans compte ici : leurs éléments et contributions seront à votre nom, et un assigné sans compte devient un assigné en saisie libre (son nom). Les personnes sont reconnues par leur e-mail parmi les membres de cette communauté seulement ; l\'e-mail n\'est dans le fichier que si l\'export a été fait par un propriétaire.',
+    text: 'Nombre d\'espaces, d\'éléments, de contenus, de relations et de contributions qui seront créés. Sont aussi listées les références vers des éléments absents du fichier (abandonnées) et les personnes sans compte ici : leurs éléments et contributions seront à votre nom, et un assigné sans compte devient un assigné en saisie libre (son nom). Les personnes sont reconnues par leur e-mail parmi les membres de cette communauté seulement ; l\'e-mail n\'est dans le fichier que si l\'export a été fait en mode admin. Sans lui, vous seul êtes reconnu.',
     target: '[data-tour="raw-import-preview"]',
     side: 'top',
   },

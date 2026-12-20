@@ -170,6 +170,16 @@ describe('rawExport', () => {
     }
   })
 
+  it('sans e-mails : seul l\'importateur est reconnu par son identifiant, jamais un autre membre', async () => {
+    seedExport(prisma)
+    const doc = parseRawDocument(serializeRawExport(await buildRawExport(prisma, ['s1', 's2'], { includeEmails: false }), 'json'), 'json')
+    prisma = createMockPrisma()
+    prisma.user.findMany.mockResolvedValue([{ id: 'u1', email: 'alice@x.fr' }, { id: 'u2', email: 'bob@x.fr' }])
+    prisma.tag.findMany.mockResolvedValue([])
+    const report = await importRawDocument(prisma, doc, { userId: 'u1', communityId: 'com', parentSpaceId: null, dryRun: true })
+    expect(report.unmatchedUsers).toEqual(['Bob'])
+  })
+
   it('refuse un fichier qui n\'est pas un export SPOK, illisible ou incohérent', () => {
     expect(() => parseRawDocument('{"a":1}', 'json')).toThrow(RawImportError)
     expect(() => parseRawDocument('pas du json', 'json')).toThrow(/illisible/)

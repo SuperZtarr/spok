@@ -21,14 +21,14 @@ export async function listInviteCandidates(prisma: any, parentSpaceId: string, e
   const communityId = await communityOf(prisma, parentSpaceId);
   if (!communityId) return [];
   const members = (await prisma.communityMembership.findMany({
-    where: { communityId }, include: { user: { select: { id: true, name: true, email: true } } },
+    where: { communityId }, include: { user: { select: { id: true, name: true } } },
   })) ?? [];
   const exclude = new Set(excludeUserIds);
   const result: LiveInviteCandidate[] = [];
   for (const m of members) {
     if (exclude.has(m.userId)) continue;
     if (await checkSpaceAccess(prisma, m.userId, parentSpaceId)) continue;
-    result.push({ userId: m.userId, name: m.user?.name ?? '', email: m.user?.email ?? '' });
+    result.push({ userId: m.userId, name: m.user?.name ?? '' });
   }
   return result.sort((a, b) => a.name.localeCompare(b.name, 'fr'));
 }

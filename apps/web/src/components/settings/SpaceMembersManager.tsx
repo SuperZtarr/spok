@@ -104,6 +104,7 @@ export function SpaceMembersManager({
         onRemoveMember={(memberId) => removeMemberMutation.mutate(memberId)}
         onUpdateRole={(memberId, role) => updateRoleMutation.mutate({ memberId, role })}
         onLeave={handleLeave}
+        onInvite={(email) => spacesApi.invite(spaceId, { email, role: 'MEMBER' })}
         isUpdating={addMemberMutation.isPending || removeMemberMutation.isPending || updateRoleMutation.isPending || leaveMutation.isPending}
       />
     </RoleGuard>

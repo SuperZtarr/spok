@@ -840,7 +840,7 @@ export const spacesApi = {
   getMembers: (id: string) => fetchApi<SpaceMember[]>(`/spaces/${id}/members`),
 
   getAvailableUsers: (id: string) =>
-    fetchApi<{ id: string; email: string; name: string }[]>(`/spaces/${id}/available-users`),
+    fetchApi<{ id: string; email?: string; name: string }[]>(`/spaces/${id}/available-users`),
 
   addMember: (id: string, data: { userId: string; role: string }) =>
     fetchApi<SpaceMember>(`/spaces/${id}/members`, {
@@ -956,7 +956,7 @@ export const communitiesApi = {
   getMembers: (id: string) => fetchApi<CommunityMember[]>(`/communities/${id}/members`),
 
   getAvailableUsers: (id: string) =>
-    fetchApi<{ id: string; email: string; name: string }[]>(`/communities/${id}/available-users`),
+    fetchApi<{ id: string; email?: string; name: string }[]>(`/communities/${id}/available-users`),
 
   addMember: (id: string, data: { userId: string; role: string }) =>
     fetchApi<CommunityMember>(`/communities/${id}/members`, {

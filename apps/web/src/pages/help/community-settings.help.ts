@@ -41,7 +41,7 @@ const elements: HelpElements = {
   membres: {
     title: 'Membres',
     short: 'Les accès en 3 colonnes.',
-    text: '3 colonnes : non-membres → membres → propriétaires. Cliquez les flèches pour déplacer entre colonnes.',
+    text: '3 colonnes : non-membres → membres → propriétaires. Cliquez les flèches pour déplacer entre colonnes. Hors mode admin, les non-membres listés sont les personnes qui partagent déjà une communauté avec vous ; pour les autres, saisissez leur e-mail en bas de la colonne.',
     target: '[data-tour="community-tab-members"]',
     noZone: true,
     side: 'bottom',

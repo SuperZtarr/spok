@@ -1113,11 +1113,21 @@ describe('Spaces routes', () => {
     // Règle members-email-scope
     const memberRow = { id: 'mem-1', userId: USER_ID, role: 'OWNER', joinedAt: new Date(), user: { id: USER_ID, email: 'test@test.com', name: 'Test' } }
 
-    it('should give emails to a space owner', async () => {
+    it('should hide emails from a space owner', async () => {
       prisma.spaceMembership.findUnique.mockResolvedValue(mockMembership({ role: 'OWNER' }))
       prisma.spaceMembership.findMany.mockResolvedValue([memberRow])
 
       const res = await app.inject({ method: 'GET', url: `/spaces/${SPACE_ID}/members`, headers: { authorization: `Bearer ${token}` } })
+
+      expect(res.json()[0]).not.toHaveProperty('email')
+    })
+
+    it('should give emails to an admin in admin mode', async () => {
+      prisma.user.findUnique.mockResolvedValue({ globalRole: 'ADMIN' })
+      prisma.spaceMembership.findUnique.mockResolvedValue(mockMembership({ role: 'OWNER' }))
+      prisma.spaceMembership.findMany.mockResolvedValue([memberRow])
+
+      const res = await app.inject({ method: 'GET', url: `/spaces/${SPACE_ID}/members`, headers: { authorization: `Bearer ${token}`, 'x-admin-mode': 'true' } })
 
       expect(res.json()[0].email).toBe('test@test.com')
     })
@@ -1551,6 +1561,62 @@ describe('Spaces routes', () => {
 
       expect(res.statusCode).toBe(201)
       expect(prisma.space.create.mock.calls[0][0].data.position).toBe(4)
+    })
+  })
+
+  // Règle member-candidates-scope : jamais la liste de tous les comptes hors mode admin
+  describe('personnes ajoutables', () => {
+    it('hors mode admin : limite aux communautés partagées, sans e-mail', async () => {
+      prisma.spaceMembership.findUnique.mockResolvedValue(mockMembership({ role: 'OWNER' }))
+      prisma.user.findUnique.mockResolvedValue({ globalRole: 'USER' })
+      prisma.space.findUnique.mockResolvedValue({ id: SPACE_ID, communityId: null })
+
+      const res = await app.inject({ method: 'GET', url: `/spaces/${SPACE_ID}/available-users`, headers: { authorization: `Bearer ${token}` } })
+
+      expect(res.statusCode).toBe(200)
+      const query = prisma.user.findMany.mock.calls[0][0]
+      expect(query.where.communityMemberships).toEqual({ some: { community: { memberships: { some: { userId: USER_ID } } } } })
+      expect(query.select).not.toHaveProperty('email')
+    })
+
+    it('mode admin : tous les comptes actifs, avec e-mail', async () => {
+      prisma.user.findUnique.mockResolvedValue({ globalRole: 'ADMIN' })
+      prisma.space.findUnique.mockResolvedValue({ id: SPACE_ID, communityId: null })
+
+      const res = await app.inject({ method: 'GET', url: `/spaces/${SPACE_ID}/available-users`, headers: { authorization: `Bearer ${token}`, 'x-admin-mode': 'true' } })
+
+      expect(res.statusCode).toBe(200)
+      const query = prisma.user.findMany.mock.calls[0][0]
+      expect(query.where).not.toHaveProperty('communityMemberships')
+      expect(query.select.email).toBe(true)
+    })
+
+    it('ajout direct refusé pour une personne sans communauté partagée', async () => {
+      prisma.spaceMembership.findUnique.mockResolvedValueOnce(mockMembership({ role: 'OWNER' })).mockResolvedValueOnce(null)
+      prisma.user.findUnique.mockResolvedValue({ id: 'user-2', globalRole: 'USER' })
+      prisma.user.findFirst.mockResolvedValue(null)
+      prisma.space.findUnique.mockResolvedValue({ id: SPACE_ID, communityId: null })
+
+      const res = await app.inject({
+        method: 'POST', url: `/spaces/${SPACE_ID}/members`, headers: { authorization: `Bearer ${token}` }, payload: { userId: 'user-2', role: 'MEMBER' },
+      })
+
+      expect(res.statusCode).toBe(403)
+      expect(prisma.spaceMembership.create).not.toHaveBeenCalled()
+    })
+
+    it('ajout direct accepté pour une personne qui partage une communauté', async () => {
+      prisma.spaceMembership.findUnique.mockResolvedValueOnce(mockMembership({ role: 'OWNER' })).mockResolvedValueOnce(null)
+      prisma.user.findUnique.mockResolvedValue({ id: 'user-2', globalRole: 'USER' })
+      prisma.user.findFirst.mockResolvedValue({ id: 'user-2' })
+      prisma.space.findUnique.mockResolvedValue({ id: SPACE_ID, communityId: null })
+      prisma.spaceMembership.create.mockResolvedValue({ id: 'm2', userId: 'user-2', role: 'MEMBER', joinedAt: new Date(), user: { id: 'user-2', email: 'b@x.fr', name: 'B' } })
+
+      const res = await app.inject({
+        method: 'POST', url: `/spaces/${SPACE_ID}/members`, headers: { authorization: `Bearer ${token}` }, payload: { userId: 'user-2', role: 'MEMBER' },
+      })
+
+      expect(res.statusCode).toBe(200)
     })
   })
 })

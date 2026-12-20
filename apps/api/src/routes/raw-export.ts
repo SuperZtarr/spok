@@ -1,9 +1,8 @@
 /*
  * Routes de l'export brut réimportable (« Données brutes », décision Thomas 2026-11-27) — logique dans utils/rawExport.ts.
  *   GET  /spaces/:id/raw-export?format=json|xml : l'espace et ses sous-espaces lisibles par l'appelant (lecture suffit).
- *        E-mails des personnes écrits seulement si l'appelant est OWNER (propriétaire, propriétaire de la communauté, mode
- *        admin — règle members-email-scope) de CHAQUE espace exporté, sous-espaces compris (2026-12-02) : sans eux,
- *        l'import ne rapproche pas les personnes.
+ *        E-mails des personnes écrits en mode admin seulement (règle members-email-scope, 2026-12-20) : sans eux,
+ *        l'import ne reconnaît que l'importateur lui-même.
  *   POST /spaces/raw-import : { format, content (texte du fichier), communityId? | parentSpaceId?, dryRun }.
  *        Droits = ceux de la création d'un espace : sous un espace → écriture (OWNER/MEMBER) sur cet espace de groupe ;
  *        racine d'une communauté → membre de la communauté (ou admin en mode admin) ; dans les deux cas l'appelant doit
@@ -15,6 +14,7 @@ import { FastifyPluginAsync } from 'fastify';
 import { z } from 'zod';
 import { RAW_EXPORT_FILE_FORMAT_IDS, RAW_EXPORT_FILE_FORMATS, RAW_EXPORT_MAX_BYTES } from '@spok/shared';
 import { checkSpaceAccess } from './items.js';
+import { isAdminModeActive } from './communities.js';
 import { buildRawExport, importRawDocument, parseRawDocument, readableSpaceTree, serializeRawExport, RawImportError } from '../utils/rawExport.js';
 
 const exportQuerySchema = z.object({ format: z.enum(RAW_EXPORT_FILE_FORMAT_IDS).default('json') });
@@ -37,14 +37,11 @@ export const rawExportRoutes: FastifyPluginAsync = async (fastify) => {
       const access = await checkSpaceAccess(fastify.prisma, userId, request.params.id, request.isAdminMode);
       if (!access) return reply.notFound('Space not found');
 
-      // E-mails seulement si l'appelant est OWNER de chaque espace exporté (pas seulement de la racine)
-      let ownerOfAll = access.role === 'OWNER';
       const spaceIds = await readableSpaceTree(fastify.prisma, request.params.id, async (id) => {
-        const a = await checkSpaceAccess(fastify.prisma, userId, id, request.isAdminMode);
-        if (a && a.role !== 'OWNER') ownerOfAll = false;
-        return !!a;
+        return !!(await checkSpaceAccess(fastify.prisma, userId, id, request.isAdminMode));
       });
-      const doc = await buildRawExport(fastify.prisma, spaceIds, { includeEmails: ownerOfAll });
+      const includeEmails = await isAdminModeActive(fastify.prisma, userId, request.isAdminMode);
+      const doc = await buildRawExport(fastify.prisma, spaceIds, { includeEmails });
       const mime = RAW_EXPORT_FILE_FORMATS.find((f) => f.id === format)!.mimeType;
       return reply.type(`${mime}; charset=utf-8`).send(serializeRawExport(doc, format));
     },

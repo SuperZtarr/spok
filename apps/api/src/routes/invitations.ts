@@ -50,7 +50,7 @@ export async function autoJoinCommunitySpaces(prisma: PrismaClient, userId: stri
 const INVITATION_EXPIRY_DAYS = 30;
 
 const invitationInclude = {
-  invitedBy: { select: { id: true, name: true, email: true } },
+  invitedBy: { select: { id: true, name: true } },
   community: { select: { id: true, name: true } },
   space: { select: { id: true, name: true } },
 };

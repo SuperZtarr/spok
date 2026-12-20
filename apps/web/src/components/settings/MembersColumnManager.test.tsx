@@ -41,3 +41,21 @@ describe('MembersColumnManager — actions sur soi', () => {
     expect(queryByLabelText('Me rétrograder en membre')).toBeNull()
   })
 })
+
+describe('MembersColumnManager — inviter par e-mail', () => {
+  const props = { members: [], availableUsers: [], isLoading: false, isOwner: true, currentUserId: 'me', onAddMember: vi.fn(), onRemoveMember: vi.fn(), onUpdateRole: vi.fn() }
+
+  it('envoie l\'invitation puis affiche l\'erreur éventuelle', async () => {
+    const onInvite = vi.fn().mockResolvedValueOnce({}).mockRejectedValueOnce(new Error('Déjà en attente'))
+    const { getByLabelText, findByText } = render(<MembersColumnManager {...props} onInvite={onInvite} />)
+    const send = () => {
+      fireEvent.change(getByLabelText('Inviter par e-mail'), { target: { value: 'a@x.fr' } })
+      fireEvent.click(getByLabelText("Envoyer l'invitation"))
+    }
+    send()
+    await findByText('Invitation envoyée à a@x.fr')
+    expect(onInvite).toHaveBeenCalledWith('a@x.fr')
+    send()
+    await findByText('Déjà en attente')
+  })
+})

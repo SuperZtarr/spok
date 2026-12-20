@@ -30,7 +30,7 @@
  * Ordre manuel (2026-10-16, utils/spaceOrder.ts) : listes triées position puis nom ; création / changement
  * d'emplacement → en dernier parmi les frères ; PUT /reorder réordonne des frères (droits : voir la route).
  * GET /:id/members (règle members-email-scope) : visiteur → liste vide ; connecté avec accès → noms et rôles sans
- * e-mail ; rôle OWNER (espace, communauté, admin en mode admin) → e-mails en plus. Ne pas rajouter email sans ce test.
+ * e-mail, propriétaire compris ; mode admin → e-mails en plus (2026-12-20). Ne pas rajouter email sans ce test.
  */
 import { FastifyPluginAsync } from 'fastify';
 import { z } from 'zod';
@@ -49,6 +49,7 @@ import { createNotification, sendInvitationEmail } from '../utils/notifications.
 import { createInvitation as createInvitationHelper } from './invitations.js';
 import { createItemTree } from '../utils/itemTree.js';
 import { remapOutOfScopeItemTags } from '../utils/tagScope.js';
+import { sharesCommunityWith, canAddDirectly, INVITE_INSTEAD_MESSAGE } from '../utils/memberCandidates.js';
 import { withProcessCounts } from '../utils/processCounts.js';
 import { withLiveSessionStatus } from '../utils/liveSessionStatus.js';
 
@@ -1052,9 +1053,9 @@ export const spacesRoutes: FastifyPluginAsync = async (fastify) => {
     }
 
     // Règle members-email-scope (décision Thomas 2026-11-06) : visiteur → aucune liste, connecté → noms et rôles,
-    // e-mails au rôle OWNER seulement (propriétaire de l'espace ou de la communauté, admin en mode admin).
+    // e-mails en mode admin seulement, jamais au propriétaire (décision Thomas 2026-12-20).
     if (!request.user?.userId) return [];
-    const canSeeEmails = access.role === 'OWNER';
+    const canSeeEmails = await isAdminModeActive(fastify.prisma, request.user.userId, request.isAdminMode);
 
     const members = await fastify.prisma.spaceMembership.findMany({
       where: { spaceId: request.params.id },
@@ -1079,7 +1080,8 @@ export const spacesRoutes: FastifyPluginAsync = async (fastify) => {
     }));
   });
 
-  // List users not yet members of this space (community members only)
+  // Personnes ajoutables directement (règle member-candidates-scope) : membres de la communauté de l'espace ; sans
+  // communauté, personnes partageant une communauté avec l'appelant (tous les comptes en mode admin). E-mails : mode admin.
   fastify.get<{ Params: { id: string } }>('/:id/available-users', { preHandler: [fastify.authenticate] }, async (request, reply) => {
     if (!(await isSpaceOwnerOrAdmin(fastify.prisma, request.params.id, request.user.userId, request.isAdminMode))) {
       return reply.forbidden('Only owners can view available users');
@@ -1098,7 +1100,8 @@ export const spacesRoutes: FastifyPluginAsync = async (fastify) => {
     const memberIds = existingMemberIds.map(m => m.userId);
 
     // If space has a community, show community members not in the space
-    // Otherwise, show all users not in the space
+    // Sinon, celles qui partagent une communauté avec l'appelant (tous les comptes en mode admin)
+    const adminMode = await isAdminModeActive(fastify.prisma, request.user.userId, request.isAdminMode);
     let users;
     if (space?.communityId) {
       const communityMembers = await fastify.prisma.communityMembership.findMany({
@@ -1114,13 +1117,13 @@ export const spacesRoutes: FastifyPluginAsync = async (fastify) => {
       });
       users = communityMembers.map(m => ({
         id: m.user.id,
-        email: m.user.email,
+        ...(adminMode ? { email: m.user.email } : {}),
         name: m.user.name,
       }));
     } else {
       users = await fastify.prisma.user.findMany({
-        where: { id: { notIn: memberIds }, disabledAt: null },
-        select: { id: true, email: true, name: true },
+        where: { id: { notIn: memberIds }, disabledAt: null, ...(adminMode ? {} : sharesCommunityWith(request.user.userId)) },
+        select: { id: true, name: true, ...(adminMode ? { email: true } : {}) },
         orderBy: { name: 'asc' },
       });
     }
@@ -1152,6 +1155,13 @@ export const spacesRoutes: FastifyPluginAsync = async (fastify) => {
       });
       if (existing) return reply.conflict('User is already a member');
 
+      if (!(await isAdminModeActive(fastify.prisma, request.user.userId, request.isAdminMode))) {
+        const target = await fastify.prisma.space.findUnique({ where: { id: request.params.id }, select: { communityId: true } });
+        if (!(await canAddDirectly(fastify.prisma, request.user.userId, userId, target?.communityId))) {
+          return reply.forbidden(INVITE_INSTEAD_MESSAGE);
+        }
+      }
+
       const membership = await fastify.prisma.spaceMembership.create({
         data: {
           userId,
@@ -1159,14 +1169,13 @@ export const spacesRoutes: FastifyPluginAsync = async (fastify) => {
           role: role as any,
         },
         include: {
-          user: { select: { id: true, email: true, name: true } },
+          user: { select: { id: true, name: true } },
         },
       });
 
       return {
         id: membership.id,
         userId: membership.userId,
-        email: membership.user.email,
         name: membership.user.name,
         role: membership.role,
         joinedAt: membership.joinedAt,
@@ -1212,7 +1221,7 @@ export const spacesRoutes: FastifyPluginAsync = async (fastify) => {
         where: { email: body.email, spaceId: request.params.id, status: 'PENDING' },
       });
       if (existingInvitation) {
-        return reply.conflict('An invitation is already pending for this email');
+        return reply.conflict('Une invitation est déjà en attente pour cet e-mail');
       }
 
       const invitation = await createInvitationHelper(fastify.prisma, {
@@ -1263,7 +1272,7 @@ export const spacesRoutes: FastifyPluginAsync = async (fastify) => {
       const invitations = await fastify.prisma.invitation.findMany({
         where: { spaceId: request.params.id },
         include: {
-          invitedBy: { select: { id: true, name: true, email: true } },
+          invitedBy: { select: { id: true, name: true } },
         },
         orderBy: { createdAt: 'desc' },
       });
@@ -1335,7 +1344,6 @@ export const spacesRoutes: FastifyPluginAsync = async (fastify) => {
           user: {
             select: {
               id: true,
-              email: true,
               name: true,
             },
           },
@@ -1345,7 +1353,6 @@ export const spacesRoutes: FastifyPluginAsync = async (fastify) => {
       return {
         id: updated.id,
         userId: updated.userId,
-        email: updated.user.email,
         name: updated.user.name,
         role: updated.role,
         joinedAt: updated.joinedAt,
