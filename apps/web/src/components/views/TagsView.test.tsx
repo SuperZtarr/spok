@@ -51,12 +51,12 @@ describe('TagsView', () => {
   const noop = () => {};
   const base = { onEdit: noop, onDelete: noop, onUpdateStatus: noop, onAddChild: noop };
 
-  it('une colonne par tag proposé, même vide ; l\'interrupteur « Tags vides » les retire', () => {
+  it('colonnes des tags vides masquées par défaut (2026-12-20) ; l\'interrupteur « Tags vides » les affiche', () => {
     render(<TagsView {...base} items={[item('a', [bug])]} tagOptions={[bug, ux]} onSetTags={vi.fn()} onBulkTags={vi.fn()} />);
     const headings = () => screen.getAllByRole('heading', { level: 3 }).map((h) => h.textContent);
-    expect(headings()).toEqual(['Sans tag', 'bug', 'UX']);
-    fireEvent.click(screen.getByLabelText('Tags vides'));
     expect(headings()).toEqual(['Sans tag', 'bug']);
+    fireEvent.click(screen.getByLabelText('Tags vides'));
+    expect(headings()).toEqual(['Sans tag', 'bug', 'UX']);
   });
 
   it('× retire le tag de la colonne ; la sélection propose d\'ajouter un tag à tous les cochés', () => {
