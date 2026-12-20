@@ -5,9 +5,9 @@ description: Cycle de développement SPOK — à invoquer à CHAQUE demande de m
 
 # spok-dev — Cycle de développement SPOK
 
-Une modification n'est **terminée** que lorsque les **trois couches de documentation** sont à jour
-(décision Thomas 2026-10-14, renforcée 2026-10-21) : spec SPOK, doc technique dans le code, aide utilisateur
-dans l'interface. Cette skill est la seule porte d'entrée du code : elle appelle `spok-doc` avant et après.
+Une modification n'est **terminée** que lorsque la spec SPOK et la doc technique dans le code sont à jour (décision
+Thomas 2026-10-14). L'**aide utilisateur ne bouge que pour une fonction nouvelle** ou un texte devenu faux (décision
+Thomas 2026-12-20, filtre : `spok-doc`, couche 3). Cette skill est la seule porte d'entrée du code : elle appelle `spok-doc` avant et après.
 
 > Anti-tunnel : un message de Thomas en cours de route prime — reformuler son impact en une phrase, l'intégrer,
 > continuer. Découverte qui élargit le périmètre → signaler avant de traiter.
@@ -16,10 +16,10 @@ dans l'interface. Cette skill est la seule porte d'entrée du code : elle appell
 
 - **Micro-correction** — moins d'une vingtaine de lignes, aucun nouveau comportement (libellé, placement, bug
   local évident) : pas de plan à valider, dire en une phrase ce qui change puis le faire. Si elle touche un
-  composant, **demander à Thomas** si on actualise ses éléments de documentation (spec SPOK, fiche d'aide) au lieu
-  de dérouler la section 3 d'office. En-tête du fichier et tests ciblés restent obligatoires.
+  composant, **demander à Thomas** si on actualise sa spec SPOK au lieu de dérouler la section 3 d'office. Jamais
+  d'aide utilisateur pour une micro-correction, sauf texte devenu faux. En-tête du fichier et tests ciblés restent obligatoires.
 - **Changement** — tout le reste (nouveau comportement, plusieurs fichiers, choix d'architecture) : cycle complet
-  ci-dessous (spec, plan validé, trois couches).
+  ci-dessous (spec, plan validé, documentation).
 - Doute sur le niveau → c'est un changement.
 
 ## 1. Avant de coder
@@ -30,8 +30,8 @@ dans l'interface. Cette skill est la seule porte d'entrée du code : elle appell
    - Code ≠ spec → signaler la divergence, ne pas suivre le code silencieusement.
 2. **Skill de domaine** si concernée : `spok-menu` (menus, barres d'outils, vues), `spok-layout` (header, sidebar,
    bandeau), `docs/ARCHITECTURE.md` (vues, stores, hooks, SpacePage).
-3. **Plan** : exposer ce qui va être fait et pourquoi, **y compris l'aide utilisateur prévue** (éléments d'aide, rappels
-   fonctionnels, annonce seulement pour une fonction nouvelle — voir § 3), puis attendre la validation de Thomas. Pas de code avant.
+3. **Plan** : exposer ce qui va être fait et pourquoi, avec une ligne **« Aide : rien »** (cas normal) ou, pour une
+   fonction nouvelle, le **texte exact** de l'aide et de l'annonce. Un « ok pour la doc » ne couvre pas l'aide. Puis attendre la validation de Thomas. Pas de code avant.
 
 ## 1 bis. Centralisation des référentiels (décision Thomas 2026-11-13)
 
@@ -116,8 +116,8 @@ Rappeler `spok-doc` et dérouler, pour chaque composant touché :
 |---|---|
 | Spec | Item SPOK mis à jour (statut `to_validate`, Markdown) ou signalé absent |
 | Doc technique | En-têtes à jour ; `businessRules.ts` si règle de gestion |
-| Aide utilisateur | Élément d'aide de chaque fonction touchée, dans la fiche du composant (créée si elle n'existait pas — même pour un composant ancien), « ? » branché, repères à l'écran, **rappels fonctionnels sur chaque action à effet et chaque bloc de décision**, `fields` / `empty` si concernés |
-| Nouveauté | Annonce sans date dans `changes` (règles : `spok-doc`) **seulement pour une fonction nouvelle ou un comportement qui change ce que l'utilisateur peut faire**. Jamais pour une couleur, un style, un contraste, un libellé renommé, un bouton déplacé ou une uniformisation de présentation (Thomas 2026-12-04 : « des notifs à chaque virgule déplacée, t'es pénible »). Dans le doute : pas d'annonce |
+| Aide utilisateur | **Rien par défaut.** Seulement : fonction nouvelle (élément, « ? » et repère si nouvelle page ou vue), rappel au survol d'une action à effet, texte existant devenu faux. Filtre : `spok-doc`, couche 3 |
+| Nouveauté | Annonce sans date dans `changes` **seulement pour une fonction nouvelle**, texte validé dans le plan. Jamais pour une valeur par défaut, une option d'affichage, une couleur, un style, un libellé, un bouton déplacé ou un confort (Thomas 2026-12-04 : « des notifs à chaque virgule déplacée, t'es pénible » ; redit le 2026-12-20, colonnes vides du Kanban). Dans le doute : pas d'annonce |
 | Référentiels | Aucune liste de valeurs recopiée : chaque valeur ajoutée ou modifiée l'est dans son registre, ses usages en dérivent ; textes énumératifs générés ; test de cohérence du registre vert (§ 1 bis) |
 | Couleurs | Chaque bouton, zone ou libellé coloré suit sa famille du § 1 ter, depuis sa source ; nouvelle famille validée par Thomas et ajoutée au tableau |
 | Contrôle | `apps/web/src/help` vert ; test ciblé vert ; typecheck du paquet |

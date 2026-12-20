@@ -12,27 +12,6 @@ const elements: HelpElements = {
     short: 'Cochez les parties à éclater ou à absorber.',
     text: 'Une ligne par partie, avec son titre et le début de son texte. Pour « Éclater » : les titres de la description (niveaux 1, 2 et 3, indiqués H1, H2, H3) en arbre. Le premier niveau est le titre le plus haut présent : ses lignes sont cochées à l\'ouverture ; chaque section cochée devient un sous-élément, les autres restent dans la description, titre compris, à leur place. Sous chaque titre, ses sous-titres en retrait, décochés à l\'ouverture : coché, le sous-titre devient un sous-élément de celui de son titre, ou de l\'élément lui-même si son titre reste décoché ; décoché, il reste dans le texte. Chaque titre se coche seul : vous pouvez sortir un seul sous-titre en laissant tout le reste dans la description. Pour « Absorber » : une ligne par sous-élément direct, cochée à l\'ouverture ; chaque sous-élément coché est fondu dans l\'élément, les autres restent ses sous-éléments.',
     side: 'top',
-    changes: [{
-      id: 'item-parts-pick-modal',
-      kind: 'evolution',
-      text: '« Éclater en sous-éléments » et « Absorber les enfants » ouvrent maintenant une fenêtre où vous choisissez, une par une, les sections ou les sous-éléments concernés.',
-      date: '2026-11-26',
-    }, {
-      id: 'item-split-h2-h3-contents',
-      kind: 'evolution',
-      text: '« Éclater en sous-éléments » crée maintenant un sous-élément par titre de niveau 2. Pour chaque titre de niveau 3, vous choisissez s\'il reste dans le texte ou devient un sous-élément, et pour chaque image, fichier, lien ou autre contenu, le sous-élément où le déplacer.',
-      date: '2026-11-27',
-    }, {
-      id: 'item-split-h1-tree',
-      kind: 'evolution',
-      text: '« Éclater en sous-éléments » prend maintenant en compte les titres de niveau 1, 2 et 3, sur trois niveaux de sous-éléments. Un élément issu de « Absorber les enfants » peut donc de nouveau être éclaté.',
-      date: '2026-12-02',
-    }, {
-      id: 'item-split-each-heading-and-contents',
-      kind: 'evolution',
-      text: '« Éclater en sous-éléments » : chaque titre se coche maintenant seul, sans devoir cocher son titre parent, et seule sa partie quitte la description. Chaque image, fichier ou lien peut aussi devenir un sous-élément à son nom, même si la description n\'a aucun titre.',
-      date: '2026-12-04',
-    }],
   },
   tout: {
     title: 'Tout cocher',

@@ -10,12 +10,6 @@ const elements: HelpElements = {
     text: 'Toutes les nouveautés et évolutions de SPOK, une vignette chacune, les plus récentes d\'abord, y compris celles que vous avez déjà vues. Accessible à tout moment par « Nouveautés » dans le bandeau.',
     target: '[data-tour="news-list"]',
     side: 'top',
-    changes: [{
-      id: 'news-bandeau-c-est-note',
-      kind: 'evolution',
-      text: 'Les nouveautés s\'ouvrent depuis le bandeau, et « C\'est noté » (anciennement Ignorer) marque une annonce comme vue, ici aussi.',
-      date: '2026-11-11',
-    }],
   },
   annonce: {
     title: 'Une annonce',

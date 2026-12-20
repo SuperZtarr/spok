@@ -23,10 +23,6 @@ const elements: HelpElements = {
     text: 'Tapez : les résultats arrivent dès la première lettre. Un élément est trouvé par son titre, son texte, mais aussi par le nom de ses fichiers, le début de leur texte (première page d\'un PDF, début d\'un document Word ou d\'un texte), le texte de ses schémas et l\'adresse de ses liens. Entre guillemets, "plan projet" cherche l\'expression exacte.',
     target: '[data-tour="search-input"]',
     side: 'bottom',
-    changes: [
-      { id: 'search-item-contents', kind: 'evolution', text: 'La recherche trouve aussi un élément par le nom de ses fichiers et l\'adresse de ses liens.', date: '2026-11-11' },
-      { id: 'search-file-text', kind: 'evolution', text: 'La recherche trouve aussi un élément par le début du texte de ses fichiers et le texte de ses schémas.', date: '2026-12-17' },
-    ],
   },
   mots: {
     title: 'Présence des mots',
@@ -34,12 +30,6 @@ const elements: HelpElements = {
     text: 'Plusieurs mots : tous sont obligatoires, dans n\'importe quel ordre. Dès le deuxième mot, chacun reçoit sa pastille : cliquez ou touchez-la pour choisir obligatoire, au moins un ou exclu.',
     target: '[data-tour="search-words"]',
     side: 'bottom',
-    changes: [{
-      id: 'search-mots-presence',
-      kind: 'evolution',
-      text: 'Tous les mots saisis doivent être présents. Chaque mot peut passer à « au moins un » ou « exclu », et les guillemets cherchent une expression exacte.',
-      date: '2026-11-07',
-    }],
   },
   portee: {
     title: 'Portée',
@@ -54,19 +44,12 @@ const elements: HelpElements = {
     text: 'Après « Chercher dans : », cochez ou décochez chaque catégorie : une case cochée est cherchée, le nombre de résultats s\'affiche sur chacune. Les éléments sont regroupés par communauté et par espace. Contenus : les images, fichiers, liens, schémas et coordonnées eux-mêmes, avec l\'élément qui les porte ; un clic ouvre cet élément. Utilisateurs : connectez-vous pour en chercher. Vous trouvez par leur nom les personnes avec qui vous partagez un espace ou une communauté, ou les membres de la portée choisie ; les adresses e-mail n\'apparaissent pas. Sur téléphone, les catégories défilent sur une ligne.',
     target: '[data-tour="search-types"]',
     side: 'bottom',
-    changes: [{
-      id: 'search-categorie-contenus',
-      kind: 'new',
-      text: 'Nouvelle catégorie « Contenus » : la recherche liste aussi les images, fichiers, liens, schémas et coordonnées trouvés, avec l\'élément qui les porte.',
-      date: '2026-12-18',
-    }],
   },
   suite: {
     title: 'Voir la suite',
     short: 'Tous les résultats d\'une catégorie.',
     text: 'Avec plusieurs catégories, chacune montre ses 10 premiers résultats ; son titre indique combien il y en a en tout (« 10 sur 21 »). Le bouton « Voir les … autres » sous la catégorie n\'affiche plus qu\'elle, page par page. « Toutes les catégories », en haut des résultats, ramène celles que vous aviez choisies.',
     side: 'top',
-    changes: [{ id: 'search-voir-suite', kind: 'evolution', text: 'Les résultats au-delà des 10 premiers d\'une catégorie s\'ouvrent par un bouton bien visible, et « Toutes les catégories » ramène ensuite à la recherche complète.', date: '2026-11-18' }],
   },
   filtres: {
     title: 'Filtres',
@@ -75,11 +58,6 @@ const elements: HelpElements = {
     target: '[data-tour="search-filters"]',
     side: 'bottom',
     changes: [{
-      id: 'search-filtres-seuls',
-      kind: 'new',
-      text: 'Recherchez sans saisir de terme : choisir un type, un statut ou un tag liste les éléments correspondants. Le tag se choisit aussi sans espace.',
-      date: '2026-12-10',
-    }, {
       id: 'search-filtre-contenu',
       kind: 'new',
       text: 'Nouveau filtre « Contenu » : retrouvez les éléments qui ont une image, un fichier, un lien, un schéma ou une coordonnée, avec ou sans terme saisi.',

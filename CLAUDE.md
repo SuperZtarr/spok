@@ -8,8 +8,8 @@ This file provides guidance to Claude Code (claude.ai/code) when working with co
 Les règles générales (plan validé avant de coder, micro-correction, commits, confirmations) sont dans le CLAUDE.md
 global. Ici, seulement ce qui est propre à SPOK.
 
-- Micro-correction qui touche un composant : demander si on actualise sa spec SPOK et sa fiche d'aide. Tout autre
-  changement : plan validé + trois couches de doc (skill `spok-dev`).
+- Micro-correction qui touche un composant : demander si on actualise sa spec SPOK. Tout autre changement : plan
+  validé + spec et doc technique (skill `spok-dev`). Aide utilisateur : seulement pour une fonction nouvelle.
 
 ### Interdictions absolues
 - Ne JAMAIS modifier des données en production sans demande explicite
@@ -64,8 +64,8 @@ Format : bloc `/* ... */` ou JSDoc `/** ... */` avant les imports. Une ligne suf
 
 ### Documentation et suivi
 - **Toute modification de code passe par la skill `spok-dev`** : spec SPOK consultée avant (elle fait foi, pas le
-  code ; item absent ou divergence → le signaler), trois couches mises à jour après (spec en `to_validate`, doc dans
-  le code, aide dans l'interface), journal.
+  code ; item absent ou divergence → le signaler), spec (`to_validate`) et doc dans le code mises à jour après,
+  journal. Aide dans l'interface : seulement pour une fonction nouvelle, jamais pour un détail (Thomas 2026-12-20).
 - Tâches, bugs, évolutions : uniquement dans SPOK, espace « Bugs et évolutions » (décision Thomas 2026-11-26) —
   `docs/TODO.md` n'est plus tenu.
 

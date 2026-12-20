@@ -35,7 +35,6 @@ const elements: HelpElements = {
     short: 'Votre adresse de connexion et de notification.',
     text: 'Votre adresse sert à vous connecter et à recevoir les notifications par email. Modifiez-la sur place (Entrée enregistre, Échap annule) : la nouvelle adresse reçoit un lien de vérification et reste « Non vérifié » jusqu\'au clic.',
     side: 'bottom',
-    changes: [{ id: 'profile-tabs', kind: 'evolution', text: 'Le profil s\'agrandit et se range en onglets : Compte, Préférences, Notifications, Accès Claude.', date: '2026-11-11' }],
   },
   motdepasse: {
     title: 'Mot de passe',
@@ -61,7 +60,6 @@ const elements: HelpElements = {
     text: 'Onglet Communautés : les communautés dont vous êtes membre, avec votre rôle (Propriétaire ou Membre).',
     target: '[data-tour="profile-tab-communities"]',
     side: 'bottom',
-    changes: [{ id: 'profile-communities-tab', kind: 'evolution', text: 'Les communautés ont leur propre onglet, et l\'accès Claude rejoint l\'onglet Compte.', date: '2026-11-18' }],
   },
   theme: {
     title: 'Thème',

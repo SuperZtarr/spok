@@ -29,7 +29,6 @@ const elements: HelpElements = {
     text: 'Une carte par fichier porté par un élément, quel que soit son type : un élément qui porte trois fichiers apparaît trois fois, avec le nom de chaque fichier après son titre. Le format du fichier est indiqué ; un PDF, un document Office ou un fichier texte montre en haut de la carte sa première page ou le début de son texte. Cliquez pour ouvrir la fiche de l\'élément ; au survol apparaissent le téléchargement de ce fichier et le menu d\'actions de l\'élément. Glisser une carte range tout l\'élément sous un autre parent, avec ses autres fichiers.',
     target: '[data-tour="documents-row"]',
     side: 'bottom',
-    changes: [{ id: 'contents-view-documents', kind: 'evolution', text: 'La vue Documents montre les fichiers de tous les éléments, quel que soit leur type, une carte par fichier.', date: '2026-11-11' }],
   },
 };
 

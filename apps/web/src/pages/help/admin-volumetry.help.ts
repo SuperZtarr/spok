@@ -38,12 +38,6 @@ const elements: HelpElements = {
     text: `Le volume des images et fichiers des éléments dans le stockage, et celui de la corbeille, comparés au seuil de ${VOLUMETRY_STORAGE_MAX_MB.toLocaleString('fr-FR')} Mo. Au-delà, les administrateurs sont notifiés comme pour une table.`,
     target: '[data-tour="admin-volumetry-storage"]',
     side: 'bottom',
-    changes: [{
-      id: 'admin-volumetry-storage-2026-11',
-      kind: 'new',
-      text: 'Rubrique Stockage de fichiers : le volume des fichiers, la corbeille et la recherche des fichiers orphelins.',
-      date: '2026-11-26',
-    }],
   },
   trash: {
     title: 'Corbeille',

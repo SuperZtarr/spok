@@ -28,7 +28,6 @@ const elements: HelpElements = {
     text: 'Les liens sont rangés par communauté, puis par espace et sous-espace. Ils arrivent par paquets de 200 : « Charger plus » en bas de page, le total est affiché à côté du titre.',
     target: '[data-tour="global-links-community"]',
     side: 'top',
-    changes: [{ id: 'global-links-renamed', kind: 'evolution', text: `Cette page s'appelle désormais « ${TITLE} » et se trouve dans la section « Tout SPOK » du bandeau, pour ne plus la confondre avec la vue Liens d'un espace.`, date: '2026-11-18' }],
   },
   lien: {
     title: 'Un lien',

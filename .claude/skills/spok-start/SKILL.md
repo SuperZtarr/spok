@@ -65,8 +65,7 @@ Les changements doivent avoir été faits directement sur master — il n'y a do
 
 **Toute demande de modification de code** (fonctionnalité, correctif, retouche d'interface, route API…) passe par la
 skill **`spok-dev`** : `Skill({ skill: "spok-dev" })`. Elle appelle `spok-doc` avant (spec) et après (liste de
-contrôle des trois couches : spec SPOK, en-têtes et `businessRules.ts`, aide utilisateur dans l'interface avec
-rappels fonctionnels). Ne pas attendre que l'utilisateur le demande.
+contrôle : spec SPOK, en-têtes et `businessRules.ts` ; aide utilisateur seulement pour une fonction nouvelle). Ne pas attendre que l'utilisateur le demande.
 
 ## Points d'attention
 

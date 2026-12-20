@@ -29,12 +29,6 @@ const elements: HelpElements = {
     title: 'Tags',
     short: 'Renommer, recolorer, rendre global, déplacer vers une communauté ou un espace, supprimer.',
     text: 'Les tags sont rangés par portée : Globaux, Communautés (un intertitre par communauté), Espaces (un intertitre par espace), avec leur nombre. Filtrez par portée ou par nom. Pour chaque tag : nombre d\'éléments qui le portent, renommer ou changer la couleur, « Rendre global » (un tag de communauté ou d\'espace devient proposé partout), « Déplacer » (le tag devient celui de la communauté choisie, proposé dans tous ses espaces, ou de l\'espace choisi et de ses sous-espaces ; les éléments qui le portent ailleurs gardent un tag du même nom dans leur espace), supprimer. Un tag « Espace » est créé depuis la fiche d\'un élément : il est proposé dans son espace et tous ses sous-espaces.',
-    changes: [
-      { id: 'admin-tags-space-scope', kind: 'evolution', text: 'Les tags d\'espace sont de retour : la liste les montre avec leur espace, et le filtre Portée propose « Espaces ».', date: '2026-11-12' },
-      { id: 'admin-tags-grouped', kind: 'evolution', text: 'La liste des tags est rangée par portée : Globaux, puis une rubrique par communauté et par espace, avec leur nombre.', date: '2026-11-13' },
-      { id: 'admin-tags-move', kind: 'new', text: 'Nouveau : « Déplacer vers un espace » rattache un tag à l\'espace de votre choix, qu\'il soit global, de communauté ou d\'un autre espace.', date: '2026-11-18' },
-      { id: 'admin-tags-move-community', kind: 'evolution', text: '« Déplacer » accepte aussi une communauté : rendez un tag d\'espace à sa communauté, ou envoyez-le vers une autre. Les éléments qui le portent hors de la nouvelle portée ne le perdent plus : ils gardent un tag du même nom dans leur espace.', date: '2026-11-25' },
-    ],
     target: '[data-tour="admin-tags-list"]',
     side: 'top',
   },

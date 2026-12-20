@@ -13,7 +13,6 @@ const elements: HelpElements = {
     short: 'Les décennies, années, mois, semaines ou jours.',
     text: 'Les décennies, années, mois, semaines ou jours selon le zoom choisi. Le trait rouge vertical marque aujourd\'hui, à toutes les échelles.',
     side: 'bottom',
-    changes: [{ id: 'gantt-today-line', kind: 'evolution', text: 'Dans le Gantt, un trait rouge marque aujourd\'hui à toutes les échelles, même en Trimestre, Année ou au-delà.', date: '2026-12-03' }],
   },
   lignes: {
     title: 'Lignes',
@@ -28,7 +27,6 @@ const elements: HelpElements = {
     target: '[data-tour="timeline-bar"]',
     noZone: true,
     side: 'bottom',
-    changes: [{ id: 'gantt-stretch-missing-date', kind: 'evolution', text: 'Tirer un bord d\'une barre sans date de fin (ou sans date) enregistre maintenant les deux dates telles qu\'affichées, au lieu de rétrécir la barre ou de ne rien faire.', date: '2026-11-18' }],
   },
   today: {
     title: 'Naviguer dans le temps',
@@ -45,7 +43,6 @@ const elements: HelpElements = {
     target: '[data-tour="timeline-fit"]',
     noZone: true,
     side: 'bottom',
-    changes: [{ id: 'gantt-fit-project', kind: 'new', text: 'Nouveau bouton « Tout le projet » dans la barre du Gantt : il ajuste l’échelle et la période pour voir tous les éléments d’un coup.', date: '2026-11-20' }],
   },
   chronoReorder: {
     title: 'Réordonner chronologiquement',
@@ -82,10 +79,6 @@ const elements: HelpElements = {
     title: 'Échelle',
     short: 'Du jour à la décennie.',
     text: `Choisissez l'échelle de la frise d'un clic : ${zoomLevelsText()} (l'échelle affichée est foncée ; liste déroulante sur petit écran). En Décennies, chaque colonne est une année. « Tout voir », à droite de la barre, choisit l'échelle qui montre tous les éléments datés.`,
-    changes: [
-      { id: 'gantt-scale-buttons', kind: 'evolution', text: 'Dans la barre du Gantt, l\'échelle se choisit maintenant par des boutons (Jour à Multi-années) au lieu du zoom avant / arrière, et les boutons à icône portent leur nom (Précédent, Suivant, Réordonner, Sans date, Chemin critique, Tout le projet).', date: '2026-11-20' },
-      { id: 'gantt-decade-scale', kind: 'new', text: 'Nouvelle échelle « Décennies » dans le Gantt : une dizaine d\'années d\'un coup d\'œil, une colonne par année.', date: '2026-12-03' },
-    ],
     target: '[data-tour="timeline-zoom"]',
     noZone: true,
     side: 'bottom',

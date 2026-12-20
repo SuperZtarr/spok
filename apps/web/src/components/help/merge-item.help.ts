@@ -26,12 +26,6 @@ const elements: HelpElements = {
     short: 'Les contenus des deux éléments sont cumulés sur la cible.',
     text: 'Pas de choix à faire : la cible garde ses images, fichiers, liens et schémas, et reçoit ceux de la source à la suite. Un contenu présent des deux côtés n\'est gardé qu\'une fois (même lien, même fichier ou même nom et même taille, même schéma). La ligne donne le résultat : « 3 + 2 → 4 (1 doublon retiré) ». Un élément porte au plus 30 contenus : au-delà, la fusion est refusée.',
     side: 'top',
-    changes: [{
-      id: 'merge-contents-cumulated',
-      kind: 'evolution',
-      text: 'Fusionner deux éléments cumule désormais leurs contenus sur la cible, sans doublon ; la ligne « Contenus » annonce le résultat avant de valider.',
-      date: '2026-11-11',
-    }],
   },
 };
 

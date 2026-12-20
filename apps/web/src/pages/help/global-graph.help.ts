@@ -15,7 +15,6 @@ const elements: HelpElements = {
     target: '[data-tour="graph-controls"]',
     noZone: true,
     side: 'left',
-    changes: [{ id: 'global-graph-renamed', kind: 'evolution', text: `Cette page s'appelle désormais « ${TITLE} » et se trouve dans la section « Tout SPOK » du bandeau, pour ne plus la confondre avec la vue Graphe d'un espace.`, date: '2026-11-18' }],
   },
   recentrer: {
     title: 'Recentrer',

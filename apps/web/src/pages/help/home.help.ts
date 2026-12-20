@@ -31,9 +31,6 @@ const elements: HelpElements = {
     text: 'Éléments les plus prioritaires, échéances proches, retards, tâches qui vous sont assignées, notifications non lues. Sous chaque titre, une ligne dit ce que la carte retient ; le nombre compte tous les éléments concernés, la carte en montre les premiers, par échéance (par priorité pour la carte « Priorités », même sans échéance). Cliquez sur une ligne pour ouvrir l\'élément dans son espace ; une notification est alors marquée comme lue et ouvre la page concernée. « Voir tout » ouvre la page complète (pour les non lus : la cloche des notifications).',
     target: '[data-tour="home-previews"]',
     side: 'bottom',
-    changes: [{ id: 'home-preview-criteria', kind: 'evolution', text: 'Les aperçus de l\'accueil disent sous leur titre ce qu\'ils retiennent, et comptent désormais tous vos éléments concernés (avant, les plus anciens pouvaient manquer ; « TODO assignés » ne garde que les tâches assignées à votre compte).', date: '2026-11-19' },
-      { id: 'home-preview-links', kind: 'evolution', text: 'Cliquez sur une ligne des aperçus de l\'accueil pour ouvrir directement l\'élément ou la notification.', date: '2026-12-19' },
-      { id: 'home-preview-priorities', kind: 'new', text: 'Une carte « Priorités » montre sur l\'accueil vos éléments non terminés les plus prioritaires, même sans échéance.', date: '2026-12-19' }],
   },
   activite: {
     title: 'Activité récente',

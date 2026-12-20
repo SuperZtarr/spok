@@ -21,12 +21,7 @@ const elements: HelpElements = {
     short: 'Les réponses proposées, préparées à l\'avance.',
     text: 'Le titre de l\'élément est la question ; ses réponses possibles se préparent en premier, dès que le type Question est choisi (la fiche s\'enregistre d\'elle-même). Qui peut modifier la question les ajoute, les corrige ou les réordonne : chaque réponse est enregistrée dès qu\'on quitte son champ (Entrée passe à la suivante), sans bouton. Tant que personne n\'a voté, « Partir d\'un modèle » remplace la liste d\'un clic (Oui / Non / NSP, échelle d\'accord, Go / No-go), à corriger ensuite si besoin. Une réponse corrigée garde ses votes ; en retirer une qui a des votes demande une confirmation. Une réponse peut être liée à un élément existant (bouton lien) : son titre ouvre alors la fiche de l\'élément, pour qui y a accès ; supprimer l\'élément retire le lien, la réponse reste. « Choix multiple » permet à chacun de cocher plusieurs réponses.',
     side: 'top',
-    changes: [
-      { id: 'question-templates', kind: 'new', text: 'Modèles de réponse : tant que personne n\'a voté, les réponses possibles se remplissent d\'un clic avec Oui / Non / NSP, une échelle d\'accord ou Go / No-go.', date: '2026-11-12' },
-      { id: 'question-option-item-ref', kind: 'new', text: 'Une réponse possible peut renvoyer à un élément existant (fournisseur, projet, document…) : son titre ouvre la fiche de l\'élément.', date: '2026-11-11' },
-      { id: 'question-type', kind: 'new', text: 'Nouveau type Question : options préparées, votes des membres et issue notée en un clic, y compris en séance.', date: '2026-11-08' },
-      { id: 'question-steps', kind: 'evolution', text: 'Question plus simple : la fiche s\'enregistre dès le choix du type, le bloc suit trois étapes (réponses possibles, enregistrées au fil de la saisie, votes, issue), « Retenir » sur chaque réponse, et le statut se choisit aussi dans la fiche. La Question rejoint l\'Article dans le groupe « Compositions ».', date: '2026-11-11' },
-    ],
+    changes: [{ id: 'question-type', kind: 'new', text: 'Nouveau type Question : options préparées, votes des membres et issue notée en un clic, y compris en séance.', date: '2026-11-08' }],
   },
   vote: {
     title: '2. Votes',
@@ -39,7 +34,6 @@ const elements: HelpElements = {
     short: 'Ce qui a été conclu, et par qui.',
     text: 'L\'issue est le statut de la question : Ouverte (on vote encore), Reportée (même question mise en attente, avec une date de reprise possible ; « Rouvrir » pour la reprendre), Tranchée (réponse du groupe : celle en tête des votes), Arbitrée (une autorité — responsable, manager, MJ — décide, même contre les votes ou par une réponse écrite) ou Sans conclusion (close sans réponse). Une ligne de précision est possible. Le même statut se choisit dans le champ Statut de la fiche complète, où le sens de chaque issue est écrit sous son nom.',
     side: 'top',
-    changes: [{ id: 'question-conclude', kind: 'evolution', text: 'Question : on conclut clairement. « Valider la réponse du groupe » sur la réponse en tête des votes (Tranchée) ou « Arbitrer » sur n\'importe quelle réponse (nouvelle issue Arbitrée : décision d\'une autorité). « Reporter » garde la même question, avec une date de reprise. Le sens de chaque issue est écrit à l\'écran, et les couleurs suivent celles des tâches.', date: '2026-11-25' }],
   },
   invite: {
     title: 'Inviter à répondre',

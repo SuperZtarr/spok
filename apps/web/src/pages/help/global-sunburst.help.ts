@@ -15,7 +15,6 @@ const elements: HelpElements = {
     target: '[data-tour="sunburst-segment"]',
     noZone: true,
     side: 'right',
-    changes: [{ id: 'global-sunburst-renamed', kind: 'evolution', text: `Cette page s'appelle désormais « ${TITLE} » et se trouve dans la section « Tout SPOK » du bandeau, pour ne plus la confondre avec la vue Sunburst d'un espace.`, date: '2026-11-18' }],
   },
   communautes: {
     title: 'Communautés',

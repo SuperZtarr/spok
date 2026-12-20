@@ -19,7 +19,6 @@ const elements: HelpElements = {
     text: 'Une étiquette par lien porté par un élément, quel que soit son type : un élément qui porte deux liens apparaît deux fois, avec le nom de chaque lien après son titre. Un clic ouvre le site dans un nouvel onglet ; un double-clic ouvre la fiche de l\'élément. Glisser une étiquette range tout l\'élément sous un autre parent, avec ses autres liens. L\'icône du site est récupérée automatiquement ; survolez l\'étiquette pour voir son adresse.',
     target: '[data-tour="links-tag"]',
     side: 'bottom',
-    changes: [{ id: 'contents-view-links', kind: 'evolution', text: 'La vue Liens montre les liens de tous les éléments, quel que soit leur type, une étiquette par lien.', date: '2026-11-11' }],
   },
 };
 

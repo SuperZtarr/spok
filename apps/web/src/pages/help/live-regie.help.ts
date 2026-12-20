@@ -43,12 +43,6 @@ const elements: HelpElements = {
     short: 'Ce que voit la salle, dans un autre onglet à caster.',
     text: `« ${LIVE_LABELS.participantView} » ouvre un nouvel onglet qui montre la séance comme un simple participant la voit : l'élément présenté en grand, sans ce qui vous est réservé, et une question sans les boutons d'issue. Castez cet onglet sur une TV ou un projecteur et pilotez depuis la régie : chaque projection y arrive aussitôt. « ${LIVE_LABELS.agendaPreview} » y montre la préparation telle qu'un participant la voit, et un bouton passe en plein écran. C'est un aperçu : votre compte garde ses droits (un vote reste le vôtre).`,
     side: 'bottom',
-    changes: [{
-      id: 'live-participant-view',
-      kind: 'new',
-      text: 'Séances : « Vue participant » ouvre dans un nouvel onglet ce que voit la salle, à caster sur une TV pendant que vous animez.',
-      date: '2026-12-14',
-    }],
   },
   preparation: {
     title: 'La préparation en cartes',
@@ -56,11 +50,6 @@ const elements: HelpElements = {
     text: `Les cartes sont rangées par grappe, dans l'ordre de la préparation : un élément sert de titre à ses sous-éléments, avec le nombre déjà présentés ; la flèche replie la grappe. Les autres sont sous « Éléments seuls ». Une grappe « (suite) » reprend après un élément projeté au milieu. Sur une carte : l'image entière, le titre, et le nombre d'images diffusées (2/6) s'il y en a plusieurs. En ${DIFFUSED_STYLE.colorName} avec une coche : déjà diffusé ; en ${ON_SCREEN_STYLE.colorName} : à l'écran en ce moment. Cliquer sur une carte ou sur le titre d'une grappe montre son contenu à droite, sans rien envoyer à l'écran. « ${LIVE_LABELS.project} » la met à l'écran selon le mode. La poignée ⋮⋮ déplace une carte dans sa grappe (un présentateur : les siennes), ou toute la grappe depuis son titre (animateur). « Ajouter des éléments » complète la préparation.`,
     side: 'right',
     changes: [{
-      id: 'live-regie-groups',
-      kind: 'evolution',
-      text: 'Régie d\'une séance : les cartes sont rangées par grappe, que l\'on replie ou déplace en bloc ; « À présenter » ne montre que ce qui reste ; la séparation avec le panneau de droite se règle à la souris.',
-      date: '2026-12-19',
-    }, {
       id: 'live-regie',
       kind: 'new',
       text: 'Séances : la régie pilote la séance en plein écran — la préparation en grandes cartes, « Suivant » pour projeter la ligne d\'après, et ce que voit la salle à côté. Elle s\'ouvre depuis le bandeau de la séance ou la pastille « En direct ».',

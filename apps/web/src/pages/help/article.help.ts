@@ -28,10 +28,6 @@ const elements: HelpElements = {
     text: 'Un élément existant affiché dans l\'article : le corriger le corrige partout où il apparaît. Le texte d\'une note se modifie directement ici ; les autres blocs s\'ouvrent dans leur fiche. Chaque bloc montre ce que porte l\'élément : son titre et son texte, puis ses contenus dans l\'ordre images, fichiers, liens, schémas ; la date d\'une réunion ; statut, échéance et priorité d\'une tâche ; les dates d\'un projet. Le texte garde toujours sa mise en page. Une image seule se place à côté du texte (au-dessus sur mobile), plusieurs images forment une galerie sous le texte ; un clic agrandit une image. Le titre de l\'élément est toujours en intertitre au-dessus de son contenu ; chaque image porte son nom en légende dessous. Un élément qui ne porte que des images avec un texte court montre ce texte sous l\'image ; un élément qui ne porte que des liens, des cartes avec l\'icône du site et le nom du lien. Tags, assignation et contributions n\'y figurent pas. Les lecteurs voient le contenu des blocs, sans accès aux éléments d\'origine. S\'il est barré « contenu indisponible », la personne qui l\'a ajouté n\'y a plus accès.',
     target: '[data-tour="article-block"]',
     side: 'top',
-    changes: [
-      { id: 'article-block-contents', kind: 'evolution', text: "Un bloc d'article montre tous les contenus de l'élément (images, fichiers, liens, schémas), quel que soit son type.", date: '2026-11-11' },
-      { id: 'article-block-images', kind: 'evolution', text: "Dans un article, le texte d'un élément illustré garde sa mise en page : une image se place à côté, plusieurs forment une galerie, et un clic agrandit l'image.", date: '2026-11-18' },
-    ],
   },
   compose: {
     title: 'Lire | Composer',
@@ -40,9 +36,6 @@ const elements: HelpElements = {
     target: '[data-tour="article-compose"]',
     noZone: true,
     side: 'bottom',
-    changes: [
-      { id: 'article-compose-direct', kind: 'evolution', text: "Un article se compose désormais sur sa page, à la souris : glissez un bloc entre deux autres ou sur le bord d'un bloc pour le mettre à côté, tirez son bord pour sa largeur. Plus de boutons de réglage.", date: '2026-11-26' },
-    ],
   },
   panneau: {
     title: 'À ajouter',
@@ -50,7 +43,6 @@ const elements: HelpElements = {
     text: "En composition, le panneau liste les éléments de l'espace de l'article qui n'y sont pas encore, en arbre (chevrons pour replier) ; la recherche donne une liste à plat. Glissez une ligne sur l'article pour la placer, ou « + » pour l'ajouter à la fin. « Ajouter d'un autre espace » ouvre la même fenêtre que l'ajout à une séance : cherchez un élément (ajouté à la fin), ou choisissez une communauté et un espace et cochez plusieurs éléments, avec leurs enfants ou ce qui en découle, ou tout un processus de cet espace — ajoutés à la fin après confirmation. « Texte » demande d'abord un titre, puis crée l'élément et l'ajoute à la fin (Entrée ; le champ reste ouvert pour en noter plusieurs à la suite ; Échap le referme). Le panneau se replie pour laisser la place.",
     target: '[data-tour="article-tray"]',
     side: 'right',
-    changes: [{ id: 'article-elsewhere-common', kind: 'evolution', text: "« Sélection multiple… » et « Ajouter d'un autre espace » ne font plus qu'un : une seule fenêtre, la même que pour une séance, pour chercher un élément ou en cocher plusieurs dans un espace.", date: '2026-12-10' }, { id: 'tray-text-title-first-article', kind: 'evolution', text: "Dans un article, « Texte » demande d'abord le titre du nouvel élément : plus d'élément nommé « Texte » à renommer. Tapez un titre, Entrée, et enchaînez. Le champ « Nouvel élément… » disparaît, « Texte » le remplace.", date: '2026-12-10' }],
   },
   composition: {
     title: 'Placer les blocs',

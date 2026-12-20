@@ -24,12 +24,6 @@ const elements: HelpElements = {
     text: 'Chaque process ou schéma est un élément, de type « Process » ou « Schéma » : son titre et sa description (le chapeau) se règlent dans sa fiche, accessible par le menu ⋮. Cliquez sur une carte pour ouvrir son canevas. Un espace peut en avoir plusieurs.',
     target: '[data-tour="process-card"]',
     side: 'bottom',
-    changes: [{
-      id: 'process-item',
-      kind: 'evolution',
-      text: 'Un process est désormais un élément de type « Process », comme un article : un espace peut en avoir plusieurs, et chacun peut réunir des éléments de tous vos espaces. Les dispositions des anciens process d\'espace ne sont pas reprises.',
-      date: '2026-11-21',
-    }],
   },
   nouveau: {
     title: 'Nouveau process',
@@ -38,7 +32,6 @@ const elements: HelpElements = {
     target: '[data-tour="process-new"]',
     noZone: true,
     side: 'bottom',
-    changes: [{ id: 'compose-common', kind: 'evolution', text: 'Process : son canevas s\'ouvre par « Composer » en haut de sa fiche, comme les blocs d\'un article ; le titre du canevas rouvre la fiche.', date: '2026-11-25' }],
   },
   nouveauSchema: {
     title: 'Nouveau schéma',
@@ -61,16 +54,11 @@ const elements: HelpElements = {
     target: '[data-tour="process-modes"]',
     noZone: true,
     side: 'bottom',
-    changes: [{ id: 'item-modes-common', kind: 'evolution', text: 'Un seul vocabulaire partout : Lire, Modifier, Composer, dans la fiche, sur la page d\'un article et sur le canevas d\'un process, comme dans les menus. Un process s\'ouvre en consultation ; « Composer » le rend modifiable, et « Retour » ramène là d\'où vous venez.', date: '2026-11-27' }],
   },
   panneau: {
     title: 'À ajouter',
     short: 'Les éléments de l\'espace pas encore sur le canevas.',
     text: 'En composition, les éléments de l\'espace du process pas encore sur le canevas, rangés par parent comme dans l\'arborescence (chevrons pour replier) ; la recherche donne une liste à plat. Glissez-en un pour le poser où vous voulez, ou « + » pour le poser au centre. « Ajouter d\'un autre espace » cherche dans vos autres espaces ; « Texte » demande d\'abord un titre, puis crée l\'élément et le pose au centre (Entrée ; le champ reste ouvert pour en noter plusieurs à la suite, chacun un peu décalé ; Échap le referme). Le même panneau que pour composer un article.',
-    changes: [
-      { id: 'tray-common', kind: 'evolution', text: 'Les panneaux « À ajouter » d\'un article et d\'un process sont maintenant identiques : même place, mêmes boutons (« + », Texte, Ajouter d\'un autre espace).', date: '2026-11-27' },
-      { id: 'tray-text-title-first', kind: 'evolution', text: '« Texte » demande d\'abord le titre du nouvel élément : plus d\'élément sans nom. Tapez un titre, Entrée, et enchaînez. Le champ « Nouvel élément… » disparaît, « Texte » le remplace.', date: '2026-12-10' },
-    ],
     target: '[data-tour="process-unplaced"]',
     side: 'right',
   },
@@ -79,7 +67,6 @@ const elements: HelpElements = {
     short: 'Poser un élément venu d\'un autre de vos espaces.',
     text: "Cherchez un élément dans cet espace, cette communauté ou tous vos espaces, puis « Poser » : il arrive au centre de la vue, d'où vous le déplacez. Ou, dessous, choisissez une communauté et un espace, cochez plusieurs éléments à tout niveau, puis « Ajouter les cochés » : ils sont posés autour du centre, en cascade ; ceux déjà posés sont grisés. L'élément reste dans son espace ; le process n'en garde que la place. S'il est moins visible que le process (espace privé, autre communauté), une confirmation vous le signale (une seule pour tous les cochés) : les lecteurs du process verront son titre et son statut, sans accès à l'élément lui-même. Même fenêtre que l'ajout à une séance et à un article.",
     target: '[data-tour="process-elsewhere"]',
-    changes: [{ id: 'process-elsewhere-browse', kind: 'new', text: "« Ajouter d'un autre espace » permet maintenant de cocher plusieurs éléments d'un espace et de les poser d'un coup, comme dans une séance.", date: '2026-12-10' }],
     noZone: true,
     side: 'right',
   },
@@ -96,12 +83,6 @@ const elements: HelpElements = {
     text: 'Déplacez-le à la souris ; cliquez dessus pour ouvrir sa fiche (dans un nouvel onglet s\'il vient d\'un autre espace, rien si cet espace ne vous est pas ouvert). Tirez depuis son bord vers un autre élément pour créer une relation et choisir son type : il faut pouvoir ouvrir l\'élément de départ. « Retirer du process » l\'enlève du canevas sans le supprimer. Statut, déplacement et autres actions se font depuis sa fiche.',
     target: '[data-tour="process-node"]',
     side: 'right',
-    changes: [{
-      id: 'process-node-click-open',
-      kind: 'evolution',
-      text: 'Un simple clic sur un item du process ouvre désormais sa fiche, comme dans la carte mentale.',
-      date: '2026-11-11',
-    }],
   },
   question: {
     title: 'Une question',
@@ -109,12 +90,6 @@ const elements: HelpElements = {
     text: 'Une question posée sur le canevas s\'affiche en losange, ses réponses possibles en pastilles dessous. Une réponse qui renvoie à un élément posé devient une flèche en pointillés vers lui, étiquetée par la réponse ; une fois la question tranchée, la réponse retenue passe en vert. Ces flèches se règlent dans la fiche de la question (réponses), pas sur le canevas.',
     target: '[data-tour="process-question"]',
     side: 'right',
-    changes: [{
-      id: 'process-question-diamond',
-      kind: 'new',
-      text: 'Une question posée dans un process s\'affiche en losange, avec ses réponses en branches vers les éléments auxquels elles renvoient.',
-      date: '2026-11-21',
-    }],
   },
   exemplaires: {
     title: 'Élément posé plusieurs fois',
@@ -122,12 +97,6 @@ const elements: HelpElements = {
     text: "Sur un process, un même élément peut figurer à plusieurs endroits, par exemple une étape de contrôle qui revient à chaque phase : « Poser une autre fois » dans son menu ⋯ en pose un nouvel exemplaire juste à côté, à déplacer où vous voulez. Chaque exemplaire porte la pastille « ×n » (n = nombre d'exemplaires). C'est toujours le même élément : sa fiche, son statut et ses relations sont communs ; une relation est dessinée une seule fois, entre les deux exemplaires les plus proches. « Retirer cet exemplaire » n'enlève que celui-là. Un schéma garde un seul exemplaire par élément (un parent y entoure ses enfants).",
     target: '[data-help-zone="process:exemplaires"]',
     side: 'right',
-    changes: [{
-      id: 'process-multi-place',
-      kind: 'new',
-      text: 'Process : un même élément peut maintenant être posé plusieurs fois (« Poser une autre fois » dans son menu ⋯), par exemple une étape qui revient à chaque phase.',
-      date: '2026-12-18',
-    }],
   },
   indisponible: {
     title: 'Élément indisponible',
@@ -149,12 +118,6 @@ const elements: HelpElements = {
     text: 'Sur un schéma, un élément dont des enfants sont posés s\'affiche en rectangle qui les entoure, à plusieurs niveaux (un projet, ses tâches, leurs sous-tâches). C\'est le vrai lien parent → enfant : glissez une case dans un conteneur, elle devient l\'enfant de son élément ; sortez-la sur le vide, elle n\'a plus de parent ; un changement fait depuis la fiche se retrouve ici. Il faut pouvoir modifier la case, et les deux éléments doivent être dans le même espace, sinon elle revient à sa place. Poser un élément pose aussi ses enfants dedans. Ce qui est posé au centre (« + », « Texte », « Ajouter d\'un autre espace ») ne change jamais de parent : si un conteneur occupe le centre, la case est posée à côté ; pour la ranger dedans, glissez-la. « Définir comme conteneur » prépare un parent qui n\'a encore aucun enfant posé. Attrapez le titre pour le déplacer avec tout son contenu, tirez ses coins ou ses bords pour l\'agrandir ou le réduire (jamais plus petit que son contenu) ; le chevron le replie. « Retirer du schéma » l\'enlève du canevas sans rien changer aux éléments : son contenu reste en place.',
     target: '[data-tour="schema-container"]',
     side: 'bottom',
-    changes: [{
-      id: 'schema-container-parent',
-      kind: 'evolution',
-      text: 'Schéma : un conteneur est maintenant le parent des éléments qu\'il contient. Glisser une case dans un conteneur la range sous cet élément, l\'en sortir la détache, et poser un élément pose aussi ses enfants.',
-      date: '2026-12-04',
-    }],
   },
   concretiser: {
     title: 'Concrétiser',
@@ -168,12 +131,6 @@ const elements: HelpElements = {
     title: 'Réorganiser en processus',
     short: 'Ranger les éléments placés en colonnes, de gauche à droite, selon leurs liens ; chaque élément reste dans son couloir (remplace la disposition actuelle pour tous les membres)',
     text: 'Range les éléments placés en colonnes, de gauche à droite, selon leurs liens, chacun dans son couloir ; un couloir écarté est remis dans la pile. « Bloque » et « Permet » fixent d\'abord l\'ordre ; « Pilote » et « Lié à » le complètent, sauf un lien qui revient en arrière (par exemple de la fin d\'une chaîne vers son début), qui est ignoré pour le rangement. La nouvelle disposition est partagée avec tous les membres.',
-    changes: [{
-      id: 'process-reorganize-all-links',
-      kind: 'evolution',
-      text: '« Réorganiser en processus » tient maintenant compte aussi des liens « Pilote » et « Lié à » : une chaîne d\'éléments reliés se range sur une même ligne, de gauche à droite.',
-      date: '2026-12-02',
-    }],
     target: '[data-tour="process-reorganize"]',
     noZone: true,
     side: 'bottom',

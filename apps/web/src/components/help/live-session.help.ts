@@ -55,12 +55,6 @@ const elements: HelpElements = {
     target: '[data-tour="live-agenda"]',
     noZone: true,
     side: 'bottom',
-    changes: [{
-      id: 'live-agenda-drag',
-      kind: 'evolution',
-      text: 'La préparation d\'une séance se range en glissant les lignes par leur poignée ⋮⋮, à la place des flèches.',
-      date: '2026-12-04',
-    }],
   },
   timeline: {
     title: LIVE_LABELS.timeline,

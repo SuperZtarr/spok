@@ -21,7 +21,6 @@ const elements: HelpElements = {
     title: 'Analyses restantes',
     short: `Nombre d'analyses qu'il vous reste aujourd'hui (${AI_DAILY_LIMIT_PER_USER} par jour et par personne). À zéro, le bouton est grisé jusqu'au lendemain.`,
     text: `Chaque personne dispose de ${AI_DAILY_LIMIT_PER_USER} analyses réussies par jour ; une analyse qui échoue ne compte pas, et le compteur repart à ${AI_DAILY_LIMIT_PER_USER} chaque jour. En mode admin, les analyses ne sont pas limitées. Le service gratuit de ${AI_PROVIDER.label} a aussi sa propre limite, commune à tous, qui ne peut pas être connue à l'avance : si elle est atteinte, un message le dit, réessayez plus tard.`,
-    changes: [{ id: 'ai-summary-quota-counter', kind: 'evolution', text: 'Résumer avec l\'IA affiche dès l\'ouverture le nombre d\'analyses qu\'il vous reste aujourd\'hui.', date: '2026-12-09' }],
     target: '[data-tour="ai-summary-quota"]',
     side: 'top',
   },

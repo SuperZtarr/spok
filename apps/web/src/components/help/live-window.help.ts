@@ -40,17 +40,6 @@ const elements: HelpElements = {
     text: 'La préparation s\'affiche à côté de la fenêtre et la suit quand vous la déplacez (en plein écran : colonne à droite). L\'animateur et les présentateurs y affichent les éléments, et peuvent cocher d\'un coup des éléments de l\'espace de la séance ou de tout autre espace qu\'ils peuvent lire (choix de la communauté puis de l\'espace). « Ajouter des éléments » cherche dans l\'espace, la communauté ou tous vos espaces, et reste ouvert à tous les participants. Masquez-la avec × ou le bouton de la préparation.',
     target: '[data-tour="live-agenda-toggle"]',
     side: 'bottom',
-    changes: [{
-      id: 'live-agenda-other-space',
-      kind: 'evolution',
-      text: 'Préparation d\'une séance : « Ajouter des éléments » permet de cocher d\'un coup des éléments d\'un autre espace, choisi par sa communauté puis son nom.',
-      date: '2026-12-04',
-    }, {
-      id: 'live-agenda-all-levels',
-      kind: 'evolution',
-      text: 'Préparation d\'une séance : la liste à cocher montre tous les niveaux de sous-éléments (flèche pour déplier) ; cocher un élément coche tous ses sous-éléments.',
-      date: '2026-12-04',
-    }],
   },
   pastille: {
     title: 'Pastille En direct',
@@ -70,7 +59,6 @@ const elements: HelpElements = {
     short: 'Votez ; l’animateur note l’issue.',
     text: 'Quand l’élément présenté est une question, chacun vote ici et le décompte se met à jour en direct. L’animateur note l’issue en un clic : une option, Reportée ou Sans conclusion. Une question Reportée revient dans la préparation de la suite.',
     side: 'top',
-    changes: [{ id: 'live-question', kind: 'new', text: 'Une question présentée en séance se vote en direct, et l’animateur note son issue en un clic.', date: '2026-11-08' }],
   },
 };
 

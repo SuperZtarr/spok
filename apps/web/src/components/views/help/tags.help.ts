@@ -17,11 +17,7 @@ const elements: HelpElements = {
     short: 'Classer les éléments par tag, sans ouvrir leur fiche.',
     text: 'Une colonne par tag disponible dans l\'espace (tags globaux, de la communauté, de l\'espace et de ses espaces parents), et « Sans tag » pour ce qui n\'est pas encore classé. Un élément qui porte plusieurs tags apparaît dans chacune de leurs colonnes. Les filtres de la barre (types, statuts, tags, texte) s\'appliquent.',
     side: 'top',
-    changes: [
-      { id: 'tags-view', kind: 'new', text: 'Nouvelle vue Tags : classez vos éléments en les glissant d\'une colonne de tag à l\'autre, et voyez d\'un coup d\'œil ce qui n\'est pas encore classé.', date: '2026-11-11' },
-      { id: 'bugs-view-removed', kind: 'evolution', text: 'La vue Bugs disparaît : retrouvez vos anomalies dans la colonne « bug » de la vue Tags, ou cochez le tag « bug » dans le filtre de la barre. Le menu « Types » des autres vues s\'appelle désormais « Contenus ».', date: '2026-11-11' },
-      { id: 'tags-view-palette', kind: 'evolution', text: 'Vue Tags : tous les tags disponibles ont leur colonne, une palette permet de glisser un tag sur un élément, et vous pouvez cocher plusieurs éléments pour leur ajouter ou retirer un tag d\'un coup.', date: '2026-11-11' },
-    ],
+    changes: [{ id: 'tags-view', kind: 'new', text: 'Nouvelle vue Tags : classez vos éléments en les glissant d\'une colonne de tag à l\'autre, et voyez d\'un coup d\'œil ce qui n\'est pas encore classé.', date: '2026-11-11' }],
   },
   palette: {
     title: 'Palette de tags',
@@ -29,7 +25,6 @@ const elements: HelpElements = {
     text: 'Tous les tags disponibles, une ligne par portée : globaux (tous les espaces), communauté, puis espace — ceux de cet espace, puis ceux hérités d\'un espace parent. Un tag créé depuis la fiche d\'un élément est un tag de l\'espace, proposé aussi dans ses sous-espaces. Glissez une pastille sur une carte pour ajouter ce tag à l\'élément — à tous les éléments cochés si la carte fait partie de la sélection.',
     target: '[data-tour="tags-palette"]',
     side: 'bottom',
-    changes: [{ id: 'tags-space-scope', kind: 'evolution', text: 'Les tags d\'espace sont de retour : un tag créé depuis la fiche appartient à l\'espace et à ses sous-espaces. La palette les montre sur une troisième ligne « Espace ».', date: '2026-11-12' }],
   },
   nouveau: {
     title: 'Nouveau tag',
@@ -37,7 +32,6 @@ const elements: HelpElements = {
     text: 'Tapez un nom puis « Créer » : le tag est créé dans cet espace et proposé aussi dans ses sous-espaces ; il apparaît aussitôt dans la palette et en colonne. Un nom déjà proposé dans l\'espace est refusé. Les tags de communauté se créent dans les paramètres de la communauté, les tags globaux dans Administration → Tags.',
     target: '[data-tour="tags-nouveau"]',
     side: 'bottom',
-    changes: [{ id: 'tags-view-new-tag', kind: 'new', text: 'Vue Tags : créez un tag de l\'espace directement depuis la palette, même quand l\'espace n\'en a encore aucun.', date: '2026-11-13' }],
   },
   selection: {
     title: 'Sélection',

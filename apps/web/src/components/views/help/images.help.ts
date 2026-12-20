@@ -29,7 +29,6 @@ const elements: HelpElements = {
     text: 'Une vignette par image portée par un élément, quel que soit son type : un élément qui porte trois images apparaît trois fois. Un clic l\'ouvre en plein écran (flèches pour passer d\'une image à l\'autre, Échap pour fermer). Un double-clic ouvre la fiche de l\'élément. Glisser une vignette range tout l\'élément sous un autre parent, avec ses autres images.',
     target: '[data-tour="images-tile"]',
     side: 'right',
-    changes: [{ id: 'contents-view-images', kind: 'evolution', text: 'La vue Images montre les images de tous les éléments, quel que soit leur type, une vignette par image.', date: '2026-11-11' }],
   },
 };
 

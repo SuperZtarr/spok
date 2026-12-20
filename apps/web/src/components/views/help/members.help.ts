@@ -18,7 +18,6 @@ const elements: HelpElements = {
     short: 'Un nom saisi dans « Assigné à », sans compte SPOK.',
     text: 'Un nom saisi librement dans « Assigné à » a sa propre colonne « sans compte », même si un membre porte le même nom. Les saisies qui ne diffèrent que par les majuscules ou les espaces sont regroupées. Déposer une carte ici lui assigne ce nom : pas de notification ni d\'entrée dans « Mes tâches ».',
     side: 'right',
-    changes: [{ id: 'members-free-assignee-columns', kind: 'evolution', text: 'Les éléments assignés à une personne sans compte ont leur colonne à son nom, au lieu de « Non assigné ».', date: '2026-11-12' }],
   },
   carte: {
     title: 'Carte d\'élément',

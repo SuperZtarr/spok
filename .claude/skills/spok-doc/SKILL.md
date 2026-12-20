@@ -22,26 +22,50 @@ Format : bloc `/* ... */` avant les imports. Non négociable, au même titre que
 | 2. Doc technique | Claude | Ce que le code est censé faire | En-têtes de fichiers, commentaires, `apps/web/src/lib/businessRules.ts` |
 | 3. Aide utilisateur | Utilisateur final | Comment se servir du composant | **Dans l'interface, textes écrits dans le code** |
 
-**Toute évolution d'un composant met à jour les trois couches dans le même changement** : spec validée → code + en-tête → aide utilisateur.
+**Toute évolution d'un composant met à jour la spec et la doc technique dans le même changement.** L'aide utilisateur ne
+bouge que si le changement passe le filtre de la couche 3 (décision Thomas 2026-12-20).
 
 **Point d'entrée** : toute modification de code passe par la skill `spok-dev`, qui appelle ce skill avant (spec) et
 après (liste de contrôle des trois couches). Cette skill-ci garde les règles ; `spok-dev` garde le déroulé.
 
-**Composant sans aide** : toucher une page, une modale ou une vue qui n'a pas encore de fiche d'aide = la créer dans
-le même changement (règle 2026-10-21, après le constat des pages d'administration sans aucune aide). Ne jamais
-laisser un composant modifié sans « ? » ni rappels fonctionnels.
+**Composant sans aide** : une page, une modale ou une vue **nouvelle** reçoit sa fiche et son « ? ». Un composant ancien
+sans fiche que l'on retouche : le signaler, ne pas créer la fiche d'office.
 
-### Couche 3 — aide utilisateur : règles
+### Couche 3 — aide utilisateur : seulement ce qui sert à l'utilisateur
+
+**Décision Thomas 2026-12-20, prime sur tout le reste de cette section** (« à chaque virgule déplacée tu mets une aide
+qui n'apporte rien ») : l'aide présente les **fonctions nouvelles**, pas les détails. Par défaut, un changement
+**n'ajoute rien** à l'aide.
+
+| Changement | Aide |
+|---|---|
+| Nouvelle vue, page, modale, ou fonction que l'utilisateur ne pouvait pas faire avant et ne devinera pas | élément d'aide + une annonce |
+| Action à effet (supprimer, fusionner, publier, changer un rôle…) | rappel au survol : ce qui va se passer |
+| Aide existante devenue **fausse** | corriger ou raccourcir la phrase fausse, sans rien ajouter |
+| Tout le reste : valeur par défaut, option d'affichage, colonne ou info masquée, taille, couleur, libellé, ordre, bouton déplacé, correctif, confort | **rien** : spec et doc technique seulement |
+
+- **L'aide existante reste à disposition** (« ? », survol, mode Aide, tutoriel lancé par l'utilisateur) : ne pas la supprimer.
+  Ce qui pollue, ce sont les **notifications de nouveautés** (`changes`) : 124 retirées sur 153 le 2026-12-20. Une annonce
+  est une exception, pour une fonction que l'utilisateur ne pouvait pas faire avant.
+- **Contre-exemple** : les colonnes vides du Kanban masquées par défaut → ni élément, ni étape de tutoriel, ni annonce.
+- **Test** : « sans cette aide, l'utilisateur raterait-il une fonction ou ferait-il une erreur ? » Non, ou doute → rien.
+- **Une nouvelle commande qui se comprend à son libellé n'a pas d'élément d'aide.**
+- **L'accord de Thomas sur « la doc » ne couvre jamais l'aide.** Toute aide ajoutée est citée à part dans le plan, avec
+  son texte exact ; sinon écrire « Aide : rien ». Ne pas lui demander s'il faut de l'aide pour un détail : ne pas en mettre.
+
+Les règles ci-dessous disent **comment** écrire une aide qui passe ce filtre, jamais qu'il en faut une.
+
 
 - **Une fiche `HelpEntry` par composant** (`apps/web/src/help/types.ts`), à côté du composant :
   - vues : `components/views/help/<vue>.help.ts`, registre `VIEW_HELP` (`components/views/help/index.ts`)
   - pages et modales : `pages/help/<page>.help.ts` ou `components/help/<modale>.help.ts`, registre `PAGE_HELP` (`help/pageHelp.ts`)
-- **Un élément d'aide par fonction** (décision Thomas 2026-11-07, `help/elements.ts`) : la fiche déclare ses `elements`, et chaque fonction n'est écrite qu'une fois. `helpFromElements` en dérive `tips`, `zones` et `hints` ; `elementTourSteps` en dérive les étapes du tour. Ne jamais écrire `tips` ni `zones` à la main (`coverage.test.ts` échoue).
+- **Un élément d'aide par fonction qui passe le filtre** (décision Thomas 2026-11-07, `help/elements.ts`) : la fiche déclare ses `elements`, et chaque fonction n'est écrite qu'une fois. `helpFromElements` en dérive `tips`, `zones` et `hints` ; `elementTourSteps` en dérive les étapes du tour. Ne jamais écrire `tips` ni `zones` à la main (`coverage.test.ts` échoue).
   - Élément : clé = zone (`data-help-zone="<fiche>:<clé>"`, minuscules), `title` (≤ 4 mots), `short` (survol), `text` (explication : comportement actuel), `side`, `target` (repère existant si l'étape vise autre chose que la zone), `noZone` (commande expliquée en mode Aide par son infobulle : bouton partagé, onglet…), `changes` (annonces).
   - Autres champs de la fiche : `title`, `summary`, `short` (accroche des cartes), `route` (page à adresse fixe : destination de « Montrer »), `empty` (état vide), `fields` (aide sous les champs), `hints` en plus des dérivés pour les détails propres au survol (options d'un menu, rappels fonctionnels), `tour` : `[intro éventuelle, ...elementTourSteps('<fiche>', elements), ...ITEM_MENU_STEP, ...SPACE_TOOLBAR_STEPS]`.
   - Barre commune d'un espace : `help/spaceToolbar.elements.ts` ; un texte corrigé l'est dans toutes les vues. Tutoriel d'accueil et fenêtre de bienvenue : `help/onboarding.elements.ts`. Les actions de chaque ligne restent au survol : le tour présente les fonctions visibles de l'écran.
 - **Nouveautés et évolutions** (décision Thomas 2026-11-07) : `changes: [{ id, kind: 'new' | 'evolution', text }]` sur l'élément concerné, sans date : la session MEP date (`scripts/stamp-help-dates.mjs`). Ce seul champ alimente la carte d'accueil, la zone allumée, l'étape du tutoriel et la page `/news`.
-  - **Par défaut, un lot qui change un comportement visible s'annonce** : nouvelle fonction, ou comportement, résultat ou geste modifié. Pas d'annonce pour un correctif qui rétablit l'attendu, un texte ou une retouche visuelle. Signaler ce choix à Thomas dans le compte rendu du lot.
+  - **Par défaut, pas d'annonce.** Seulement une fonction nouvelle (filtre ci-dessus) ; `evolution` est réservé à un geste
+    habituel qui ne marche plus pareil et surprendrait l'utilisateur.
   - Une annonce par évolution, pas par commit. `text` dit seulement ce qui vient de changer, et `text` de l'élément décrit déjà le nouveau comportement. `id` stable et unique : il est conservé par compte (`User.helpAnnouncementsHandled`).
 - **Les textes ne s'écrivent jamais en dur dans un composant** : les affichages lisent la fiche.
   - `?` : `ViewHelpButton` (vue) / `PageHelpButton` (page, modale) — jamais de bouton d'aide maison
@@ -62,7 +86,8 @@ laisser un composant modifié sans « ? » ni rappels fonctionnels.
   comment l'utilisateur l'apprend. Un geste invisible (appui long, clic droit, survol) n'est jamais le seul accès à une
   fonction, et un clic droit qui modifie des données est ignoré sur écran tactile (`isTouchDevice`), où l'appui long le
   déclenche.
-- **Modifier un comportement d'interface = mettre à jour son élément** : bouton ajouté/retiré/renommé → élément et repère ; comportement visible changé → `text` de l'élément et annonce dans `changes` ; nouveau champ → `fields` ; nouvelle vue/page → fiche + registre.
+- **Modifier un comportement d'interface** : fonction retirée ou renommée → retirer ou corriger son élément et son repère ;
+  texte devenu faux → le corriger ; nouvelle vue/page → fiche + registre. Rien d'autre.
 - Une étape dont la cible est absente est sautée (`runTour`) : acceptable pour une section conditionnelle (favoris, enfants…), pas pour une commande toujours présente — vérifier les repères à l'écran.
 - La dernière étape « Besoin d'aide ? » est ajoutée automatiquement sur le `?` qui a lancé le tour (`TOUR_ANCHOR_ATTR`) : ne pas l'écrire dans les fiches.
 - **Mode Aide** (Maj+? ou bouton « Mode Aide » du `?`, lecture seule, survol = zone encadrée + explication) : les zones sont marquées SANS wrapper —
@@ -101,8 +126,7 @@ Lire en entier avant toute action.
 **Après avoir codé** — liste de contrôle « terminé » (déroulée par `spok-dev`) :
 - **Spec** : comportement d'un composant documenté changé → item SPOK mis à jour (status `to_validate`) ; item absent → signalé
 - **Doc technique** : en-têtes des fichiers touchés ; `businessRules.ts` si règle de gestion
-- **Aide utilisateur** : fiche du composant à jour (ou créée), « ? », tour et repères, rappels fonctionnels sur les actions
-  à effet et les blocs de décision, `fields` / `empty` / zones si concernés (couche 3, ci-dessus)
+- **Aide utilisateur** : « rien » par défaut ; sinon ce que le filtre de la couche 3 autorise, validé dans le plan
 - **Contrôle** : `pnpm exec vitest run --project web apps/web/src/help` vert
 
 ---

@@ -34,7 +34,6 @@ export const elements = {
     title: 'Fil d\'Ariane',
     short: 'Communauté, espace et parents de l\'élément.',
     text: 'Communauté → Espace → Parents. Le nom de l\'espace ferme la fiche et ouvre l\'espace de l\'élément, utile quand vous l\'avez trouvé par une recherche ou depuis une page globale (Aujourd\'hui, Mes tâches…). Un parent ouvre la fiche de ce parent.',
-    changes: [{ id: 'item-open-space', kind: 'new', text: 'La fiche affiche l\'espace de l\'élément en haut : cliquez dessus pour ouvrir cet espace, même si vous avez trouvé l\'élément par une recherche.', date: '2026-11-19' }],
     target: '[data-tour="item-breadcrumb"]',
     noZone: true,
     side: 'bottom',
@@ -43,7 +42,6 @@ export const elements = {
     title: 'Titre',
     short: 'Cliquez pour modifier le titre.',
     text: 'Cliquez pour modifier le titre. L\'icône à gauche indique le type de l\'élément.',
-    changes: [{ id: 'item-header-common', kind: 'evolution', text: 'En-tête de la fiche réorganisé, le même dans tous les modes : le chemin, puis le titre sur toute la largeur, puis les modes, « Plus de champs » et un seul « ? » pour l\'aide et le tutoriel.', date: '2026-11-13' }],
     target: '[data-tour="item-title"]',
     noZone: true,
     side: 'bottom',
@@ -55,10 +53,6 @@ export const elements = {
     target: '[data-tour="item-mode-switch"]',
     noZone: true,
     side: 'bottom',
-    changes: [
-      { id: 'item-section-help', kind: 'evolution', text: 'Chaque section de la fiche a son propre « ? », qui explique cette seule section. Le « ? » en haut à droite garde le tutoriel et le mode Aide.', date: '2026-11-11' },
-      { id: 'item-modes-common-sheet', kind: 'evolution', text: 'Un seul vocabulaire partout : Lire, Modifier, Composer — dans la fiche, sur la page d\'un article, sur le canevas d\'un process et dans les menus. « Afficher », « Ouvrir » et « Fiche » disparaissent.', date: '2026-11-27' },
-    ],
   },
   // Présent dans tous les modes ; fiche réduite, les étapes Type → Relations n'apparaissent qu'une fois dépliée (Tags : toujours)
   champs: {
@@ -68,13 +62,11 @@ export const elements = {
     target: '[data-tour="item-more-fields"]',
     noZone: true,
     side: 'bottom',
-    changes: [{ id: 'item-two-columns', kind: 'evolution', text: 'Fiche complète en deux colonnes : la colonne de gauche est la même qu\'en fiche réduite (tags, description, contenus, contributions), « Plus de champs » ajoute à droite le panneau Pilotage. L\'identifiant se copie depuis le menu Actions.', date: '2026-11-13' }],
   },
   type: {
     title: 'Type',
     short: 'La nature de l\'élément.',
     text: 'La nature de l\'élément : Élément (par défaut : texte, image, fichier, lien…), Tâche, Projet, Réunion, Période, Article ou Question. Elle détermine les statuts proposés et le rangement dans les vues. Ce que l\'élément porte (images, fichiers, liens, schémas) se joint dans la zone « Contenus » ; son classement (ex. « bug », « config ») passe par les tags.',
-    changes: [{ id: 'item-types-simplified', kind: 'evolution', text: 'Types simplifiés : Note, Image, Lien, Document et Diagramme deviennent des « Éléments » (leurs médias sont des contenus) ; une anomalie est une Tâche taguée « bug », une configuration un Élément tagué « config ».', date: '2026-11-11' }],
     target: '[data-tour="item-type-selector"]',
     noZone: true,
     side: 'bottom',
@@ -91,12 +83,6 @@ export const elements = {
     title: 'Description',
     short: 'Le texte de l\'élément.',
     text: 'Éditeur riche : texte formaté, liens, images, @mentions de membres et #références d\'items. Titres de niveau 1, 2 et 3 (boutons de la barre ou « / » puis « Titre 1 », « Titre 2 », « Titre 3 »), affichés en bleu ; « Éclater en sous-éléments » découpe la description selon ces titres.',
-    changes: [{
-      id: 'editor-heading-1-blue',
-      kind: 'evolution',
-      text: 'L\'éditeur propose maintenant le titre de niveau 1, en plus des niveaux 2 et 3. Les titres s\'affichent en bleu, pour les distinguer d\'un texte en gras.',
-      date: '2026-12-02',
-    }],
     target: '[data-tour="item-description"]',
     noZone: true,
     side: 'right',
@@ -116,12 +102,6 @@ export const elements = {
     target: '[data-tour="item-contributions"]',
     noZone: true,
     side: 'top',
-    changes: [{
-      id: 'contribution-vote-kept',
-      kind: 'evolution',
-      text: 'Chaque contribution garde le vote avec lequel elle a été écrite (Pertinent, Trollage…), affiché après le nom de son auteur.',
-      date: '2026-11-12',
-    }],
   },
   brouillon: {
     title: 'Saisie retrouvée',
@@ -130,12 +110,6 @@ export const elements = {
     target: '[data-tour="item-draft"]',
     noZone: true,
     side: 'bottom',
-    changes: [{
-      id: 'item-draft-local',
-      kind: 'new',
-      text: 'Une saisie non enregistrée n\'est plus perdue (session expirée, coupure, fiche fermée) : à la réouverture, la fiche propose de la reprendre.',
-      date: '2026-11-12',
-    }],
   },
   historique: {
     title: 'Historique',
@@ -155,7 +129,6 @@ export const elements = {
     title: 'Statut',
     short: 'L\'avancement de l\'élément.',
     text: 'L\'avancement de l\'élément : cliquez sur un statut pour le sélectionner (À faire, En cours, Terminé, À valider…). À la création, il est prérempli selon le type : À faire pour une tâche, un projet ou un process, À organiser pour une réunion, Planifié pour une période, Brouillon pour un article, Ouverte pour une question ; un élément de type Élément reste sans statut. Il définit sa colonne dans le Kanban. Un statut Terminé ou Annulé remplit la date de fin si elle est vide, tout statut remplit la date de début vide, « Non défini » efface les deux — comme depuis le Kanban ou le menu ⋮. Dans le menu ⋮ d\'un élément, « Passer à … » le fait avancer d\'un cran (À faire → Planifié → En cours → À valider → Terminé, ou le parcours propre à une réunion, un article, une question) ; la flèche à côté ouvre la liste de tous les statuts.',
-    changes: [{ id: 'item-default-status', kind: 'evolution', text: 'Un nouvel élément reçoit le statut de départ de son type : À faire pour une tâche, À organiser pour une réunion, Planifié pour une période, Brouillon pour un article… au lieu de « Non défini ».', date: '2026-11-25' }, { id: 'item-menu-next-status', kind: 'new', text: 'Menu ⋮ d\'un élément : « Passer à En cours » (ou au statut suivant) change le statut en un clic ; la flèche à côté ouvre toujours la liste des statuts.', date: '2026-11-20' }],
     target: '[data-tour="item-status"]',
     noZone: true,
     side: 'left',
@@ -167,7 +140,6 @@ export const elements = {
     target: '[data-tour="item-dates"]',
     noZone: true,
     side: 'left',
-    changes: [{ id: 'item-panel-compact', kind: 'evolution', text: 'Panneau Pilotage plus compact : les dates tiennent sur une ligne et se déplient au clic, les explications des champs apparaissent au survol de leur nom, et le panneau défile indépendamment de la description.', date: '2026-11-13' }],
   },
   relations: {
     title: 'Relations',
@@ -181,11 +153,6 @@ export const elements = {
     title: 'Tags',
     short: 'Les étiquettes de l\'élément.',
     text: 'Classez avec des tags, pour retrouver et filtrer l\'élément (ex. « bug » pour une anomalie, « config » pour une configuration). Toujours visibles, fiche réduite ou complète, et en couleur en mode Lire. Sont proposés en trois colonnes, une par portée : Globaux (communs à tout SPOK), Communauté, et Espace — d\'abord « Cet espace », puis une section par espace parent. Cliquez un tag pour l\'ajouter, ou tapez pour filtrer les trois colonnes (flèches haut et bas, puis Entrée). Une colonne vide affiche « Aucun tag ». Un tag créé en tapant appartient à l\'espace de l\'élément : il est proposé dans cet espace et tous ses sous-espaces, pas ailleurs.',
-    changes: [
-      { id: 'item-tags-always-visible', kind: 'evolution', text: 'Les tags sont toujours visibles dans la fiche, même réduite, et en couleur en mode Afficher. Un tag créé dans un espace de communauté est partagé par tous ses espaces.', date: '2026-11-11' },
-      { id: 'item-tags-space-scope', kind: 'evolution', text: 'Tags d\'espace de retour : un tag créé depuis la fiche appartient à l\'espace et à ses sous-espaces. Le sélecteur range les tags par portée : globaux, communauté, espace.', date: '2026-11-12' },
-      { id: 'item-tags-three-columns', kind: 'evolution', text: 'Tags proposés en trois colonnes (Globaux, Communauté, Espace), plus hautes : on voit et choisit plus de tags sans défiler. Les tags d\'un espace parent sont regroupés sous son nom.', date: '2026-11-18' },
-    ],
     target: '[data-tour="item-tags"]',
     noZone: true,
     side: 'left',
@@ -198,11 +165,6 @@ export const elements = {
     noZone: true,
     side: 'left',
     changes: [{
-      id: 'item-external-refs-under-title',
-      kind: 'evolution',
-      text: 'Les références externes s\'affichent maintenant juste sous le titre de la fiche, en mode Modifier comme en lecture.',
-      date: '2026-12-02',
-    }, {
       id: 'item-external-refs',
       kind: 'new',
       text: 'Nouveau champ « Références externes » (fiche complète) : notez les identifiants de l\'élément dans d\'autres outils, « Jira : PROJ-12 | Salesforce : 0000575747 », et retrouvez-le par la recherche.',
@@ -222,12 +184,6 @@ export const elements = {
     short: "L'identifiant de l'élément et son lien à partager.",
     text: "En bas de la fiche, avant « Actions » : l'identifiant de l'élément (cliquez pour le sélectionner) et le bouton « Copier le lien », qui copie une adresse courte vers cet élément. En l'ouvrant, SPOK retrouve l'espace et la communauté de l'élément, même s'il a été déplacé depuis. Le lien ne donne aucun accès : seules les personnes qui peuvent lire l'espace verront l'élément. Affiché une fois l'élément enregistré.",
     side: 'top',
-    changes: [{
-      id: 'item-share-link',
-      kind: 'evolution',
-      text: "L'identifiant de l'élément est de nouveau affiché en bas de la fiche, avec un bouton « Copier le lien » : une adresse courte qui ouvre l'élément dans son espace, même s'il a été déplacé.",
-      date: '2026-11-18',
-    }],
   },
   actions: {
     title: 'Actions',
@@ -236,32 +192,6 @@ export const elements = {
     target: '[data-tour="item-actions"]',
     noZone: true,
     side: 'top',
-    changes: [{
-      id: 'copy-sheet-all-contents',
-      kind: 'evolution',
-      text: '« Copier la fiche » reprend désormais tous les contenus de l\'élément (images, fichiers, liens, schémas), et non plus le seul média principal.',
-      date: '2026-11-11',
-    }, {
-      id: 'unsaved-save-and-leave',
-      kind: 'evolution',
-      text: 'En fermant une fiche modifiée, la confirmation propose aussi « Enregistrer et quitter » : plus besoin de revenir à la fiche pour enregistrer.',
-      date: '2026-11-12',
-    }, {
-      id: 'item-actions-menu',
-      kind: 'evolution',
-      text: 'Le pied de la fiche est simplifié : les icônes sans nom sont rangées dans un menu « Actions » (en bas à droite), avec un libellé et une explication pour chacune. Le même pied sert en mode Afficher.',
-      date: '2026-11-13',
-    }, {
-      id: 'item-pdf-formatting',
-      kind: 'evolution',
-      text: '« Exporter en PDF » (fiche) et l\'export PDF de la vue Texte gardent la mise en forme des descriptions et des contributions : titres, gras, italique, listes, cases à cocher et liens cliquables. Une longue description continue sur les pages suivantes.',
-      date: '2026-12-03',
-    }, {
-      id: 'item-pdf-images-colors',
-      kind: 'evolution',
-      text: 'Les exports PDF (fiche, vue Texte) affichent maintenant les images de la description et des contributions, et les images des contenus en vignette. Type, statut et priorité y sont en couleur, et les noms de colonnes des tableaux en violet.',
-      date: '2026-12-04',
-    }],
   },
 } satisfies HelpElements;
 

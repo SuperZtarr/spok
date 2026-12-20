@@ -14,7 +14,6 @@ const elements: HelpElements = {
     text: 'Le nœud d\'une communauté regroupe ses espaces. Cliquez pour ouvrir sa page ; déposez-y un espace pour l\'y rattacher à la racine.',
     target: '[data-tour="global-mindmap-community"]',
     side: 'right',
-    changes: [{ id: 'global-mindmap-renamed', kind: 'evolution', text: `Cette page s'appelle désormais « ${TITLE} » et se trouve dans la section « Tout SPOK » du bandeau, pour ne plus la confondre avec la vue Carte mentale d'un espace.`, date: '2026-11-18' }],
   },
   espace: {
     title: 'Un espace',

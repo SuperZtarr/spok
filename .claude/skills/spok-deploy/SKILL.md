@@ -61,7 +61,8 @@ description: Déployer SPOK en production depuis la session MEP (seule session q
    - Checklist complémentaire (non scriptable) :
      - Comportement documenté modifié ? → item SPOK à jour (status `to_validate`)
      - Nouveau composant/route/script ? → l'item SPOK existe ou a été signalé comme absent
-     - Interface modifiée (vue, page, modale, bouton, champ) ? → élément d'aide à jour dans la fiche (texte court, explication, repère, annonce si le comportement visible change ; état vide, aide des champs — cf. skill spok-doc, couche 3)
+     - Nouvelle vue, page, modale ou fonction ? → aide présente. Autre changement d'interface → aucune aide à réclamer, seulement vérifier qu'un texte existant n'est pas devenu faux (filtre : skill `spok-doc`, couche 3)
+     - Annonce dans le lot pour un détail (valeur par défaut, option d'affichage, présentation) ? → la retirer avant de dater, et le dire à Thomas
      - Actions à effet et blocs de décision touchés ? → rappel fonctionnel présent (ce qui va se passer) — liste de contrôle « terminé » de la skill `spok-dev`
    - Contrôle de l'aide utilisateur (si `apps/web` est dans le diff) :
      ```bash
