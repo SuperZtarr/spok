@@ -1,5 +1,17 @@
 /* Tests de la partie pure de la réduction d'image côté navigateur (calcul des dimensions, fichiers non réduits). */
-import { computeTargetSize, shouldResize, IMAGE_RESIZE_MAX_DIMENSION } from './imageResize';
+import { computeTargetSize, shouldResize, isAlreadyLight, IMAGE_RESIZE_MAX_DIMENSION, LIGHT_IMAGE_SIZE } from './imageResize';
+
+describe('isAlreadyLight', () => {
+  it("garde telle quelle une image dans la limite et légère", () => {
+    expect(isAlreadyLight(1024, 1024, LIGHT_IMAGE_SIZE)).toBe(true);
+  });
+  it('réencode un PNG dans la limite mais lourd (envoi lent du 2026-12-20)', () => {
+    expect(isAlreadyLight(1024, 1536, 3 * 1024 * 1024)).toBe(false);
+  });
+  it('réduit une image trop grande, même légère', () => {
+    expect(isAlreadyLight(4000, 3000, 100 * 1024)).toBe(false);
+  });
+});
 
 describe('computeTargetSize', () => {
   it("ne touche pas une image déjà dans la limite", () => {
