@@ -12,15 +12,20 @@
  * Props : viewMode / onSetMode (vue active), spaceViews (vues accessibles, useMenuItems), defaultView (vue
  * d'ouverture), spaceId (lien Présentation). Le rôle ne retire aucune vue (décision 2026-11-06).
  * Textes d'aide : help/spaceToolbar.elements.ts (vues, toutesVues, presentation) et SPACE_TOOLBAR_HINTS — jamais en dur.
- * Bouton Process : plus de couleur propre (violet retiré le 2026-11-27), rangé dans la catégorie « Par type ».
+ * Bouton Process : plus de couleur propre (violet retiré le 2026-11-27).
  * Vue d'accès effectif « admin » (visible seulement en administration) : nom et icône en rouge dans « Toutes les vues »
  * (ADMIN_ONLY_COLOR, constants/actionColors, décision Thomas 2026-12-04).
+ * Vues structurantes (STRUCTURING_VIEWS, registre) : fond gris plus foncé dans le panneau, pour les repérer (demande
+ * Thomas 2026-12-20) ; la vue affichée garde ACTIVE_VIEW_CLASS.
+ * Panneau en colonnes CSS (columns, 2026-12-20) et non en grille : une catégorie courte laisse sa place à la suivante ;
+ * en grille, Exploration tombait sous un grand vide. Ne pas couper une catégorie (break-inside-avoid).
+ * Vue affichée : ACTIVE_VIEW_CLASS, même couleur dans la barre et dans le panneau (demande Thomas 2026-12-20), avec ✓.
  */
 import { useEffect, useMemo, useRef, useState } from 'react';
 import { createPortal } from 'react-dom';
 import { Link } from 'react-router-dom';
 import { ChevronDown, Info, LayoutGrid, Search, Star } from 'lucide-react';
-import { MOBILE_HIDDEN_VIEWS, type MenuItemConfig } from '@spok/shared';
+import { MOBILE_HIDDEN_VIEWS, STRUCTURING_VIEWS, type MenuItemConfig } from '@spok/shared';
 import { getViewIcon } from '../constants/viewIcons';
 import { ADMIN_ONLY_COLOR } from '../constants/actionColors';
 import type { ViewMode } from '../stores/viewMode';
@@ -42,6 +47,9 @@ export interface SpaceViewSelectorProps {
   defaultView?: ViewMode;
   spaceId?: string;
 }
+
+/** Couleur de la vue affichée, commune à la barre et au panneau « Toutes les vues » */
+const ACTIVE_VIEW_CLASS = 'bg-primary text-primary-foreground shadow-sm';
 
 export function SpaceViewSelector({ viewMode, onSetMode, spaceViews, defaultView, spaceId }: SpaceViewSelectorProps) {
   const interfaceMode = useInterfaceModeStore((s) => s.mode) as InterfaceMode;
@@ -107,7 +115,7 @@ export function SpaceViewSelector({ viewMode, onSetMode, spaceViews, defaultView
     const short = viewShort(v.viewMode);
     const mobileHidden = !!v.viewMode && MOBILE_HIDDEN_VIEWS.has(v.viewMode);
     const tone = isActive
-      ? 'bg-primary text-primary-foreground shadow-sm'
+      ? ACTIVE_VIEW_CLASS
       : 'text-muted-foreground hover:text-foreground hover:bg-accent';
     const hint = `${v.label}${isDefault ? ` (${H.defaultView})` : ''}${short ? ` : ${short}` : ''}${outside ? ` — ${H.outsideFavorites}` : ''}`;
     return (
@@ -198,9 +206,9 @@ export function SpaceViewSelector({ viewMode, onSetMode, spaceViews, defaultView
           {filtered.length === 0 ? (
             <p className="px-2 py-3 text-sm text-muted-foreground">{H.allViewsEmpty}</p>
           ) : (
-            <div className="grid grid-cols-1 sm:grid-cols-[repeat(auto-fit,minmax(170px,1fr))] gap-x-3 gap-y-2">
+            <div className="columns-1 sm:columns-[200px] gap-x-3">
               {filtered.map((cat) => (
-                <div key={cat.id} className="min-w-0">
+                <div key={cat.id} className="min-w-0 break-inside-avoid pb-3">
                   <div className="px-2 pb-1 text-[10px] font-medium text-muted-foreground uppercase tracking-wider">{cat.label}</div>
                   {cat.views.map((v) => {
                     const Icon = getViewIcon(v.icon);
@@ -210,17 +218,19 @@ export function SpaceViewSelector({ viewMode, onSetMode, spaceViews, defaultView
                     const mobileHidden = !!v.viewMode && MOBILE_HIDDEN_VIEWS.has(v.viewMode);
                     // Accès effectif (registre + surcharges /admin/views) : vue visible seulement en administration
                     const adminOnly = v.access === 'admin';
+                    // Rouge « admin » illisible sur le fond foncé de la vue affichée : texte clair comme le reste
+                    const adminTone = adminOnly && !isActive ? ADMIN_ONLY_COLOR : '';
                     const body = (
                       <>
-                        <Icon className={`w-3.5 h-3.5 mt-0.5 flex-shrink-0 ${adminOnly ? ADMIN_ONLY_COLOR : ''}`} />
+                        <Icon className={`w-3.5 h-3.5 mt-0.5 flex-shrink-0 ${adminTone}`} />
                         <span className="flex-1 min-w-0">
                           <span className="flex items-center gap-1">
-                            <span className={`truncate ${adminOnly ? ADMIN_ONLY_COLOR : ''}`}>{v.label}</span>
+                            <span className={`truncate ${adminTone}`}>{v.label}</span>
                             {isFavorite && <Star className="w-3 h-3 flex-shrink-0 fill-amber-400 text-amber-400" aria-label="Favori du mode" />}
-                            {isDefault && <span className="text-[9px] uppercase tracking-wide text-primary flex-shrink-0">ouverture</span>}
-                            {isActive && <span className="ml-auto text-primary text-xs flex-shrink-0">✓</span>}
+                            {isDefault && <span className={`text-[9px] uppercase tracking-wide flex-shrink-0 ${isActive ? '' : 'text-primary'}`}>ouverture</span>}
+                            {isActive && <span className="ml-auto text-xs flex-shrink-0">✓</span>}
                           </span>
-                          <span className="block text-[11px] leading-snug text-muted-foreground">{viewShort(v.viewMode)}</span>
+                          <span className={`block text-[11px] leading-snug ${isActive ? 'text-primary-foreground/80' : 'text-muted-foreground'}`}>{viewShort(v.viewMode)}</span>
                         </span>
                       </>
                     );
@@ -229,7 +239,8 @@ export function SpaceViewSelector({ viewMode, onSetMode, spaceViews, defaultView
                         <button
                           onClick={() => choose(v.viewMode)}
                           className={`w-full items-start gap-2 px-2 py-1.5 rounded text-left text-sm transition-colors ${mobileHidden ? 'hidden sm:flex' : 'flex'} ${
-                            isActive ? 'bg-accent text-foreground font-medium' : 'text-foreground/90 hover:bg-accent hover:text-foreground'
+                            isActive ? `mb-0.5 font-medium ${ACTIVE_VIEW_CLASS}`
+                              : STRUCTURING_VIEWS.has(v.viewMode ?? '') ? 'mb-0.5 bg-foreground/10 text-foreground font-medium hover:bg-foreground/20' : 'text-foreground/90 hover:bg-accent hover:text-foreground'
                           }`}
                         >
                           {body}

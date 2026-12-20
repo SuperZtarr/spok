@@ -1,4 +1,4 @@
-/* Aide utilisateur de la vue « Process » (process) : liste des éléments Process de l'espace (ProcessesView) et canevas
+/* Aide utilisateur de la vue « Process et schémas » (process, libellé du 2026-12-20) : liste des éléments Process de l'espace (ProcessesView) et canevas
    d'un process (ProcessView), où l'on pose des éléments de tous les espaces lisibles et on les relie (2026-11-21 ; avant :
    un process unique par espace). Écrite en éléments d'aide (help/elements.ts) : un texte par fonction, repris par le « ? »
    (ViewHelpButton), le tour (useViewOnboarding), le mode Aide (zones data-help-zone="process:*"), l'état vide
@@ -19,9 +19,9 @@ import { SPACE_TOOLBAR_STEPS } from '../../../help/commonTourSteps';
 
 const elements: HelpElements = {
   liste: {
-    title: 'Les process de l\'espace',
-    short: 'Chaque process est un élément ; cliquez pour ouvrir son canevas.',
-    text: 'Chaque process est un élément de type « Process » : son titre et sa description (le chapeau) se règlent dans sa fiche, accessible par le menu ⋮. Cliquez sur une carte pour ouvrir son canevas. Un espace peut avoir plusieurs process.',
+    title: 'Process et schémas',
+    short: 'Chaque process ou schéma est un élément ; cliquez pour ouvrir son canevas.',
+    text: 'Chaque process ou schéma est un élément, de type « Process » ou « Schéma » : son titre et sa description (le chapeau) se règlent dans sa fiche, accessible par le menu ⋮. Cliquez sur une carte pour ouvrir son canevas. Un espace peut en avoir plusieurs.',
     target: '[data-tour="process-card"]',
     side: 'bottom',
     changes: [{
@@ -183,7 +183,7 @@ const elements: HelpElements = {
 const derived = helpFromElements(elements);
 
 export const help: HelpEntry = {
-  title: 'Process',
+  title: 'Process et schémas',
   summary: 'Des canevas pour poser des éléments de tous vos espaces et les relier en enchaînement.',
   short: 'Poser et relier librement',
   empty: 'Le process est vide. Glissez un élément depuis le panneau de gauche, ajoutez-en un d\'un autre espace, ou double-cliquez sur le canevas pour noter une idée.',
@@ -234,8 +234,8 @@ export const help: HelpEntry = {
   tour: [
     {
       popover: {
-        title: 'Vue Process',
-        description: 'Chaque process est un élément : ouvrez-en un pour poser des éléments de tous vos espaces, puis reliez-les au fil de la réflexion pour construire un enchaînement.',
+        title: 'Process et schémas',
+        description: 'Chaque process ou schéma est un élément : ouvrez-en un pour poser des éléments de tous vos espaces, puis reliez-les au fil de la réflexion pour construire un enchaînement.',
       },
     },
     ...elementTourSteps('process', elements),
