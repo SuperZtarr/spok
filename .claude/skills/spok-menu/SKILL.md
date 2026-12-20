@@ -21,7 +21,7 @@ Il n'y a **pas de table MenuItem** en base. Chaque liste de valeurs a UNE source
 | Référentiel | Source unique | Dérivés |
 |---|---|---|
 | Vues d'espace | `VIEW_REGISTRY` (`packages/shared/src/constants/viewRegistry.ts`) | `ViewId` / `ViewMode`, `MOBILE_HIDDEN_VIEWS`, entrées de menu, `VIEW_MODES` |
-| Catégories de vues | `SPACE_VIEW_SECTIONS` (`menuDefaults.ts`) : Contenus, Organisation, Suivi, Planification, Exploration | `SPACE_VIEW_SECTION_IDS`, panneau « Toutes les vues », `VIEW_CATEGORIES` |
+| Catégories de vues | `SPACE_VIEW_SECTIONS` (`menuDefaults.ts`) : Lecture, Par type, Par contenu, Organisation, Planification, Exploration | `SPACE_VIEW_SECTION_IDS`, panneau « Toutes les vues », `VIEW_CATEGORIES` |
 | Menu (pages globales + vues) | `MENU_REGISTRY` (`menuDefaults.ts`, vues générées depuis `VIEW_REGISTRY`) + surcharges `menu_overrides` (AppConfig, `/admin/views`) | `useMenuItems()` |
 | Modes d'interface | `MODE_REGISTRY` (`packages/shared/src/constants/modeRegistry.ts`) : libellé, contexte en base, description, favoris, vue d'ouverture, pages masquées, fiche réduite | `InterfaceMode`, `CommunityContext`, `COMMUNITY_CONTEXTS` (zod API), `MODE_GLOBAL_EXCLUDED`, favoris (`lib/viewFavorites`), vue d'ouverture (`lib/spaceDefaultView`), boutons de l'en-tête, options du contexte, textes (`lib/modeTexts`) |
 | Icônes nommées | `apps/web/src/constants/viewIcons.ts` (`getViewIcon`, `getNavIcon`) | barre de vues, bandeau, grille mobile, cartes |
@@ -29,7 +29,7 @@ Il n'y a **pas de table MenuItem** en base. Chaque liste de valeurs a UNE source
 ```
 MENU_REGISTRY + menu_overrides → GET /menu-items → useMenuItems()
     ├─ GlobalNavBar.tsx  → bandeau (sections global/personal/misc ; admin dans la sidebar), masquage par mode
-    └─ SpaceViewSelector → barre de vues d'espace : Présentation | « Mode · » favoris | Toutes les vues (5 catégories)
+    └─ SpaceViewSelector → barre de vues d'espace : Présentation | « Mode · » favoris | Toutes les vues (par catégories)
 ```
 
 - Le mode ne choisit que les **favoris** (boutons directs) ; aucune vue n'est masquée par un mode.
@@ -70,7 +70,7 @@ affiché, supprimé le 2026-11-13). `SpaceViewSelector` est la SEULE barre de vu
 { id: 'ma-vue', label: 'Ma Vue', icon: 'IconName', category: 'organize', order: 5, visible: true, access: 'public' },
 ```
 
-**Catégories :** `content` | `organize` | `tracking` | `planning` | `exploration` (libellés : `SPACE_VIEW_SECTIONS`).
+**Catégories :** `content` (Lecture) | `bytype` | `bycontent` | `organize` | `planning` | `exploration` (libellés : `SPACE_VIEW_SECTIONS`).
 **access :** `public` | `user` | `admin`. Le menu, `ViewId`/`ViewMode` et `VIEW_MODES` en dérivent : rien d'autre à déclarer.
 **Icône :** nom Lucide, à ajouter dans `apps/web/src/constants/viewIcons.ts` s'il n'y est pas (test `viewIcons.test.ts`).
 **Favori d'un mode :** l'ajouter au champ `favorites` de ce mode dans `MODE_REGISTRY` (jamais ailleurs).

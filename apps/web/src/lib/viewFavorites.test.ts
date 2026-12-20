@@ -32,7 +32,8 @@ describe('viewsByCategory', () => {
     expect(groups.map((g) => g.id)).toEqual(SPACE_VIEW_SECTIONS.map((s) => s.id))
     expect(groups.flatMap((g) => g.views).length).toBe(all.length)
     expect(ids(groups[0].views)).toEqual(['thread', 'text', 'recent', 'list', 'tree'])
-    expect(ids(groups[1].views)).toEqual(['articles', 'process', 'images', 'documents', 'links', 'types'])
+    expect(ids(groups[1].views)).toEqual(['articles', 'process', 'types'])
+    expect(ids(groups[2].views)).toEqual(['images', 'documents', 'links'])
   })
 
   it('omet une catégorie sans vue accessible', () => {

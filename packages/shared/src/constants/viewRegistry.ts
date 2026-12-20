@@ -20,10 +20,12 @@
  * sur la carte mentale de Thomas (espace « les menus et vues ») : Liste et Arborescence en Contenus, Carte mentale /
  * PERT / Tags en Organisation, À faire / Kanban / Priorités en Planification. Deuxième passe (même jour) : Suivi supprimée, ses vues admin
  * réparties (Assignations → Organisation, Flux cumulatif et Heatmap → Planification, Burndown → Exploration).
+ * Catégorie « Par contenu » (bycontent, demande Thomas 2026-12-20) : Images, Documents et Liens, sortis de « Par type »
+ * (nature de l'élément) parce qu'ils montrent ce que les éléments portent ; « Contenus » (id content) renommée « Lecture ».
  * Accès repris du tag « admin » de la carte (2026-11-27) : Graphe et Treemap passent admin, Bulles et Assignations
  * public ; Tableau croisé (absent de la carte) public à la demande de Thomas.
  */
-export type ViewCategoryId = 'content' | 'bytype' | 'organize' | 'planning' | 'exploration';
+export type ViewCategoryId = 'content' | 'bytype' | 'bycontent' | 'organize' | 'planning' | 'exploration';
 
 export interface ViewDefinition {
   id: string;
@@ -38,20 +40,22 @@ export interface ViewDefinition {
 
 const VIEW_DEFINITIONS = [
   // Rangement aligné sur la carte mentale de Thomas (espace « les menus et vues », 2026-11-27)
-  // ── Contenus : lire, échanger, parcourir ──
+  // ── Lecture : lire, échanger, parcourir ──
   { id: 'thread',     label: 'Discussions',    icon: 'MessageSquare', category: 'content',     order: 0, visible: true, access: 'public' },
   { id: 'text',       label: 'Texte',          icon: 'FileText',      category: 'content',     order: 1, visible: true, access: 'public' },
   { id: 'recent',     label: 'Récents',        icon: 'Clock',         category: 'content',     order: 2, visible: true, access: 'public' },
   { id: 'list',       label: 'Liste',          icon: 'List',          category: 'content',     order: 3, visible: true, access: 'public' },
   { id: 'tree',       label: 'Arborescence',   icon: 'GitBranch',     category: 'content',     order: 4, visible: true, access: 'public' },
 
-  // ── Par type : une seule sorte d'élément ou de contenu, ou rangé par type ──
+  // ── Par type : une seule sorte d'élément, ou rangé par type ──
   { id: 'articles',   label: 'Articles',       icon: 'Newspaper',     category: 'bytype',      order: 0, visible: true, access: 'public' },
   { id: 'process',    label: 'Process',        icon: 'Workflow',      category: 'bytype',      order: 1, visible: true, access: 'public', mobileHidden: true },
-  { id: 'images',     label: 'Images',         icon: 'Image',         category: 'bytype',      order: 2, visible: true, access: 'public' },
-  { id: 'documents',  label: 'Documents',      icon: 'Paperclip',     category: 'bytype',      order: 3, visible: true, access: 'public' },
-  { id: 'links',      label: 'Liens',          icon: 'ExternalLink',  category: 'bytype',      order: 4, visible: true, access: 'public' },
-  { id: 'types',      label: 'Types',          icon: 'LayoutGrid',    category: 'bytype',      order: 5, visible: true, access: 'public', mobileHidden: true },
+  { id: 'types',      label: 'Types',          icon: 'LayoutGrid',    category: 'bytype',      order: 2, visible: true, access: 'public', mobileHidden: true },
+
+  // ── Par contenu : ce que portent les éléments, quel que soit leur type ──
+  { id: 'images',     label: 'Images',         icon: 'Image',         category: 'bycontent',   order: 0, visible: true, access: 'public' },
+  { id: 'documents',  label: 'Documents',      icon: 'Paperclip',     category: 'bycontent',   order: 1, visible: true, access: 'public' },
+  { id: 'links',      label: 'Liens',          icon: 'ExternalLink',  category: 'bycontent',   order: 2, visible: true, access: 'public' },
 
   // ── Organisation : structurer, relier, classer, répartir ──
   { id: 'mindmap',    label: 'Carte mentale',  icon: 'Share2',        category: 'organize',    order: 0, visible: true, access: 'public' },

@@ -5,17 +5,17 @@
  * Une commande ajoutée à la barre = son élément ici et son repère data-tour (contrôlé par help/coverage.test.ts).
  * Corriger un texte ici le corrige dans toutes les vues.
  * Sélecteur de vues (2026-11-13, SpaceViewSelector) : presentation, vues (favoris du mode), toutesVues (panneau) ;
- * catégories et vues « Par type » de toutesVues générées depuis SPACE_VIEW_SECTIONS / VIEW_REGISTRY (2026-11-27).
+ * catégories et vues « Par type » / « Par contenu » de toutesVues générées depuis SPACE_VIEW_SECTIONS / VIEW_REGISTRY (2026-11-27).
  * ia (2026-12-02) : bouton « Résumer avec l'IA » (AiSummaryButton), détail dans la fiche components/help/ai-summary.help.ts ;
  * fournisseur nommé depuis AI_PROVIDER (registre aiActions.ts, Mistral depuis le 2026-12-04), jamais écrit en dur.
  * exporter porte aussi le rappel « barre de vue étroite : icônes seules puis défilement » (index.css, 2026-11-25).
  */
 import type { HelpElements } from './elements';
 import { modesList, viewCategoriesList } from '../lib/modeTexts';
-import { AI_PROVIDER, SPACE_VIEW_SECTIONS, VIEW_REGISTRY } from '@spok/shared';
+import { AI_PROVIDER, SPACE_VIEW_SECTIONS, VIEW_REGISTRY, type ViewCategoryId } from '@spok/shared';
 
-/** Vues de la catégorie « Par type », dérivées du registre (jamais énumérées à la main) */
-const byTypeViews = VIEW_REGISTRY.filter((v) => v.category === 'bytype').map((v) => v.label).join(', ');
+/** Vues d'une catégorie, dérivées du registre (jamais énumérées à la main) */
+const viewsOf = (category: ViewCategoryId) => VIEW_REGISTRY.filter((v) => v.category === category).map((v) => v.label).join(', ');
 
 export const SPACE_TOOLBAR_ELEMENTS = {
   presentation: {
@@ -36,8 +36,8 @@ export const SPACE_TOOLBAR_ELEMENTS = {
   toutesVues: {
     title: 'Toutes les vues',
     short: `Toutes les vues de l'espace, rangées en ${SPACE_VIEW_SECTIONS.length} catégories, avec ce que fait chacune.`,
-    text: `Ouvre le panneau de toutes les vues, en ${SPACE_VIEW_SECTIONS.length} catégories : ${viewCategoriesList()}. « Par type » regroupe les vues qui montrent une seule sorte d'élément ou de contenu, ou les rangent par type (${byTypeViews}).` + ' Chaque vue dit à quoi elle sert ; l\'étoile marque les favoris du mode, « ouverture » la vue d\'ouverture de l\'espace. Tapez pour chercher une vue, Entrée ouvre la première trouvée, Échap ferme. Sur un petit écran, les vues qui demandent plus de place sont grisées.',
-    changes: [{ id: 'views-by-type-2026-11-27', kind: 'evolution', text: `« Toutes les vues » réorganisé : nouvelle catégorie « Par type » (${byTypeViews}), et vues redistribuées — Liste et Arborescence dans Contenus, Carte mentale, PERT et Tags dans Organisation, À faire, Kanban et Priorités dans Planification ; la catégorie Suivi disparaît.`, date: '2026-11-27' }],
+    text: `Ouvre le panneau de toutes les vues, en ${SPACE_VIEW_SECTIONS.length} catégories : ${viewCategoriesList()}. « Par type » regroupe les vues qui suivent la nature des éléments (${viewsOf('bytype')}) ; « Par contenu », celles qui montrent ce que les éléments portent, quel que soit leur type (${viewsOf('bycontent')}).` + ' Chaque vue dit à quoi elle sert ; l\'étoile marque les favoris du mode, « ouverture » la vue d\'ouverture de l\'espace. Tapez pour chercher une vue, Entrée ouvre la première trouvée, Échap ferme. Sur un petit écran, les vues qui demandent plus de place sont grisées.',
+    changes: [{ id: 'views-by-type-2026-11-27', kind: 'evolution', text: '« Toutes les vues » réorganisé : nouvelle catégorie « Par type » (Articles, Process, Images, Documents, Liens, Types), et vues redistribuées — Liste et Arborescence dans Contenus, Carte mentale, PERT et Tags dans Organisation, À faire, Kanban et Priorités dans Planification ; la catégorie Suivi disparaît.', date: '2026-11-27' }],
     target: '[data-tour="toolbar-all-views"]',
     side: 'bottom',
   },

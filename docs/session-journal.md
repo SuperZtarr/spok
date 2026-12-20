@@ -8,6 +8,17 @@
 
 ## EN COURS
 
+- 2026-12-20 — MEP : 5 lots (membres : plus de liste de tous les comptes ni d'e-mails hors mode admin, invitation par e-mail ; utilisateurs : confiance, note admin, parrain, filtre « À identifier », colonnes users.trustedAt / adminNote / sponsoredById par le db push, ajouts seulement ; vues en colonnes : colonnes vides masquées par défaut ; mode Projet : 5 vues retirées des favoris ; vues : catégorie « Par contenu », « Contenus » renommée « Lecture »). Annonce user-trust-sponsor datée 2026-12-20. Dev local : db push + redémarrage par la session Start.
+- 2026-12-20 — Vues : catégorie « Par contenu », « Contenus » → « Lecture » : inscrit PRÊT POUR MEP, NON COMMITÉ, non vu à l'écran.
+
+- 2026-12-20 — Mode Projet : Process, Planning, Heatmap, À faire et Burndown retirés des favoris : inscrit PRÊT POUR MEP, NON COMMITÉ, non vu à l'écran.
+
+- 2026-12-20 — Kanban, Types, Assignations, Priorités, Tags : colonnes vides masquées par défaut : inscrit PRÊT POUR MEP, NON COMMITÉ, non vu à l'écran.
+
+- 2026-12-20 — E-mails des membres réservés au mode admin (décision Thomas) : ajouté au lot 1 PRÊT POUR MEP, NON COMMITÉ, non vu à l'écran.
+
+- 2026-12-19 — Membres : fuite de la liste des comptes fermée + invitation par e-mail ; Utilisateurs : confiance, note, parrain (spec cmnq9c8pu001m5yz2ubtshw1m en to_validate) : 2 lots inscrits PRÊT POUR MEP, NON COMMITÉ, non vus à l'écran.
+
 - 2026-12-19 — MEP : 3 lots (canevas Process / Schéma : quatre écarts corrigés ; régie de séance : cartes par grappe et séparation réglable ; accueil : aperçus cliquables et carte « Priorités »). 3 annonces datées 2026-12-19. Pas de schéma.
 - 2026-12-19 — Régie de séance : cartes par grappe, filtre À présenter, séparation réglable ; spec cmxm91dq1012r7jqtr4cdysj7 en to_validate : inscrit PRÊT POUR MEP, NON COMMITÉ.
 
