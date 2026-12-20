@@ -4,7 +4,7 @@ import { describe, it, expect } from 'vitest';
 import type { ItemLink } from '../../lib/api';
 import {
   MAX_ZOOMED_LINKS, SCALE_MAX, advanceTrail, buildIndex, buildLocalEdges, collectLocalLinks, computeScene,
-  MARK_SIZE, MIN_READABLE_H, allocateRest, degrees, dims, edgeStrength, edgesFromLinks, restDims, restFormatFor, sceneDims, externalPosition, fitMap, fitView, levelOf, titleLinesFor, mergeLinks, orderedLinkedIds, relativeWeights, settlePositions, weightScore,
+  MARK_SIZE, MIN_READABLE_H, TITLE_LINE, TITLE_MAX, TITLE_MIN, allocateRest, cardRoom, dims, edgesFromLinks, readableChars, fitTitle, restEdge, titleSizeFor, restDims, restFormatFor, sceneDims, externalPosition, fitMap, fitView, levelOf, titleLinesFor, mergeLinks, orderedLinkedIds, relativeWeights, settlePositions, weightScore,
   worldPositions, type LoupeSourceItem, type Point, type RestShape, type SceneNode,
 } from './loupe-scene';
 import type { FaceContent } from '../../lib/itemFace';
@@ -154,6 +154,21 @@ describe('disposition', () => {
       expect(area(rest)).toBeLessThanOrEqual(0.35 * w * h);
     });
 
+    it('titres trop coupés : les moins importants passent en pastille, la place libérée agrandit les autres', () => {
+      const weights = new Map<string, number>(Array.from({ length: 75 }, (_, i) => [`n${i}`, i < 8 ? 3 - i * 0.1 : i < 25 ? 1.6 : 1]));
+      const rest = allocateRest(weights, 1000, 620);
+      const full = [...weights].filter(([id]) => rest.get(id)!.shape === 'full');
+      expect(full.length).toBeGreaterThanOrEqual(12);
+      expect(full.length).toBeLessThan(75);
+      const g = rest.get('n0')!.scale / 3;
+      full.forEach(([, weight]) => expect(readableChars(weight, g)).toBeGreaterThanOrEqual(10));
+    });
+
+    it('espace dense dont tous les éléments se valent : il reste des vignettes, pas une carte d\'icônes', () => {
+      const rest = allocateRest(new Map(Array.from({ length: 50 }, (_, i) => [`n${i}`, 1] as [string, number])), 930, 615);
+      expect([...rest.values()].every((s) => s.shape === 'full')).toBe(true);
+    });
+
     it('plus de place, plus grand : le facteur d\'écran croît avec le cadre', () => {
       const g = ([w, h]: [number, number]) => allocateRest(devSpace, w, h).get('n00')!.scale;
       expect(g(FRAMES[0])).toBeLessThan(g(FRAMES[1]));
@@ -175,27 +190,45 @@ describe('disposition', () => {
     expect(restFormatFor(dims('small', SCALE_MAX).h)).toBe('carte');
   });
 
-  it('traits : degré de chaque élément, plus épais et plus foncés vers les plus reliés', () => {
-    const deg = degrees([
-      { id: '1', from: 'a', to: 'b', kind: 'hierarchy' },
-      { id: '2', from: 'a', to: 'c', kind: 'hierarchy' },
-      { id: '3', from: 'a', to: 'd', kind: 'relation' },
-    ]);
-    expect(deg.get('a')).toBe(3);
-    expect(deg.get('b')).toBe(1);
-    const weak = edgeStrength(1, 1, 3);
-    const strong = edgeStrength(3, 1, 3);
-    expect(weak).toEqual({ width: 1, opacity: 0.3 });
-    expect(strong.width).toBe(3);
-    expect(strong.opacity).toBeCloseTo(0.85);
-    expect(edgeStrength(1, 1, 1)).toEqual({ width: 1, opacity: 0.3 });
+  it('traits au repos : pâles, marqués seulement entre deux éléments importants', () => {
+    expect(restEdge(1, 1)).toEqual({ width: 1, opacity: 0.18 });
+    expect(restEdge(SCALE_MAX, 1)).toEqual(restEdge(1, 1));
+    expect(restEdge(SCALE_MAX, SCALE_MAX).width).toBe(2);
+    expect(restEdge(SCALE_MAX, SCALE_MAX).opacity).toBeCloseTo(0.55);
   });
 
-  it('lignes de titre selon la hauteur du cadre', () => {
-    expect(titleLinesFor(22)).toBe(1);
-    expect(titleLinesFor(44)).toBe(2);
-    expect(titleLinesFor(66)).toBe(3);
-    expect(titleLinesFor(200)).toBe(3);
+  it('titre au repos : du simple au double selon le poids, sans palier', () => {
+    expect(titleSizeFor(1)).toBe(TITLE_MIN);
+    expect(titleSizeFor(SCALE_MAX)).toBeCloseTo(TITLE_MAX);
+    const sizes = [1, 1.2, 1.5, 2, 2.5, 3].map((w) => titleSizeFor(w));
+    sizes.slice(1).forEach((size, i) => expect(size).toBeGreaterThan(sizes[i]));
+    expect(titleSizeFor(2, 1.5)).toBe(titleSizeFor(2));
+    expect(titleSizeFor(2, 0.7)).toBeLessThan(titleSizeFor(2));
+  });
+
+  it('lignes de titre : elles tiennent dans la hauteur du cadre', () => {
+    expect(titleLinesFor(22, 13)).toBe(1);
+    expect(titleLinesFor(44, 13)).toBe(2);
+    expect(titleLinesFor(200, 26)).toBe(3);
+    [[40, 16], [60, 20], [90, 26]].forEach(([h, size]) => expect(titleLinesFor(h, size) * size * TITLE_LINE).toBeLessThanOrEqual(h));
+  });
+
+  it('titre trop long : réduit de 20 % au plus, seulement si on en lit davantage', () => {
+    expect(fitTitle(216, 48, 20, 8)).toEqual({ size: 20, lines: 1 });
+    const long = fitTitle(216, 48, 20, 34);
+    expect(long.lines).toBe(2);
+    expect(long.size).toBeGreaterThanOrEqual(16);
+    expect(long.size).toBeLessThan(20);
+    [[324, 72, 26], [216, 48, 20], [300, 58, 24]].forEach(([w, h, size]) => {
+      const fit = fitTitle(w, h, size, 60);
+      expect(fit.lines * fit.size * TITLE_LINE).toBeLessThanOrEqual(h);
+    });
+  });
+
+  it('sous le titre d\'une carte : seulement ce qui tient en entier, infos avant extrait', () => {
+    expect(cardRoom(300, 54, 24, 60, true, true)).toEqual({ meta: false, textLines: 0, extras: false });
+    expect(cardRoom(300, 62, 24, 10, true, true)).toEqual({ meta: true, textLines: 0, extras: false });
+    expect(cardRoom(400, 190, 26, 10, true, true)).toEqual({ meta: true, textLines: 2, extras: true });
   });
 
   it('des vignettes déjà séparées ne bougent pas', () => {

@@ -19,7 +19,10 @@
  * La Loupe sert d'abord à repérer les éléments importants, puis leur détail ; la fenêtre ne bouge pas (2 à 1000 éléments).
  * Forme au repos (allocateRest, décisions Thomas 2026-11-20) : taille = base × facteur d'écran (place réelle) × poids,
  * rapports entre éléments conservés ; une vignette qui serait illisible devient pastille-icône (bas du classement
- * d'abord, les plus importants en dernier). Vignette au repos assez haute = format carte (restFormatFor). Traits au repos épaissis selon le degré (edgeStrength).
+ * d'abord, les plus importants en dernier). Vignette au repos assez haute = format carte (restFormatFor). 
+ * Titre au repos : taille selon le poids (titleSizeFor, fitTitle) ; sous le titre, seulement ce qui tient en entier (cardRoom) ; en
+ * format ligne, la largeur va au titre (statut : dit par le fond). Traits au repos pâles, un peu plus marqués entre deux
+ * éléments importants (restEdge). Décisions Thomas 2026-12-20.
  * Calculs (positions, liens, chemin) : loupe-scene.ts. Textes : help/loupe.help.ts. Zones fragiles : aucune modification
  * de la carte mentale ici, radialLayout est seulement importé.
  * Cadre d'une vignette : règle commune des vignettes (lib/cardFrame, décision Thomas 2026-12-04) — contour selon la
@@ -47,8 +50,8 @@ import { ItemVignette } from '../item/ItemVignette';
 import { cardFrameClass, statusColorOf } from '../../lib/cardFrame';
 import { itemFace, type FaceSource, type VignetteFormat } from '../../lib/itemFace';
 import {
-  advanceTrail, allocateRest, buildIndex, degrees, edgeStrength, restFormatFor, sceneDims, buildLocalEdges, collectLocalLinks, computeScene, edgesFromLinks,
-  externalPosition, fitMap, levelOf, mergeLinks, orderedLinkedIds, relativeWeights, settlePositions, titleLinesFor, weightScore, worldPositions,
+  advanceTrail, allocateRest, buildIndex, cardRoom, fitTitle, restEdge, restFormatFor, sceneDims, buildLocalEdges, collectLocalLinks, computeScene, edgesFromLinks,
+  externalPosition, fitMap, levelOf, mergeLinks, orderedLinkedIds, relativeWeights, settlePositions, weightScore, worldPositions,
   type LoupeEdge, type LoupeSourceItem, type MapView, type Point, type SceneNode, type TrailEntry,
 } from './loupe-scene';
 
@@ -227,11 +230,6 @@ export function LoupeView(props: LoupeViewProps) {
     remoteEdges.forEach((e) => all.set(e.id, e));
     return [...all.values()].filter((e) => scene.has(e.from) && scene.has(e.to));
   }, [localEdges, remoteEdges, scene]);
-  // Degré de chaque élément : épaisseur et opacité des traits au repos (edgeStrength, lot B)
-  const edgeDegrees = useMemo(() => {
-    const degree = degrees(edges);
-    return { degree, max: Math.max(1, ...degree.values()) };
-  }, [edges]);
 
   // Les traits suivent les vignettes pendant leur animation : lecture des positions réelles, image par image, mais
   // seulement pour les traits d'une vignette qui a changé ou d'un trait neuf (tout relire saturait un grand espace)
@@ -471,6 +469,16 @@ export function LoupeView(props: LoupeViewProps) {
           relationCount: (local.relationsFrom?.length ?? 0) + (local.relationsTo?.length ?? 0),
         }
       : { ...external!, description: remote?.item.id === id ? remote.item.description : undefined };
+    const fullFace = itemFace(source, format, { type: typeLabel, status: statusLabel });
+    // Au repos : titre à la taille de son importance, et sous lui seulement ce qui tient en entier
+    const title = level === 'small' && node.rest.title ? fitTitle(w, h, node.rest.title, data.title.length) : undefined;
+    const titleSize = title?.size;
+    const room = titleSize && format === 'carte'
+      ? cardRoom(w, h, titleSize, data.title.length, fullFace.meta.length > 0 || !!fullFace.priority || !!external, !!fullFace.text)
+      : null;
+    const face = room
+      ? { ...fullFace, text: room.textLines ? fullFace.text : undefined, address: room.extras ? fullFace.address : undefined, badges: room.extras ? fullFace.badges : [] }
+      : fullFace;
 
     return (
       <div
@@ -520,7 +528,7 @@ export function LoupeView(props: LoupeViewProps) {
             ? 'flex items-center justify-center rounded-md border border-border text-foreground'
             : `rounded-md text-foreground ${cardFrameClass(data, statusColorOf(data.status, statuses))}`,
           external ? 'border-dashed' : '',
-          node.state === 'focus' ? 'shadow-xl p-3' : level === 'mid' ? 'shadow-sm px-2 py-1' : shape === 'mark' ? 'p-0' : format === 'carte' ? 'px-2 py-1' : 'px-1.5 py-0.5',
+          node.state === 'focus' ? 'shadow-xl p-3' : level === 'mid' ? 'shadow-sm px-2 py-1' : shape === 'mark' ? 'p-0' : format === 'carte' ? 'px-2 py-1' : 'flex items-center px-1.5 py-0.5',
           pinnedId === id ? 'ring-2 ring-primary' : '',
           matches ? 'ring-2 ring-amber-400' : '',
         ].join(' ')}
@@ -537,9 +545,13 @@ export function LoupeView(props: LoupeViewProps) {
             Icon={getTypeIcon(data.type)}
             iconClass={getTypeTextColor(data.type, referentiels?.typeLabels)}
             spaceName={external?.spaceName}
-            tags={local?.tags}
-            face={itemFace(source, format, { type: typeLabel, status: statusLabel })}
-            titleLines={titleLinesFor(h)}
+            tags={room && !room.extras ? undefined : local?.tags}
+            face={face}
+            titleLines={title?.lines ?? 1}
+            titleSize={titleSize}
+            textLines={room?.textLines === 1 ? 1 : 2}
+            showMeta={room ? room.meta : !titleSize}
+            showPriority={room ? room.meta : true}
             openHint={help.hints?.openLink}
             menu={level === 'big' ? <ItemActionMenu groups={menuGroups(id)} onOpenChange={handleMenuOpenChange} /> : undefined}
           />
@@ -617,7 +629,7 @@ export function LoupeView(props: LoupeViewProps) {
           {edges.map((edge) => {
             const touchesFocus = !!focusId && (edge.from === focusId || edge.to === focusId);
             const meta = edge.kind === 'relation' ? getRelationMeta(edge.relationType) : null;
-            const strength = edgeStrength(edgeDegrees.degree.get(edge.from) ?? 0, edgeDegrees.degree.get(edge.to) ?? 0, edgeDegrees.max);
+            const strength = restEdge(weights.get(edge.from) ?? 1, weights.get(edge.to) ?? 1);
             return (
               <g key={edge.id}>
                 <line

@@ -6,8 +6,11 @@
  *     l'espace (relativeWeights : le plus haut ×3, le plus bas ×1, proportionnel entre les deux, sans plafond fixe) ;
  *   - la fenêtre ne bouge pas (2 à 1000 éléments, tout écran) : un seul facteur d'écran, tiré de la place réelle, multiplie
  *     toutes les vignettes — les rapports entre elles restent (un important reste jusqu'à 3 fois plus grand qu'un normal) ;
- *   - un item que ce facteur rendrait illisible (moins d'une ligne de texte) devient une pastille-icône : le bas du
- *     classement de l'espace d'abord, les plus importants en dernier.
+ *   - un item que ce facteur rendrait illisible (moins d'une ligne de texte, ou titre trop coupé) devient une
+ *     pastille-icône : le bas du classement de l'espace d'abord, les plus importants en dernier ; la place libérée
+ *     agrandit les autres ;
+ *   - le titre grandit avec le poids, de façon continue (titleSizeFor, décision Thomas 2026-12-20) : une grande boîte au
+ *     titre aussi petit que celui d'une feuille ne se repérait pas. Traits au repos pâles (restEdge), pour la même raison.
  * rest (id → RestShape) est passé à settlePositions, fitMap et computeScene ; toute dimension au repos passe par
  * restDims() : ne jamais relire VIGNETTE_SIZES.small sans la forme.
  * Au repos, settlePositions écarte les vignettes minimales qui se recouvrent : la carte reste lisible une fois cadrée.
@@ -25,7 +28,7 @@ export type VignetteSize = 'small' | 'mid' | 'big';
 export type VignetteState = 'rest' | 'focus' | 'linked' | 'dim' | 'preview';
 
 export const VIGNETTE_SIZES: Record<VignetteSize, { w: number; h: number }> = {
-  small: { w: 108, h: 22 },
+  small: { w: 108, h: 24 },
   mid: { w: 190, h: 54 },
   big: { w: 310, h: 190 },
 };
@@ -65,9 +68,10 @@ export const dims = (size: VignetteSize, scale = 1): { w: number; h: number } =>
 
 /**
  * Forme d'un item au repos. full : vignette de taille de base × scale (scale = facteur d'écran × poids) ;
+ * title : taille du titre en px (titleSizeFor), absente hors allocateRest ;
  * mark : pastille-icône de côté MARK_SIZE × scale (scale = facteur d'écran), bornée à [MIN_MARK, MARK_SIZE].
  */
-export interface RestShape { scale: number; shape: 'full' | 'mark' }
+export interface RestShape { scale: number; shape: 'full' | 'mark'; title?: number }
 export const MARK_SIZE = 22;
 const MIN_MARK = 10;
 /** Hauteur minimale d'une vignette lisible (une ligne de texte) : en dessous, l'item devient pastille. */
@@ -86,41 +90,129 @@ export function restDims(rest?: RestShape): { w: number; h: number } {
 /** Part du cadre que les items au repos peuvent couvrir (écarts compris) : au-delà, la carte ne tiendrait plus. */
 const REST_AREA_BUDGET = 0.35;
 
+/** Titre au repos : taille du plus léger, du plus lourd, et plancher quand la fenêtre est petite (px). */
+export const TITLE_MIN = 13;
+export const TITLE_MAX = 26;
+const TITLE_FLOOR = 12;
+const TITLE_GROWTH = Math.log(TITLE_MAX / TITLE_MIN) / Math.log(SCALE_MAX);
+/** Interligne du titre au repos (ItemVignette, titleSize) et largeur moyenne d'un caractère, rapportés à sa taille. */
+export const TITLE_LINE = 1.15;
+const CHAR_WIDTH = 0.55;
+/** Bordures et marges intérieures d'une vignette au repos. */
+const PAD_X = 16;
+const PAD_Y = 6;
+
+/**
+ * Taille du titre d'un item de poids `weight` : TITLE_MIN (×1) à TITLE_MAX (×SCALE_MAX), continue. Le titre grandit moins
+ * vite que la vignette, donc un item important montre aussi plus de texte. Facteur d'écran < 1 : le titre réduit avec
+ * la vignette ; > 1 : il ne change pas, la place gagnée montre plus de caractères.
+ */
+export const titleSizeFor = (weight: number, g = 1): number =>
+  Math.max(TITLE_FLOOR, TITLE_MIN * (weight * Math.min(g, 1)) ** TITLE_GROWTH);
+
+/** Lignes de titre qui tiennent dans une vignette au format ligne : 1 à 3. */
+export const titleLinesFor = (height: number, titleSize: number): 1 | 2 | 3 =>
+  (Math.max(1, Math.min(3, Math.floor((height - PAD_Y) / (titleSize * TITLE_LINE)))) as 1 | 2 | 3);
+
+/** Caractères par ligne de titre, icône du type (à la taille du titre) et son écart déduits. */
+const charsPerLine = (width: number, titleSize: number) => Math.max(1, (width - PAD_X - titleSize - 6) / (titleSize * CHAR_WIDTH));
+
+/** Nombre approximatif de caractères du titre lisibles dans une vignette au repos. */
+export function readableChars(weight: number, g: number): number {
+  const { w, h } = dims('small', g * weight);
+  const size = titleSizeFor(weight, g);
+  return Math.floor(charsPerLine(w, size) * titleLinesFor(h, size));
+}
+
+/** Réduction maximale d'un titre qui ne tient pas : au-delà, sa taille ne dirait plus l'importance. */
+const TITLE_SHRINK = 0.8;
+/** Marges verticales d'une carte au repos (une ligne : PAD_Y). */
+const CARD_PAD_Y = 10;
+
+/**
+ * Titre d'une vignette au repos : à la taille de son importance s'il tient ; sinon la plus grande taille (jusqu'à
+ * TITLE_SHRINK) où il tient en entier, à défaut celle qui en montre le plus. Évite un titre coupé au-dessus d'un vide.
+ */
+export function fitTitle(width: number, height: number, titleSize: number, titleLength: number): { size: number; lines: 1 | 2 | 3 } {
+  const card = restFormatFor(height) === 'carte';
+  const at = (size: number) => {
+    const lines = titleLinesFor(card ? height - CARD_PAD_Y + PAD_Y : height, size);
+    const kept = (card ? Math.min(2, lines) : lines) as 1 | 2 | 3;
+    return { size, lines: kept, chars: charsPerLine(width, size) * kept };
+  };
+  let best = at(titleSize);
+  for (let ratio = 1; ratio >= TITLE_SHRINK - 1e-9 && best.chars < titleLength; ratio -= 0.05) {
+    const attempt = at(Math.max(Math.min(titleSize, TITLE_FLOOR), titleSize * ratio));
+    if (attempt.chars > best.chars) best = attempt;
+  }
+  return { size: best.size, lines: best.lines };
+}
+
+/**
+ * Ce qui tient sous le titre d'une carte au repos : infos (statut, dates…), puis 0 à 2 lignes entières d'extrait, puis
+ * tags et pastilles. Rien n'est affiché à moitié. Estimation sans lecture du DOM.
+ */
+export function cardRoom(width: number, height: number, titleSize: number, titleLength: number, hasMeta: boolean, hasText: boolean): { meta: boolean; textLines: 0 | 1 | 2; extras: boolean } {
+  const lines = Math.min(2, Math.ceil(titleLength / charsPerLine(width, titleSize)));
+  let room = height - CARD_PAD_Y - lines * titleSize * TITLE_LINE;
+  const meta = hasMeta && room >= 22;
+  if (meta) room -= 22;
+  const textLines = hasText ? Math.max(0, Math.min(2, Math.floor((room - 4) / 19.5))) as 0 | 1 | 2 : 0;
+  if (textLines) room -= 4 + textLines * 19.5;
+  return { meta, textLines, extras: room >= 26 };
+}
+
+/**
+ * Titre trop coupé pour dire quelque chose : l'item devient pastille. Si ce seuil laissait moins de MIN_FULL vignettes
+ * (espace dense dont tous les items se valent), il baisse d'un caractère à la fois, jusqu'à ne garder que la hauteur lisible.
+ */
+const READABLE_CHARS = 15;
+const MIN_FULL = 12;
+
 /** Forme d'un item de poids `weight` pour le facteur d'écran g : vignette si elle reste lisible, sinon pastille. */
-const shapeAt = (weight: number, g: number): RestShape =>
-  (VIGNETTE_SIZES.small.h * g * weight >= MIN_READABLE_H ? { scale: g * weight, shape: 'full' } : { scale: g, shape: 'mark' });
+const shapeAt = (weight: number, g: number, minChars: number): RestShape =>
+  (VIGNETTE_SIZES.small.h * g * weight >= MIN_READABLE_H && readableChars(weight, g) >= minChars
+    ? { scale: g * weight, shape: 'full', title: titleSizeFor(weight, g) }
+    : { scale: g, shape: 'mark' });
 
 /**
  * Répartition proportionnelle à la place réelle (décision Thomas 2026-11-20, « ajustement proportionnel à l'espace de
  * l'écran », hiérarchie conservée). weights : poids de chaque item (relativeWeights, ×1…×3).
  * Un seul facteur d'écran g (le plus grand de [G_MIN, G_MAX] pour lequel la surface tient dans REST_AREA_BUDGET du cadre)
  * multiplie toutes les vignettes : taille = base × g × poids, donc les rapports entre items ne changent jamais.
- * Un item dont la vignette serait illisible (hauteur < MIN_READABLE_H) devient pastille : comme le seuil dépend du poids,
- * c'est toujours le bas du classement qui y passe d'abord, les plus importants en dernier.
+ * Un item dont la vignette serait illisible (hauteur < MIN_READABLE_H, ou titre coupé sous READABLE_CHARS) devient
+ * pastille : le seuil ne dépend que du poids (jamais de la longueur du titre), c'est donc toujours le bas du classement
+ * qui y passe d'abord, les plus importants en dernier.
  * Écart connu : avec des centaines d'items, même en pastilles la carte peut déborder (centrée par fitMap).
  */
 export function allocateRest(weights: Map<string, number>, width: number, height: number): Map<string, RestShape> {
-  const shapesAt = (g: number) => new Map<string, RestShape>([...weights].map(([id, s]) => [id, shapeAt(s, g)]));
-  if (width <= 0 || height <= 0) return shapesAt(1);
+  const shapesAt = (g: number, minChars: number) => new Map<string, RestShape>([...weights].map(([id, s]) => [id, shapeAt(s, g, minChars)]));
+  if (width <= 0 || height <= 0) return shapesAt(1, 0);
   const budget = REST_AREA_BUDGET * width * height;
-  const areaAt = (g: number) => {
+  const areaOf = (shapes: Map<string, RestShape>) => {
     let total = 0;
-    for (const s of weights.values()) {
-      const { w, h } = restDims(shapeAt(s, g));
+    for (const shape of shapes.values()) {
+      const { w, h } = restDims(shape);
       total += (w + GAP) * (h + GAP);
     }
     return total;
   };
   // Plus grand facteur qui tient : descente géométrique (la surface n'est pas strictement monotone aux bascules en pastille)
-  for (let g = G_MAX; g >= G_MIN; g *= 0.97) {
-    if (areaAt(g) <= budget) return shapesAt(g);
+  const largest = (minChars: number) => {
+    for (let g = G_MAX; g >= G_MIN; g *= 0.97) {
+      const shapes = shapesAt(g, minChars);
+      if (areaOf(shapes) <= budget) return shapes;
+    }
+    return shapesAt(G_MIN, minChars);
+  };
+  const wanted = Math.min(MIN_FULL, weights.size);
+  let shapes = new Map<string, RestShape>();
+  for (let minChars = READABLE_CHARS; minChars >= 0; minChars--) {
+    shapes = largest(minChars);
+    if ([...shapes.values()].filter((s) => s.shape === 'full').length >= wanted) break;
   }
-  return shapesAt(G_MIN);
+  return shapes;
 }
-
-/** Lignes de titre d'une vignette au format ligne selon sa hauteur (lignes de 20 px, 4 px de marge) : 1 à 3. */
-export const titleLinesFor = (height: number): 1 | 2 | 3 =>
-  (Math.max(1, Math.min(3, Math.floor((height - 4) / 20))) as 1 | 2 | 3);
 
 /**
  * Format d'une vignette au repos : assez haute pour une carte (hauteur de la carte intermédiaire), elle montre statut,
@@ -128,23 +220,14 @@ export const titleLinesFor = (height: number): 1 | 2 | 3 =>
  */
 export const restFormatFor = (height: number): 'ligne' | 'carte' => (height >= VIGNETTE_SIZES.mid.h ? 'carte' : 'ligne');
 
-/** Nombre de traits de chaque élément (degré), sur les traits affichés. */
-export function degrees(edges: LoupeEdge[]): Map<string, number> {
-  const degree = new Map<string, number>();
-  for (const e of edges) {
-    degree.set(e.from, (degree.get(e.from) ?? 0) + 1);
-    degree.set(e.to, (degree.get(e.to) ?? 0) + 1);
-  }
-  return degree;
-}
-
 /**
- * Trait au repos (sans zoom) : plus épais et plus foncé quand il touche un élément très relié — de 1 à 3 px,
- * opacité 0,3 à 0,85 selon le plus grand degré de ses deux bouts rapporté au degré maximal de la carte.
+ * Trait au repos (sans zoom) : fin et pâle, un peu plus marqué seulement entre deux éléments importants — le plus léger
+ * des deux bouts décide (poids ×1…×3). Remplace l'épaisseur selon le degré, qui mettait les traits devant les titres
+ * (décision Thomas 2026-12-20).
  */
-export function edgeStrength(degreeFrom: number, degreeTo: number, maxDegree: number): { width: number; opacity: number } {
-  const t = maxDegree > 1 ? Math.max(0, Math.min(1, (Math.max(degreeFrom, degreeTo) - 1) / (maxDegree - 1))) : 0;
-  return { width: 1 + 2 * t, opacity: 0.3 + 0.55 * t };
+export function restEdge(weightFrom: number, weightTo: number): { width: number; opacity: number } {
+  const t = Math.max(0, Math.min(1, (Math.min(weightFrom, weightTo) - 1) / (SCALE_MAX - 1)));
+  return { width: 1 + t, opacity: 0.18 + 0.37 * t };
 }
 
 /** Niveau de détail du contenu d'une vignette (grille : loupe-vignette.ts). Plus de taille réservée aux images depuis
@@ -357,7 +440,7 @@ function separate(p: Placed, q: Placed, moveQ: number, yBias = 1): boolean {
 export function settlePositions(positions: Map<string, Point>, k: number, rest?: Map<string, RestShape>, yBias = 1): Map<string, Point> {
   const placed: Placed[] = [...positions].map(([id, p]) => ({ id, cx: p.x * k, cy: p.y * k, size: 'small', ...placedBox('small', rest?.get(id)), fixed: false }));
   // Portée du balayage : la plus large vignette possible, pour ne manquer aucun recouvrement
-  const reach = VIGNETTE_SIZES.small.w * SCALE_MAX + GAP;
+  const reach = Math.max(0, ...placed.map((p) => p.w)) + GAP;
   const rounds = Math.min(SETTLE_ROUNDS, Math.ceil(SETTLE_BUDGET / Math.max(placed.length, 1)));
   for (let round = 0; round < rounds; round++) {
     let moved = false;
