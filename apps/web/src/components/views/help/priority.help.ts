@@ -20,8 +20,8 @@ const elements: HelpElements = {
   },
   'colonnes-vides': {
     title: 'Colonnes vides',
-    short: 'Retirer de l\'affichage les colonnes sans aucun élément (rien n\'est supprimé). Choix retenu pour cette vue dans ce navigateur.',
-    text: 'Désactivez l\'interrupteur « Colonnes vides » pour ne garder que les niveaux de priorité qui ont au moins un élément affiché : le tableau tient alors dans moins de place. Rien n\'est supprimé ni modifié. Pendant que vous glissez une carte, toutes les colonnes réapparaissent pour que vous puissiez la déposer dans une colonne vide. Le choix est retenu pour cette vue dans ce navigateur.',
+    short: 'Afficher aussi les colonnes sans aucun élément, masquées par défaut (rien n\'est supprimé). Choix retenu pour cette vue dans ce navigateur.',
+    text: 'Par défaut, la vue ne montre que les niveaux de priorité qui ont au moins un élément affiché : le tableau tient dans moins de place. Activez l\'interrupteur « Colonnes vides » pour afficher aussi les autres. Rien n\'est supprimé ni modifié. Pendant que vous glissez une carte, toutes les colonnes réapparaissent pour que vous puissiez la déposer dans une colonne vide. Le choix est retenu pour cette vue dans ce navigateur.',
     side: 'bottom',
   },
 };

@@ -1,10 +1,12 @@
-/* Tests des règles communes des vues en colonnes (kanbanBoard.tsx) : colonnes vides masquées, et du cadre des vignettes
+/* Tests des règles communes des vues en colonnes (kanbanBoard.tsx) : colonnes vides masquées (par défaut), et du cadre des vignettes
  * (lib/cardFrame.ts, partagé avec la Loupe)
  * (contour = priorité, fond = statut), cohérence des teintes avec la palette des référentiels. */
-import { describe, expect, it } from 'vitest';
+import { afterEach, describe, expect, it, vi } from 'vitest';
+import { createElement } from 'react';
+import { renderToString } from 'react-dom/server';
 import { BADGE_COLOR_OPTIONS, BORDER_COLOR_OPTIONS, DEFAULT_REFERENTIELS } from '@spok/shared';
 import { PRIORITIES } from '../../constants/ui';
-import { visibleColumns } from './kanbanBoard';
+import { useHideEmptyColumns, visibleColumns } from './kanbanBoard';
 import { STATUS_TINTS, cardFrameClass, statusColorOf, statusTint } from '../../lib/cardFrame';
 
 describe('visibleColumns', () => {
@@ -14,6 +16,19 @@ describe('visibleColumns', () => {
   it('retire les colonnes vides', () => expect(visibleColumns(cols, count, true)).toEqual(['a', 'c']));
   it('montre tout pendant un glisser-déposer', () => expect(visibleColumns(cols, count, true, true)).toEqual(cols));
   it('garde une colonne imposée', () => expect(visibleColumns(cols, count, true, false, (c) => c === 'b')).toEqual(cols));
+});
+
+describe('useHideEmptyColumns', () => {
+  afterEach(() => vi.unstubAllGlobals());
+  const initial = (stored: string | null) => {
+    vi.stubGlobal('localStorage', { getItem: () => stored });
+    let hide: boolean | undefined;
+    renderToString(createElement(() => { [hide] = useHideEmptyColumns('kanban'); return null; }));
+    return hide;
+  };
+  it('masque par défaut', () => expect(initial(null)).toBe(true));
+  it('respecte le choix « afficher »', () => expect(initial('0')).toBe(false));
+  it('respecte le choix « masquer »', () => expect(initial('1')).toBe(true));
 });
 
 describe('cadre des cartes', () => {

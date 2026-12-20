@@ -4,7 +4,8 @@
  *   Le tableau qui les contient est borné en hauteur (flex-1 min-h-0) et porte overflow-x-auto : la barre horizontale
  *   reste en bas de la vue, chaque colonne défile verticalement. Ne pas remettre de flex-1 min-w-[180px] par vue.
  * - useHideEmptyColumns(view) + HideEmptyColumnsToggle : interrupteur « Colonnes vides » (ViewToggle, activé =
- *   affichées ; l'état mémorisé reste « masquer »), retenu par vue dans ce navigateur. visibleColumns() : une colonne est masquée si elle est vide dans toutes les sections (espaces portails) ;
+ *   affichées ; l'état mémorisé reste « masquer »), retenu par vue dans ce navigateur. Masquées par défaut (demande
+ *   Thomas 2026-12-20) : seul un choix explicite « afficher » ('0') les montre. visibleColumns() : une colonne est masquée si elle est vide dans toutes les sections (espaces portails) ;
  *   pendant un glisser-déposer toutes réapparaissent (on doit pouvoir déposer dans une colonne vide).
  *   La case est posée par chaque vue dans un conteneur data-help-zone littéral (help/coverage.test.ts).
  * - kanbanCollision : colonne visée = celle SOUS LE POINTEUR (pointerWithin) ; pointeur entre deux colonnes → celle que
@@ -34,10 +35,10 @@ export type KanbanLikeView = 'kanban' | 'types' | 'members' | 'priority' | 'tags
 
 const storageKey = (view: KanbanLikeView) => `spok:hide-empty-columns:${view}`;
 
-/** Case « Masquer les colonnes vides » retenue par vue (localStorage). */
+/** Case « Masquer les colonnes vides » retenue par vue (localStorage) ; masquées tant que rien n'a été choisi. */
 export function useHideEmptyColumns(view: KanbanLikeView): [boolean, (value: boolean) => void] {
   const [hide, setHide] = useState(() => {
-    try { return localStorage.getItem(storageKey(view)) === '1'; } catch { return false; }
+    try { return localStorage.getItem(storageKey(view)) !== '0'; } catch { return true; }
   });
   const update = useCallback((value: boolean) => {
     setHide(value);
