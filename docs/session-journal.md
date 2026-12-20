@@ -8,6 +8,13 @@
 
 ## EN COURS
 
+- 2026-12-20 — MEP : 3 lots (carte mentale : étiquettes allégées, icône Fichiers, menu ⋮ flottant ; nouveautés : 124 annonces de détail retirées, règles d'aide allégées ; images et fichiers : une seule entrée, plusieurs à la fois, images reconnues). Pas d'annonce, pas de schéma.
+- 2026-12-20 — « Images et fichiers » (fiche et vue Documents) : envoi groupé, images reconnues ; spec cmw89jpr60004pz2gmgdiwkeh en to_validate : inscrit PRÊT POUR MEP, NON COMMITÉ, non vu à l'écran.
+
+- 2026-12-20 — Annonces et nouvelles aides seulement pour une fonction nouvelle (décision Thomas) : 124 annonces retirées, skills et CLAUDE.md corrigés, inscrit PRÊT POUR MEP, NON COMMITÉ.
+
+- 2026-12-20 — Carte mentale : étiquettes sans date, extension ni P1, menu ⋮ flottant ; spec c728e4948cf4519a84860e6a2 en to_validate : inscrit PRÊT POUR MEP, NON COMMITÉ, non vu à l'écran.
+
 - 2026-12-20 — MEP : 3 lots (« Toutes les vues » : rangement par usage, vues principales sur fond gris, « Process et schémas » ; Loupe : titres à la taille de l'importance, pastilles, traits pâles ; nouvelle vue « Contenus »). Annonce view-contents datée 2026-12-20. Pas de schéma.
 - 2026-12-20 — Nouvelle vue « Contenus » (ContentsView) : inscrit PRÊT POUR MEP, NON COMMITÉ, non vu à l'écran.
 

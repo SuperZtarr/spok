@@ -1,6 +1,6 @@
 /*
- * Zone de dépôt d'une image (clic, glisser, Ctrl+V) avec aperçu — modale d'item, avatar et couverture
- * d'espace / de communauté.
+ * Zone de dépôt d'une image (clic, glisser, Ctrl+V) avec aperçu — avatar et couverture d'espace / de communauté
+ * (la fiche d'un élément utilise FileUploadZone, plusieurs fichiers à la fois).
  * L'image est réduite dans le navigateur (lib/imageResize, 1920 px) avant validation, pour qu'une photo
  * de plus de 5 Mo passe. Règles (formats, 5 Mo) : lib/uploadRules — ne pas les redéfinir ici.
  */

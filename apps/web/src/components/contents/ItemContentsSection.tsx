@@ -4,7 +4,7 @@
  * Fichiers, Liens, Schémas (ITEM_CONTENT_KINDS / sortItemContents de @spok/shared) ; ordre réglable à l'intérieur d'une
  * sorte (Monter / Descendre).
  * Deux composants :
- * - ItemContentsSection (fiche, mode Modifier) : bouton « + Ajouter » (Fichier, Image, Lien, Schéma), renommer,
+ * - ItemContentsSection (fiche, mode Modifier) : bouton « + Ajouter » (Images et fichiers, Lien, Schéma…), renommer,
  *   supprimer (confirmation), réordonner ; schéma modifié dans draw.io (xml enregistré 2 s après la dernière retouche,
  *   aperçu PNG envoyé à « Enregistrer et fermer » de draw.io). Sans droit (lecteur, copie de séance verrouillée) :
  *   affichage seul. Chaque écriture part tout de suite (pas besoin d'« Enregistrer »).
@@ -30,6 +30,8 @@
  * Aperçu des liens (2026-11-25) : image du site (previewUrl, rangée par l'API) en haut de la vignette d'un lien ; bouton
  * « Actualiser l'aperçu » (↻) au pied ; fiche relue 6 s après l'ajout d'un lien (aperçu cherché en tâche de fond).
  * « Déplacer vers… » (2026-11-21) : bouton → au pied de chaque vignette, MoveToItemDialog (choix de l'élément cible).
+ * « Images et fichiers » (Thomas 2026-12-20) : une seule entrée, plusieurs fichiers à la fois, images reconnues — envoi par
+ * useBulkUpload (mécanisme des vues Images et Documents) avec itemId ; progression et refus par BulkUploadStatus.
  * Image agrandie (Lightbox) : Escape la ferme sans fermer la fiche dessous (useEscapeLayer, 2026-12-17).
  */
 import { useEffect, useRef, useState } from 'react';
@@ -40,6 +42,7 @@ import { ITEM_CONTENT_KINDS, ITEM_CONTENT_KIND_DEFS, CONTACT_CONTENT_KINDS, CONT
 import { ITEM_CONTENT_ICONS } from '../../constants/itemContentIcons';
 import { getFileIcon } from '../../constants/ui';
 import { useItemContents } from '../../hooks/useItemContents';
+import { useBulkUpload } from '../../hooks/useBulkUpload';
 import { useItemSecretList } from '../../hooks/useItemSecrets';
 import { ItemSecretsSection } from './ItemSecretsSection';
 import { MoveToItemDialog } from './MoveToItemDialog';
@@ -47,8 +50,8 @@ import { isSafeUrl, safeHref } from '../../lib/sanitizeHtml';
 import { HelpHint } from '../../help/HelpHint';
 import { FieldHelp } from '../../help/FieldHelp';
 import { pageHint } from '../../help/pageHint';
-import { ImageUploadZone } from '../ui/ImageUploadZone';
 import { FileUploadZone } from '../ui/FileUploadZone';
+import { BulkUploadStatus } from '../ui/BulkUploadButton';
 import { DrawioEditor } from '../ui/DrawioEditor';
 import { Input } from '../ui/Input';
 import { Button } from '../ui/Button';
@@ -62,9 +65,10 @@ export const KIND_LABELS = Object.fromEntries([
 ]) as Record<ItemContentSection, string>;
 const ADD_LABELS = Object.fromEntries([
   ...ITEM_CONTENT_KIND_DEFS.map((d) => [d.id, d.singular]), ['SECRET', 'Donnée sécurisée'],
+  ['FILE', `${KIND_LABELS.IMAGE} et ${KIND_LABELS.FILE.toLowerCase()}`],
 ]) as Record<ItemContentSection, string>;
-/** Ordre du menu « + Ajouter » (décision Thomas) — l'affichage, lui, suit ITEM_CONTENT_SECTIONS */
-const ADD_ORDER: ItemContentSection[] = ['FILE', 'IMAGE', 'LINK', 'PHONE', 'EMAIL', 'ADDRESS', 'DIAGRAM', 'SECRET'];
+/** Ordre du menu « + Ajouter » (décision Thomas) — l'affichage, lui, suit ITEM_CONTENT_SECTIONS. Pas d'entrée IMAGE : FILE reconnaît les images */
+const ADD_ORDER: ItemContentSection[] = ['FILE', 'LINK', 'PHONE', 'EMAIL', 'ADDRESS', 'DIAGRAM', 'SECRET'];
 const KIND_ICONS = ITEM_CONTENT_ICONS;
 const isContact = (k: string): k is ContactContentKind => (CONTACT_CONTENT_KINDS as readonly string[]).includes(k);
 
@@ -105,6 +109,8 @@ interface SectionProps {
 
 export function ItemContentsSection({ spaceId, itemId, contents, canEdit, onTitleHint }: SectionProps) {
   const api = useItemContents(spaceId, itemId);
+  const bulk = useBulkUpload(spaceId, 'document', itemId);
+  const { dismissResult } = bulk;
   const { data: secrets = [] } = useItemSecretList(spaceId, itemId);
   const [menuOpen, setMenuOpen] = useState(false);
   const [adding, setAdding] = useState<ItemContentSection | null>(null);
@@ -118,7 +124,7 @@ export function ItemContentsSection({ spaceId, itemId, contents, canEdit, onTitl
   const error = [api.add, api.upload, api.update, api.remove, api.reorder].find((m) => m.isError)?.error as Error | undefined;
 
   // Changement d'élément dans la même fiche : formulaires d'ajout refermés
-  useEffect(() => { setAdding(null); setMenuOpen(false); setToRemove(null); setEditingContactId(null); }, [itemId]);
+  useEffect(() => { setAdding(null); setMenuOpen(false); setToRemove(null); setEditingContactId(null); dismissResult(); }, [itemId, dismissResult]);
 
   const choose = (kind: ItemContentSection) => {
     setMenuOpen(false);
@@ -126,9 +132,11 @@ export function ItemContentsSection({ spaceId, itemId, contents, canEdit, onTitl
     setAdding(kind);
   };
 
-  const uploadFile = (kind: 'image' | 'file', file: File) => {
-    onTitleHint?.(fileNameToTitle(file.name));
-    api.upload.mutate({ kind, file }, { onSuccess: () => setAdding(null) });
+  // Zone refermée si tout est passé ; sinon elle reste ouverte au-dessus de la liste des refus
+  const uploadFiles = async (files: File[]) => {
+    onTitleHint?.(fileNameToTitle(files[0].name));
+    const res = await bulk.start(files);
+    if (res && res.failures.length === 0) { dismissResult(); setAdding((a) => (a === 'FILE' ? null : a)); }
   };
 
   const move = (list: ItemContent[], index: number, delta: number) => {
@@ -173,16 +181,12 @@ export function ItemContentsSection({ spaceId, itemId, contents, canEdit, onTitl
       {canEdit && !itemId && <FieldHelp page="item-contents" field="unsaved" />}
       {writable && groups.length === 0 && secrets.length === 0 && !adding && <FieldHelp page="item-contents" field="empty" />}
 
-      {adding === 'IMAGE' && (
-        <AddSlot onCancel={() => setAdding(null)}>
-          <ImageUploadZone onUpload={(file) => uploadFile('image', file)} isUploading={api.upload.isPending} />
-        </AddSlot>
-      )}
       {adding === 'FILE' && (
         <AddSlot onCancel={() => setAdding(null)}>
-          <FileUploadZone onUpload={(file) => uploadFile('file', file)} isUploading={api.upload.isPending} />
+          <FileUploadZone onUpload={(files) => { void uploadFiles(files); }} isUploading={bulk.running} />
         </AddSlot>
       )}
+      <BulkUploadStatus bulk={bulk} />
       {adding === 'LINK' && (
         <LinkForm pending={api.add.isPending} onCancel={() => setAdding(null)}
           onSubmit={(url, name) => {

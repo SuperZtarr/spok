@@ -14,7 +14,8 @@ const api = vi.hoisted(() => ({
   remove: vi.fn(),
   reorder: vi.fn(),
 }))
-vi.mock('../../lib/api', () => ({ itemContentsApi: api, itemSecretsApi: { list: vi.fn().mockResolvedValue([]) } }))
+const items = vi.hoisted(() => ({ create: vi.fn(), delete: vi.fn() }))
+vi.mock('../../lib/api', () => ({ itemContentsApi: api, itemsApi: items, itemSecretsApi: { list: vi.fn().mockResolvedValue([]) } }))
 
 import { ItemContentsSection, ItemContentsRead, groupContents, formatSize } from './ItemContentsSection'
 
@@ -51,17 +52,41 @@ describe('ItemContentsSection', () => {
     expect(titles).toEqual(['Images', 'Fichiers', 'Liens'])
   })
 
-  it('menu « + Ajouter » : Fichier, Image, Lien, Schéma ; un lien s\'ajoute', async () => {
+  it('menu « + Ajouter » : Images et fichiers, Lien, Schéma… ; un lien s\'ajoute', async () => {
     api.add.mockResolvedValue(c('l9', 'LINK', 0))
     const onTitleHint = vi.fn()
     renderZone({ onTitleHint })
     fireEvent.click(screen.getByRole('button', { name: /Ajouter/ }))
-    expect(screen.getAllByRole('menuitem').map((m) => m.textContent?.trim())).toEqual(['Fichier', 'Image', 'Lien', 'Téléphone', 'E-mail', 'Adresse', 'Schéma', 'Donnée sécurisée'])
+    expect(screen.getAllByRole('menuitem').map((m) => m.textContent?.trim())).toEqual(['Images et fichiers', 'Lien', 'Téléphone', 'E-mail', 'Adresse', 'Schéma', 'Donnée sécurisée'])
     fireEvent.click(screen.getByRole('menuitem', { name: /Lien/ }))
     fireEvent.change(screen.getByLabelText('Adresse du lien'), { target: { value: 'https://exemple.fr/page' } })
     fireEvent.click(screen.getByRole('button', { name: 'Ajouter le lien' }))
     await waitFor(() => expect(api.add).toHaveBeenCalledWith('s1', 'i1', { kind: 'LINK', url: 'https://exemple.fr/page', name: null }))
     expect(onTitleHint).toHaveBeenCalled()
+  })
+
+  it('images et fichiers : plusieurs à la fois dans le même élément, images reconnues, zone refermée', async () => {
+    api.upload.mockResolvedValue({ id: 'n' })
+    renderZone()
+    fireEvent.click(screen.getByRole('button', { name: /Ajouter/ }))
+    fireEvent.click(screen.getByRole('menuitem', { name: 'Images et fichiers' }))
+    const photo = new File(['x'], 'photo.png', { type: 'image/png' })
+    const pdf = new File(['x'], 'devis.pdf', { type: 'application/pdf' })
+    fireEvent.change(screen.getByLabelText('Images et fichiers à joindre'), { target: { files: [photo, pdf] } })
+    await waitFor(() => expect(screen.queryByLabelText('Images et fichiers à joindre')).toBeNull())
+    expect(api.upload.mock.calls.map((a) => [a[1], a[2], (a[3] as File).name])).toEqual([['i1', 'image', 'photo.png'], ['i1', 'file', 'devis.pdf']])
+  })
+
+  it('un envoi en échec : raison affichée, zone gardée, élément jamais supprimé', async () => {
+    api.upload.mockRejectedValue(new Error('Un élément porte au plus 30 contenus'))
+    renderZone()
+    fireEvent.click(screen.getByRole('button', { name: /Ajouter/ }))
+    fireEvent.click(screen.getByRole('menuitem', { name: 'Images et fichiers' }))
+    fireEvent.change(screen.getByLabelText('Images et fichiers à joindre'), { target: { files: [new File(['x'], 'a.pdf', { type: 'application/pdf' })] } })
+    expect(await screen.findByText(/au plus 30 contenus/)).toBeTruthy()
+    expect(screen.getByLabelText('Images et fichiers à joindre')).toBeTruthy()
+    expect(items.create).not.toHaveBeenCalled()
+    expect(items.delete).not.toHaveBeenCalled()
   })
 
   it('Schéma : créé vide tout de suite', async () => {

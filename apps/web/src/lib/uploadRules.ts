@@ -1,7 +1,7 @@
 /*
  * Règles d'envoi de fichiers côté web — adaptateur File de la source unique @spok/shared (uploadRules),
  * partagée avec l'API : ne jamais redéfinir les formats/tailles ici.
- * Utilisé par ImageUploadZone, FileUploadZone et l'import en masse.
+ * Utilisé par ImageUploadZone et lib/bulkUpload (vues Images / Documents, fiche).
  * validateUploadFile renvoie le message d'erreur à afficher, ou null si le fichier est acceptable.
  */
 import { validateUpload, type UploadKind } from '@spok/shared';

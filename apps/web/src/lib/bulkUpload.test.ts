@@ -80,6 +80,16 @@ describe('runBulkUpload', () => {
     expect(peak).toBe(3);
   });
 
+  it('documents : une image est reconnue et envoyée comme image, un GIF trop lourd reste un fichier intact', async () => {
+    const sent: string[] = [];
+    const deps = makeDeps({ upload: async (_id, file, kind) => { sent.push(`${kind}:${file.name}`); } });
+    const res = await runBulkUpload([
+      fakeFile('photo.png'), fakeFile('devis.pdf', 'application/pdf'), fakeFile('anim.gif', 'image/gif', 6 * 1024 * 1024),
+    ], 'document', deps, { concurrency: 1 });
+    expect(sent).toEqual(['image:photo.png', 'document:devis.pdf', 'document:anim.gif']);
+    expect(res).toEqual({ succeeded: 3, images: 1, failures: [] });
+  });
+
   it('accepte les documents et bloque les extensions interdites', async () => {
     const deps = makeDeps();
     const res = await runBulkUpload(

@@ -4,7 +4,9 @@
  * - BulkUploadButton : bouton de la barre de vue (#view-header), sélection de fichiers multiple.
  * - BulkUploadDropZone : enveloppe le contenu de la vue, accepte le glisser-déposer de fichiers depuis
  *   l'explorateur (ignore les glisser internes dnd-kit : seuls les DataTransfer de type 'Files' comptent).
- * - BulkUploadStatus : bandeau de progression « 12/40 », puis bilan avec la liste des fichiers refusés.
+ * - BulkUploadStatus : bandeau de progression « 12/40 », puis bilan avec la liste des fichiers refusés ; aussi utilisé par
+ *   la fiche (ItemContentsSection). imagesElsewhere (vue Documents) : le bilan dit combien de fichiers, reconnus comme
+ *   images, sont dans la vue Images (Thomas 2026-12-20).
  * Usage : `const bulk = useBulkUpload(spaceId, 'image')` dans la vue, puis passer `bulk` aux trois.
  * Ne s'affiche que si l'utilisateur peut éditer (la condition reste dans la vue, comme NewItemButton).
  * Aide : infobulle HelpHint dont le texte vient de la fiche de la vue (images/documents.help.ts → hints.bulkUpload),
@@ -103,7 +105,7 @@ export function BulkUploadDropZone({ bulk, kind, enabled, children }: {
   );
 }
 
-export function BulkUploadStatus({ bulk }: { bulk: BulkUpload }) {
+export function BulkUploadStatus({ bulk, imagesElsewhere = false }: { bulk: BulkUpload; imagesElsewhere?: boolean }) {
   if (bulk.progress) {
     const { done, total } = bulk.progress;
     return (
@@ -117,7 +119,7 @@ export function BulkUploadStatus({ bulk }: { bulk: BulkUpload }) {
     );
   }
   if (!bulk.result) return null;
-  const { succeeded, failures } = bulk.result;
+  const { succeeded, images, failures } = bulk.result;
   return (
     <div className="px-3 py-1.5 border-b border-border bg-muted/40 text-xs flex-shrink-0">
       <div className="flex items-center gap-2">
@@ -126,6 +128,7 @@ export function BulkUploadStatus({ bulk }: { bulk: BulkUpload }) {
           : <AlertTriangle className="w-3.5 h-3.5 text-amber-600" />}
         <span>
           {succeeded} fichier{succeeded > 1 ? 's' : ''} importé{succeeded > 1 ? 's' : ''}
+          {imagesElsewhere && images > 0 && `, dont ${images} image${images > 1 ? 's' : ''} à voir dans la vue Images`}
           {failures.length > 0 && `, ${failures.length} refusé${failures.length > 1 ? 's' : ''}`}
         </span>
         <HelpHint text={SPACE_TOOLBAR_HINTS.dismissImport} className="ml-auto inline-flex">

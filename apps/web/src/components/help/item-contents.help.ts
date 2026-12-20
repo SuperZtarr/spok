@@ -21,7 +21,7 @@ const elements: HelpElements = {
   ajouter: {
     title: 'Ajouter un contenu',
     short: 'Joindre un fichier, une image, un lien ou un schéma.',
-    text: '« + Ajouter » joint à l\'élément un fichier, une image (déposée, choisie ou collée), un lien ou un schéma dessiné dans SPOK. Quel que soit le type de l\'élément, vous pouvez en ajouter plusieurs de chaque sorte. L\'ajout est enregistré tout de suite.',
+    text: '« + Ajouter » joint à l\'élément des images et des fichiers (déposés, choisis ou collés, plusieurs à la fois), un lien ou un schéma dessiné dans SPOK. Quel que soit le type de l\'élément, vous pouvez en ajouter plusieurs de chaque sorte. L\'ajout est enregistré tout de suite.',
     side: 'left',
   },
   contenus: {
@@ -55,8 +55,7 @@ export const help: HelpEntry = {
   hints: {
     ...derived.hints,
     add: 'Choisir la sorte de contenu à joindre : fichier, image, lien ou schéma.',
-    addFILE: `Joint un fichier (PDF, bureautique…, ${DOCUMENT_MAX_MB} Mo au plus ; exécutables refusés). Il est enregistré dès l'envoi.`,
-    addIMAGE: 'Joint une image (déposée, choisie ou collée avec Ctrl+V), réduite si besoin. Elle est enregistrée dès l\'envoi.',
+    addFILE: `Joint des images et des fichiers, plusieurs à la fois (${DOCUMENT_MAX_MB} Mo au plus chacun ; exécutables refusés). Une image est reconnue et réduite si besoin. Tout est enregistré dès l'envoi.`,
     addLINK: 'Joint une adresse web, avec un nom facultatif.',
     addPHONE: 'Ajoute un numéro de téléphone (chiffres, espaces, + . - ( )), avec un libellé facultatif. Cliquable pour appeler.',
     addEMAIL: 'Ajoute une adresse e-mail, avec un libellé facultatif. Cliquable pour écrire.',

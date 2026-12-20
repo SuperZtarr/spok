@@ -12,7 +12,7 @@ const elements: HelpElements = {
   bulkUpload: {
     title: 'Importer des fichiers',
     short: 'Importer des documents : choisissez plusieurs fichiers, chacun devient un élément qui porte ce fichier (ou glissez-les dans la vue)',
-    text: 'Ajoutez plusieurs fichiers d\'un coup — ou déposez-les directement sur la vue. Chaque fichier crée un nouvel élément, titré du nom du fichier, qui le porte comme contenu. Rien d\'autre n\'est modifié.',
+    text: 'Ajoutez plusieurs fichiers d\'un coup — ou déposez-les directement sur la vue. Chaque fichier crée un nouvel élément, titré du nom du fichier, qui le porte comme contenu ; une image est rangée comme image, dans la vue Images. Rien d\'autre n\'est modifié.',
     target: '[data-tour="bulk-upload"]',
     noZone: true,
     side: 'bottom',

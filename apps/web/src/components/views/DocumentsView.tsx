@@ -163,7 +163,7 @@ export function DocumentsView({ items, onEdit, onDelete, onUpdateStatus, onAddCh
     return (
       <div className="flex flex-col h-full overflow-hidden">
         {header}
-        <BulkUploadStatus bulk={bulk} />
+        <BulkUploadStatus bulk={bulk} imagesElsewhere />
         <BulkUploadDropZone bulk={bulk} kind="document" enabled={canBulkUpload}>
         <EmptyHelp mode="documents" title="Aucun document" icon={FileText}>
           {canBulkUpload && <p className="text-sm text-muted-foreground">Glissez des fichiers ici pour les importer.</p>}
@@ -176,7 +176,7 @@ export function DocumentsView({ items, onEdit, onDelete, onUpdateStatus, onAddCh
   return (
     <div className="flex flex-col h-full overflow-hidden">
       {header}
-      <BulkUploadStatus bulk={bulk} />
+      <BulkUploadStatus bulk={bulk} imagesElsewhere />
     <BulkUploadDropZone bulk={bulk} kind="document" enabled={canBulkUpload}>
     <DndContext sensors={dndSensors} collisionDetection={pointerWithin} onDragEnd={handleDragEnd}>
     <div className="flex-1 overflow-auto p-4 space-y-4">

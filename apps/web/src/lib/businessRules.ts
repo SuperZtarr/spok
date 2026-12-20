@@ -172,7 +172,7 @@ export const ITEM_BUSINESS_RULES: ItemBusinessRule[] = [
     category: 'type',
     appliesToValues: [],
     trigger: "Fiche d'un élément (Modifier ou Lire), quel que soit son type sauf Article",
-    effect: "Une zone « Contenus » sous la description (et sous le bloc Question) remplace les blocs média propres aux types Lien, Diagramme, Image et Document : « + Ajouter » joint un fichier, une image, un lien ou un schéma, plusieurs de chaque sorte, enregistrés tout de suite (hors « Enregistrer »). Masquée sur un Article (ses blocs l'affichent autrement) ; affichage seul pour un lecteur ou une copie de séance verrouillée ; un élément pas encore enregistré ne reçoit pas de contenu. En mode Lire, les contenus remplacent le média unique et s'affichent en grand après la description (contenus multiples, lot 2, décision Thomas 2026-11-08)",
+    effect: "Une zone « Contenus » sous la description (et sous le bloc Question) remplace les blocs média propres aux types Lien, Diagramme, Image et Document : « + Ajouter » joint des images et des fichiers (une seule entrée, plusieurs à la fois, Thomas 2026-12-20), un lien ou un schéma, plusieurs de chaque sorte, enregistrés tout de suite (hors « Enregistrer »). JPEG, PNG, WebP et GIF deviennent des images (réduites), le reste des fichiers ; une image refusée comme image (GIF de plus de 5 Mo) reste un fichier. Masquée sur un Article (ses blocs l'affichent autrement) ; affichage seul pour un lecteur ou une copie de séance verrouillée ; un élément pas encore enregistré ne reçoit pas de contenu. En mode Lire, les contenus remplacent le média unique et s'affichent en grand après la description (contenus multiples, lot 2, décision Thomas 2026-11-08)",
     location: 'apps/web/src/components/contents/ItemContentsSection.tsx, apps/web/src/components/ItemEditModal.tsx (mediaSection), apps/web/src/components/ItemReadView.tsx',
   },
   {
@@ -912,7 +912,7 @@ export const PAGE_BUSINESS_RULES: PageBusinessRule[] = [
     id: 'bulk-upload-images-documents',
     page: 'Vues Images et Documents (import en masse)',
     trigger: "Import de plusieurs fichiers (bouton « Importer des … » ou glisser-déposer sur la vue)",
-    effect: "Un élément de type « Élément » par fichier, qui porte ce fichier comme contenu Image (vue Images) ou Fichier (vue Documents), créé à la racine de l'espace, titré du nom de fichier sans extension (depuis le lot 3a des contenus multiples, 2026-11-08 ; avant : un item Image ou Document). Fichiers refusés avant envoi (format, extension interdite, taille) listés avec leur raison ; si l'envoi échoue après création, l'item est supprimé. Réservé aux membres pouvant éditer",
+    effect: "Un élément de type « Élément » par fichier, qui porte ce fichier comme contenu, créé à la racine de l'espace, titré du nom de fichier sans extension (depuis le lot 3a des contenus multiples, 2026-11-08 ; avant : un item Image ou Document). Vue Images : images seulement. Vue Documents : tout fichier, les images reconnues devenant des contenus Image, visibles dans la vue Images, ce que dit le bilan (Thomas 2026-12-20). Fichiers refusés avant envoi (format, extension interdite, taille) listés avec leur raison ; si l'envoi échoue après création, l'item est supprimé. Réservé aux membres pouvant éditer",
     location: 'apps/web/src/lib/bulkUpload.ts, apps/web/src/hooks/useBulkUpload.ts (itemContentsApi.upload)',
   },
   {
