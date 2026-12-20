@@ -44,6 +44,17 @@ describe('ContentsView', () => {
     expect(hrefs).toEqual(['https://exemple.fr', 'tel:0102030405']);
   });
 
+  it('adresse relative ou mal formée : la vue s\'affiche quand même (revue sécu 2026-12-20)', () => {
+    const broken = [{ id: 'i2', title: 'Piège', type: 'TASK', contents: [
+      content('b1', 'LINK', { url: '/interne', name: 'Relatif' }),
+      content('b2', 'LINK', { url: 'https://', name: 'Vide' }),
+      content('b3', 'LINK', { url: 'http://[', name: 'Cassé' }),
+    ] }] as unknown as Item[];
+    render(<MemoryRouter><ContentsView items={[...items, ...broken]} /></MemoryRouter>);
+    expect(screen.getByText('Plan')).toBeTruthy();
+    expect(screen.getByText('Relatif')).toBeTruthy();
+  });
+
   it('chaque sorte du registre a son rappel d\'action', () => {
     for (const d of ITEM_CONTENT_KIND_DEFS) expect(help.hints?.[`open-${d.id}`], d.id).toBeTruthy();
   });

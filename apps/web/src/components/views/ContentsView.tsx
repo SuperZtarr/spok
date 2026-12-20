@@ -19,6 +19,7 @@ import { getFileIcon } from '../../constants/ui';
 import { safeHref } from '../../lib/sanitizeHtml';
 import { useUrlMeta } from '../../hooks/useUrlMeta';
 import { allContentEntries, fileExtension, type AnyContentEntry } from '../../lib/itemContentEntries';
+import { hostOf } from '../../lib/itemFace';
 import { buildItemMenuGroups, canSplitItem, hasChildItems, type ItemMenuCallbacks } from '../../lib/itemMenuGroups';
 import { EmptyHelp } from '../../help/EmptyHelp';
 import { HelpHint } from '../../help/HelpHint';
@@ -60,7 +61,7 @@ function TileVisual({ entry }: { entry: AnyContentEntry }) {
   const ext = content.kind === 'FILE' ? fileExtension({ name: entry.name, url: content.url ?? '' }) : '';
   const Icon = ext ? getFileIcon(`fichier.${ext.toLowerCase()}`) : ITEM_CONTENT_ICONS[content.kind];
   const favicon = content.kind === 'LINK' && !failed ? safeHref(meta?.favicon) : null;
-  const caption = content.kind === 'LINK' && href ? new URL(href).hostname.replace(/^www\./, '') : ext;
+  const caption = content.kind === 'LINK' ? hostOf(href) : ext;
   return (
     <span className="h-full w-full flex flex-col items-center justify-center gap-2 px-2 bg-muted">
       {favicon
