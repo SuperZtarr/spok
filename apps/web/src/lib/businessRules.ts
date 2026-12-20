@@ -944,6 +944,13 @@ export const PAGE_BUSINESS_RULES: PageBusinessRule[] = [
     location: 'apps/api/src/routes/spaces.ts, communities.ts, raw-export.ts, utils/liveInvites.ts, items.ts, item-contributions.ts (GET /:id/members et sélections de personnes), packages/shared/src/types, apps/web/src/components/views/MembersKanbanView.tsx, apps/web/src/components/settings/MembersColumnManager.tsx',
   },
   {
+    id: 'user-trust-sponsor',
+    page: 'Administration, Utilisateurs (/admin/users) et fiche Profil utilisateur',
+    trigger: "Ajout d'un membre par quelqu'un d'autre, invitation acceptée, compte créé par un admin ; modification par un admin",
+    effect: "Parrain = première personne qui a ajouté ou invité le compte, ou l'a créé : enregistré automatiquement, jamais écrasé, corrigeable par un admin ; rejoindre seul une communauté ouverte n'en donne pas. Confiance et note : posées par un admin, tracées dans l'audit, invisibles des autres, sans aucun droit associé. « À identifier » = compte actif, non admin, sans confiance ni parrain (décision Thomas 2026-12-19)",
+    location: 'apps/api/src/utils/sponsor.ts, apps/api/src/routes/admin/users.ts, apps/web/src/pages/admin/UsersPage.tsx, apps/web/src/components/admin/UserTrustPanel.tsx',
+  },
+  {
     id: 'member-candidates-scope',
     page: "Paramètres d'un espace ou d'une communauté, onglet Membres",
     trigger: "Liste des non-membres (GET /:id/available-users) et ajout direct (POST /:id/members)",

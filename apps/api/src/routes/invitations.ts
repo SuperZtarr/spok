@@ -9,6 +9,7 @@
 import { FastifyPluginAsync } from 'fastify';
 import type { PrismaClient } from '@prisma/client';
 import { createNotification } from '../utils/notifications.js';
+import { recordSponsor } from '../utils/sponsor.js';
 
 /** Rôle porté par une invitation : OWNER/MEMBER (communs à Role et CommunityRole), MEMBER par défaut. */
 export type InvitationRole = 'OWNER' | 'MEMBER';
@@ -172,6 +173,8 @@ export const invitationsRoutes: FastifyPluginAsync = async (fastify) => {
             });
           }
         }
+
+        await recordSponsor(tx, user.id, invitation.invitedById);
 
         await tx.invitation.update({
           where: { id: invitation.id },

@@ -7,10 +7,15 @@
  * /:id/mcp-access : accorde ou retire l'accès MCP distant (efface la demande en attente, trace AuditLog).
  * Adhésions : POST/DELETE /:id/communities et /:id/spaces ; PATCH …/:communityId et …/:spaceId (2026-10-29) change le
  * rôle Membre ↔ Propriétaire sans rétrograder les autres, et refuse de rétrograder le dernier propriétaire (409).
+ * PATCH /:id/trust (2026-12-19) : marque « de confiance », note admin, parrain (règle user-trust-sponsor) — informatif, tracé
+ * dans AuditLog. GET / ?toIdentify=1 : comptes actifs non admin, sans confiance ni parrain.
  */
 import { FastifyPluginAsync } from 'fastify';
+import { z } from 'zod';
+import { recordSponsor } from '../../utils/sponsor.js';
 import bcrypt from 'bcrypt';
 import type { PrismaClient } from '@spok/database';
+import { ADMIN_NOTE_MAX } from '@spok/shared';
 import type { CreateUserInput, UpdateUserInput, AdminUser, AccessTreeNode, AccessRole, AccessSource } from '@spok/shared';
 
 /**
@@ -51,11 +56,25 @@ export async function countUserTraces(
   };
 }
 
+const trustSchema = z.object({
+  trusted: z.boolean().optional(),
+  note: z.string().trim().max(ADMIN_NOTE_MAX).nullable().optional(),
+  sponsorId: z.string().min(1).nullable().optional(),
+}).strict();
+
+/** Champs de confiance d'un compte : réservés aux réponses /admin (adminNote ne sort jamais ailleurs). */
+const trustSelect = {
+  trustedAt: true,
+  adminNote: true,
+  sponsoredBy: { select: { id: true, name: true } },
+} as const;
+
 interface ListUsersQuery {
   page?: number;
   pageSize?: number;
   search?: string;
   anomaly?: string;
+  toIdentify?: string;
 }
 
 interface UserParams {
@@ -86,6 +105,10 @@ export const adminUsersRoutes: FastifyPluginAsync = async (fastify) => {
       where.memberships = { none: { space: { type: 'PERSONAL' } } };
     }
 
+    if (request.query.toIdentify === '1') {
+      Object.assign(where, { trustedAt: null, sponsoredById: null, globalRole: 'USER', disabledAt: null });
+    }
+
     const [users, total] = await Promise.all([
       fastify.prisma.user.findMany({
         where,
@@ -100,6 +123,7 @@ export const adminUsersRoutes: FastifyPluginAsync = async (fastify) => {
           lastLoginAt: true,
           mcpAccessGrantedAt: true,
           mcpAccessRequestedAt: true,
+          ...trustSelect,
           createdAt: true,
           updatedAt: true,
           _count: {
@@ -138,6 +162,7 @@ export const adminUsersRoutes: FastifyPluginAsync = async (fastify) => {
         createdAt: true,
         updatedAt: true,
         notificationPreferences: true,
+        ...trustSelect,
         _count: {
           select: { memberships: true, communityMemberships: true },
         },
@@ -201,6 +226,7 @@ export const adminUsersRoutes: FastifyPluginAsync = async (fastify) => {
         passwordHash,
         name,
         globalRole,
+        sponsoredById: request.user.userId,
         memberships: {
           create: {
             role: 'OWNER',
@@ -427,6 +453,45 @@ export const adminUsersRoutes: FastifyPluginAsync = async (fastify) => {
     return { mcpAccessGrantedAt: after.mcpAccessGrantedAt, mcpAccessRequestedAt: null };
   });
 
+  // PATCH /admin/users/:id/trust - Confiance, note admin et parrain. Seuls les champs présents changent.
+  fastify.patch<{ Params: UserParams }>('/:id/trust', async (request, reply) => {
+    const { id } = request.params;
+    const body = trustSchema.parse(request.body);
+
+    const user = await fastify.prisma.user.findUnique({
+      where: { id },
+      select: { id: true, trustedAt: true, adminNote: true, sponsoredById: true },
+    });
+    if (!user) return reply.notFound('Utilisateur introuvable');
+
+    if (body.sponsorId) {
+      if (body.sponsorId === id) return reply.badRequest('Un compte ne peut pas être son propre parrain');
+      const sponsor = await fastify.prisma.user.findUnique({ where: { id: body.sponsorId }, select: { id: true } });
+      if (!sponsor) return reply.notFound('Parrain introuvable');
+    }
+
+    const after = {
+      trustedAt: body.trusted === undefined ? user.trustedAt : body.trusted ? (user.trustedAt ?? new Date()) : null,
+      adminNote: body.note === undefined ? user.adminNote : body.note || null,
+      sponsoredById: body.sponsorId === undefined ? user.sponsoredById : body.sponsorId,
+    };
+    const updated = await fastify.prisma.user.update({ where: { id }, data: after, select: trustSelect });
+    await fastify.prisma.auditLog.create({
+      data: {
+        action: 'UPDATE',
+        entity: 'User',
+        entityId: id,
+        userId: request.user.userId,
+        changes: {
+          before: { trustedAt: user.trustedAt, adminNote: user.adminNote, sponsoredById: user.sponsoredById },
+          after,
+        } as any,
+      },
+    });
+
+    return updated;
+  });
+
   // PATCH /admin/users/:id/notification-preferences - Update user notification preferences
   fastify.patch<{ Params: UserParams; Body: Record<string, string> }>(
     '/:id/notification-preferences',
@@ -490,6 +555,8 @@ export const adminUsersRoutes: FastifyPluginAsync = async (fastify) => {
           community: { select: { id: true, name: true } },
         },
       });
+
+      await recordSponsor(fastify.prisma, id, request.user.userId);
 
       return reply.code(201).send({
         id: membership.id,
@@ -594,6 +661,8 @@ export const adminUsersRoutes: FastifyPluginAsync = async (fastify) => {
           },
         },
       });
+
+      await recordSponsor(fastify.prisma, id, request.user.userId);
 
       return reply.status(201).send({
         id: membership.id,

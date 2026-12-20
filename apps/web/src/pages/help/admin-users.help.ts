@@ -20,6 +20,15 @@ const elements: HelpElements = {
     target: '[data-tour="admin-users-table"]',
     side: 'top',
   },
+  identifier: {
+    title: 'À identifier',
+    short: 'Les comptes actifs dont on ne sait pas d\'où ils viennent : ni confiance, ni parrain, ni administrateur.',
+    text: 'Ne garde que les comptes actifs sans marque de confiance, sans parrain et non administrateurs. Cliquez un compte pour le marquer de confiance, écrire une note ou choisir son parrain. Le parrain se remplit seul au premier ajout ou à la première invitation acceptée.',
+    target: '[data-tour="admin-users-to-identify"]',
+    noZone: true,
+    side: 'bottom',
+    changes: [{ id: 'user-trust-sponsor', kind: 'new', text: 'Savoir qui est qui : marquez un compte « de confiance », notez qui c\'est, voyez qui l\'a parrainé, et filtrez les comptes « À identifier ».', date: '2026-12-20' }],
+  },
 };
 
 const derived = helpFromElements(elements);
@@ -30,6 +39,12 @@ export const help: HelpEntry = {
   ...derived,
   hints: {
     ...derived.hints,
+    trusted: 'Compte reconnu par un administrateur. Simple repère : ne donne aucun droit.',
+    trustGrant: 'Marquer de confiance : repère visible des seuls administrateurs, sans aucun droit en plus. Réversible ; tracé dans l\'audit.',
+    trustRevoke: 'Retirer la marque de confiance : aucun accès n\'est perdu. Tracé dans l\'audit.',
+    trustBlock: 'Repères réservés aux administrateurs : ils ne changent aucun droit et la personne ne les voit pas.',
+    sponsor: 'Première personne qui a ajouté ou invité ce compte, enregistrée automatiquement. « Inscrit seul » : personne, ou arrivé avant le suivi (décembre 2026).',
+    sponsorClear: 'Effacer le parrain : le prochain ajout ou la prochaine invitation acceptée en enregistrera un nouveau.',
     // Fiche utilisateur — colonnes d'accès (AccessColumnManager)
     accessAddCommunity: 'Donner l\'accès : la personne devient membre de cette communauté (elle la voit dans sa barre latérale, avec les espaces qui lui sont ouverts).',
     accessAddSpace: 'Donner l\'accès : la personne devient membre de cet espace et peut y travailler.',

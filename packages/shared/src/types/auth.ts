@@ -63,6 +63,12 @@ export interface AdminUser {
   mcpAccessGrantedAt?: string | null;
   /** Demande d'accès MCP en attente. */
   mcpAccessRequestedAt?: string | null;
+  /** Compte marqué « de confiance » par un admin (null = non marqué) ; ne donne aucun droit. */
+  trustedAt?: string | null;
+  /** Note libre des admins. */
+  adminNote?: string | null;
+  /** Première personne qui l'a ajouté ou invité ; null = inscrit seul ou inconnu. */
+  sponsoredBy?: { id: string; name: string } | null;
   createdAt: string;
   updatedAt: string;
   _count?: {
@@ -79,6 +85,16 @@ export interface CreateUserInput {
   name: string;
   globalRole?: GlobalRole;
 }
+
+/** PATCH /admin/users/:id/trust : seuls les champs présents changent ; null efface la note ou le parrain. */
+export interface UpdateUserTrustInput {
+  trusted?: boolean;
+  note?: string | null;
+  sponsorId?: string | null;
+}
+
+/** Longueur maximale de la note admin d'un compte. */
+export const ADMIN_NOTE_MAX = 500;
 
 export interface UpdateUserInput {
   email?: string;

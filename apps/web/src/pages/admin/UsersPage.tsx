@@ -1,12 +1,14 @@
 /* Admin utilisateurs (/admin/users) : liste, création, rôles, activation, suppression, accès MCP (accorder/retirer,
  * demandes en attente signalées — tri « MCP » pour les remonter).
+ * Confiance et parrain (2026-12-19) : badge, colonne Parrain, filtre « À identifier » (côté serveur : actifs, non admin, sans
+ * confiance ni parrain) ; modifiables dans la fiche (UserTrustPanel).
  * Aide utilisateur : fiche pages/help/admin-users.help.ts — « ? » (PageHelpButton) et rappels fonctionnels (pageHint)
  * sur chaque action à effet (accès Claude, désactiver, réactiver, supprimer…) : textes à garder alignés sur
  * routes/admin/users.ts. */
 import { useState, useMemo, useEffect } from 'react';
 import { useQuery, useMutation, useQueryClient } from '@tanstack/react-query';
 import { useSearchParams, useNavigate } from 'react-router-dom';
-import { Plus, Search, Trash2, Shield, User, ArrowUp, ArrowDown, X, AlertTriangle, Mail, MailCheck, ChevronLeft, ChevronRight, Download, Ban, CheckCircle, Network, Bot } from 'lucide-react';
+import { Plus, Search, Trash2, Shield, User, ArrowUp, ArrowDown, X, AlertTriangle, Mail, MailCheck, ChevronLeft, ChevronRight, Download, Ban, CheckCircle, Network, Bot, ShieldCheck, UserSearch } from 'lucide-react';
 import { adminApi } from '../../lib/api';
 import { Button } from '../../components/ui/Button';
 import { Input } from '../../components/ui/Input';
@@ -36,6 +38,7 @@ const accessors: Record<string, (u: AdminUser) => string | number> = {
   lastLoginAt: (u) => u.lastLoginAt ?? '',
   status: (u) => (u as any).disabledAt ? 1 : 0,
   mcp: (u) => u.mcpAccessRequestedAt ? 2 : u.mcpAccessGrantedAt ? 1 : 0,
+  sponsor: (u) => u.sponsoredBy?.name.toLowerCase() ?? '',
   createdAt: (u) => u.createdAt,
 };
 
@@ -92,6 +95,7 @@ export function UsersPage() {
   const [modalUserId, setModalUserId] = useState<string | null | undefined>(undefined);
   const [profileUserId, setProfileUserId] = useState<string | null>(null);
   const [statusFilter, setStatusFilter] = useState<'active' | 'inactive' | 'all'>('active');
+  const [toIdentify, setToIdentify] = useState(false);
   const [deletingUser, setDeletingUser] = useState<AdminUser | null>(null);
 
   // Debounce search
@@ -106,8 +110,8 @@ export function UsersPage() {
   const { sortKey, sortOrder, toggle, sortData } = useSort<AdminUser>('lastLoginAt', 'desc');
 
   const { data, isLoading } = useQuery({
-    queryKey: ['admin', 'users', { page, search: debouncedSearch, anomaly }],
-    queryFn: () => adminApi.users.list({ page, pageSize: PAGE_SIZE, search: debouncedSearch || undefined, anomaly }),
+    queryKey: ['admin', 'users', { page, search: debouncedSearch, anomaly, toIdentify }],
+    queryFn: () => adminApi.users.list({ page, pageSize: PAGE_SIZE, search: debouncedSearch || undefined, anomaly, toIdentify }),
   });
 
   const clearAnomaly = () => {
@@ -156,7 +160,7 @@ export function UsersPage() {
 
   const handleExportCSV = () => {
     if (!data?.data) return;
-    const headers = ['Nom', 'Email', 'Role', 'Email verifie', 'Communautes', 'Espaces', 'Items', 'Contributions', 'Derniere visite', 'Date creation'];
+    const headers = ['Nom', 'Email', 'Role', 'Email verifie', 'Communautes', 'Espaces', 'Items', 'Contributions', 'Derniere visite', 'De confiance', 'Parrain', 'Note', 'Date creation'];
     const rows = data.data.map((u) => [
       u.name,
       u.email,
@@ -167,9 +171,12 @@ export function UsersPage() {
       u._count?.createdItems ?? 0,
       u._count?.contributions ?? 0,
       u.lastLoginAt ? new Date(u.lastLoginAt).toLocaleDateString('fr-FR') : '',
+      u.trustedAt ? 'Oui' : 'Non',
+      u.sponsoredBy?.name ?? '',
+      u.adminNote ?? '',
       new Date(u.createdAt).toLocaleDateString('fr-FR'),
     ]);
-    const csv = [headers, ...rows].map((r) => r.map((c) => `"${c}"`).join(',')).join('\n');
+    const csv = [headers, ...rows].map((r) => r.map((c) => `"${String(c).replace(/"/g, '""')}"`).join(',')).join('\n');
     const blob = new Blob(['\ufeff' + csv], { type: 'text/csv;charset=utf-8;' });
     const url = URL.createObjectURL(blob);
     const a = document.createElement('a');
@@ -211,6 +218,14 @@ export function UsersPage() {
                   <Shield className="w-3 h-3 mr-0.5" />
                   Admin
                 </Badge>
+              )}
+              {user.trustedAt && (
+                <HelpHint text={`Depuis le ${new Date(user.trustedAt).toLocaleDateString('fr-FR')}. ${pageHint('admin-users', 'trusted')}${user.adminNote ? ` Note : ${user.adminNote}` : ''}`}>
+                  <Badge variant="outline" className="text-[10px] px-1.5 py-0">
+                    <ShieldCheck className="w-3 h-3 mr-0.5" />
+                    De confiance
+                  </Badge>
+                </HelpHint>
               )}
               {(user as any).disabledAt && (
                 <Badge variant="destructive" className="text-[10px] px-1.5 py-0">
@@ -291,6 +306,9 @@ export function UsersPage() {
           </button>
           </HelpHint>
         )}
+      </td>
+      <td className="px-4 py-3 text-sm text-muted-foreground">
+        {user.sponsoredBy?.name ?? <span className="text-muted-foreground/70">Inscrit seul</span>}
       </td>
       <td className="px-4 py-3 text-sm text-muted-foreground" title={new Date(user.createdAt).toLocaleDateString('fr-FR', { day: 'numeric', month: 'long', year: 'numeric' })}>
         {formatRelativeDate(user.createdAt)}
@@ -376,6 +394,7 @@ export function UsersPage() {
               <SortHeader label="Derniere visite" column="lastLoginAt" />
               <SortHeader label="Statut" column="status" className="text-center" />
               <SortHeader label="MCP" column="mcp" className="text-center" />
+              <SortHeader label="Parrain" column="sponsor" />
               <SortHeader label="Inscription" column="createdAt" />
               <th className="px-4 py-3 text-right text-xs font-medium text-muted-foreground uppercase tracking-wider w-12"></th>
             </tr>
@@ -386,7 +405,7 @@ export function UsersPage() {
             ))}
             {users.length === 0 && (
               <tr>
-                <td colSpan={10} className="px-4 py-8 text-center text-sm text-muted-foreground">
+                <td colSpan={11} className="px-4 py-8 text-center text-sm text-muted-foreground">
                   Aucun utilisateur
                 </td>
               </tr>
@@ -464,11 +483,23 @@ export function UsersPage() {
             </button>
           )}
           </div>
+          <HelpHint text={pageHint('admin-users', 'identifier')}>
+            <Button
+              variant={toIdentify ? 'default' : 'bordered'}
+              size="sm"
+              aria-pressed={toIdentify}
+              data-tour="admin-users-to-identify"
+              onClick={() => { setToIdentify((v) => !v); setStatusFilter('active'); setPage(1); }}
+            >
+              <UserSearch className="w-4 h-4 mr-1.5" />
+              À identifier
+            </Button>
+          </HelpHint>
           <div className="flex items-center rounded-lg border border-border overflow-hidden">
             {([['active', 'Actifs'], ['inactive', 'Inactifs'], ['all', 'Tous']] as const).map(([value, label]) => (
               <button
                 key={value}
-                onClick={() => { setStatusFilter(value); setPage(1); }}
+                onClick={() => { setStatusFilter(value); if (value !== 'active') setToIdentify(false); setPage(1); }}
                 className={`px-3 py-2 text-sm font-medium transition-colors ${
                   statusFilter === value
                     ? 'bg-primary text-primary-foreground'

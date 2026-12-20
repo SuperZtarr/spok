@@ -6,6 +6,7 @@
  * approve/reject-public effacent toujours pendingVisibility.
  */
 import { FastifyPluginAsync } from 'fastify';
+import { recordSponsor } from '../../utils/sponsor.js';
 import { z } from 'zod';
 import type { CreateCommunityInput, CommunityDeletePreview } from '@spok/shared';
 import { runDeletion, deleteCommunityTree, releaseDeletedFiles } from '../../utils/spaceDeletion.js';
@@ -359,6 +360,8 @@ export const adminCommunitiesRoutes: FastifyPluginAsync = async (fastify) => {
           },
         },
       });
+
+      await recordSponsor(fastify.prisma, user.id, request.user.userId);
 
       return reply.code(201).send({
         id: membership.id,

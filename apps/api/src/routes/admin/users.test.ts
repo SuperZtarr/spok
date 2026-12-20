@@ -662,4 +662,53 @@ describe('Admin Users routes', () => {
       expect(res.statusCode).toBe(400)
     })
   })
+
+  // Règle user-trust-sponsor
+  describe('PATCH /admin/users/:id/trust', () => {
+    const call = (payload: object) => app.inject({
+      method: 'PATCH', url: '/admin/users/u1/trust', headers: { authorization: `Bearer ${token}` }, payload,
+    })
+    const current = { id: 'u1', trustedAt: null, adminNote: 'ancienne', sponsoredById: 'p1' }
+
+    it('marque de confiance sans toucher à la note ni au parrain, et trace l\'audit', async () => {
+      allowAdmin()
+      prisma.user.findUnique.mockResolvedValueOnce(current)
+      prisma.user.update.mockResolvedValue({})
+      const res = await call({ trusted: true })
+      expect(res.statusCode).toBe(200)
+      const data = prisma.user.update.mock.calls[0][0].data
+      expect(data.trustedAt).toBeInstanceOf(Date)
+      expect(data).toMatchObject({ adminNote: 'ancienne', sponsoredById: 'p1' })
+      expect(prisma.auditLog.create.mock.calls[0][0].data).toMatchObject({ entity: 'User', entityId: 'u1', userId: ADMIN_ID })
+    })
+
+    it('efface la note et le parrain avec null', async () => {
+      allowAdmin()
+      prisma.user.findUnique.mockResolvedValueOnce(current)
+      prisma.user.update.mockResolvedValue({})
+      await call({ note: null, sponsorId: null })
+      expect(prisma.user.update.mock.calls[0][0].data).toMatchObject({ adminNote: null, sponsoredById: null })
+    })
+
+    it('refuse un compte parrain de lui-même', async () => {
+      allowAdmin()
+      prisma.user.findUnique.mockResolvedValueOnce(current)
+      expect((await call({ sponsorId: 'u1' })).statusCode).toBe(400)
+      expect(prisma.user.update).not.toHaveBeenCalled()
+    })
+
+    it('refuse un non-admin', async () => {
+      prisma.user.findUnique.mockResolvedValueOnce({ globalRole: 'USER' })
+      expect((await call({ trusted: true })).statusCode).toBe(403)
+      expect(prisma.user.update).not.toHaveBeenCalled()
+    })
+  })
+
+  it('filtre « À identifier » : actifs, non admin, sans confiance ni parrain', async () => {
+    allowAdmin()
+    prisma.user.count.mockResolvedValue(0)
+    const res = await app.inject({ method: 'GET', url: '/admin/users?toIdentify=1', headers: { authorization: `Bearer ${token}` } })
+    expect(res.statusCode).toBe(200)
+    expect(prisma.user.findMany.mock.calls[0][0].where).toEqual({ trustedAt: null, sponsoredById: null, globalRole: 'USER', disabledAt: null })
+  })
 })

@@ -12,6 +12,7 @@
    Onglet Notifications : types et canaux tirés du registre @spok/shared NOTIFICATION_TYPE_REGISTRY (2026-12-09). */
 import { useState, useRef, useEffect, useCallback } from 'react';
 import { useQuery, useMutation, useQueryClient } from '@tanstack/react-query';
+import { UserTrustPanel } from './admin/UserTrustPanel';
 import { useNavigate } from 'react-router-dom';
 import { Modal } from './ui/Modal';
 import { User, Mail, Shield, Hash, Building2, Sun, Moon, Camera, Trash2, Loader2, Check, Lock, CheckCircle, Bell, RotateCcw, LogOut, Save } from 'lucide-react';
@@ -174,6 +175,8 @@ function AdminUserProfileModal({ isOpen, onClose, userId }: { isOpen: boolean; o
               <span className="font-mono text-xs bg-muted px-2 py-0.5 rounded">{user.id}</span>
             </div>
           </div>
+
+          <UserTrustPanel user={user} />
 
           {/* Accès : colonnes Sans accès → Membre → Propriétaire (gestion des membres inversée, 2026-10-29) */}
           <div className="pt-4 border-t border-border">

@@ -49,6 +49,7 @@ import { createNotification, sendInvitationEmail } from '../utils/notifications.
 import { createInvitation as createInvitationHelper } from './invitations.js';
 import { createItemTree } from '../utils/itemTree.js';
 import { remapOutOfScopeItemTags } from '../utils/tagScope.js';
+import { recordSponsor } from '../utils/sponsor.js';
 import { sharesCommunityWith, canAddDirectly, INVITE_INSTEAD_MESSAGE } from '../utils/memberCandidates.js';
 import { withProcessCounts } from '../utils/processCounts.js';
 import { withLiveSessionStatus } from '../utils/liveSessionStatus.js';
@@ -1172,6 +1173,7 @@ export const spacesRoutes: FastifyPluginAsync = async (fastify) => {
           user: { select: { id: true, name: true } },
         },
       });
+      await recordSponsor(fastify.prisma, userId, request.user.userId);
 
       return {
         id: membership.id,

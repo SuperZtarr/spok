@@ -41,9 +41,17 @@ model User {
   mcpAccessGrantedAt   DateTime?
   // Demande d'accès MCP en attente de décision admin (effacée à l'accord ou au retrait).
   mcpAccessRequestedAt DateTime?
+  // Compte reconnu par un admin (null = non marqué) : repère d'administration, ne donne aucun droit.
+  trustedAt            DateTime?
+  // Note libre des admins sur le compte : jamais renvoyée hors des routes /admin.
+  adminNote            String?
+  // Parrain : première personne qui l'a ajouté ou invité (apps/api/src/utils/sponsor.ts) ; null = inscrit seul ou inconnu.
+  sponsoredById        String?
   createdAt         DateTime   @default(now())
   updatedAt         DateTime   @updatedAt
 
+  sponsoredBy            User?   @relation("UserSponsor", fields: [sponsoredById], references: [id], onDelete: SetNull)
+  sponsoredUsers         User[]  @relation("UserSponsor")
   memberships            SpaceMembership[]
   communityMemberships   CommunityMembership[]
   createdItems           Item[]  @relation("ItemCreatedBy")
@@ -82,6 +90,7 @@ model User {
   communityGroups             CommunityGroup[]
   communityGroupAssignments   CommunityGroupAssignment[]
 
+  @@index([sponsoredById])
   @@map("users")
 }
 

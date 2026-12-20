@@ -30,6 +30,7 @@ import { wrapEmailTemplate } from '../utils/emailTemplate.js';
 import { createInvitation as createInvitationHelper, autoJoinCommunitySpaces } from './invitations.js';
 import { communityReferentielsRoutes } from './community-referentiels.js';
 import { communityScope, findTagByName } from '../utils/tagScope.js';
+import { recordSponsor } from '../utils/sponsor.js';
 import { sharesCommunityWith, canAddDirectly, INVITE_INSTEAD_MESSAGE } from '../utils/memberCandidates.js';
 
 const createCommunitySchema = z.object({
@@ -704,6 +705,7 @@ export const communitiesRoutes: FastifyPluginAsync = async (fastify) => {
           user: { select: { id: true, name: true } },
         },
       });
+      await recordSponsor(fastify.prisma, userId, request.user.userId);
 
       return {
         id: newMembership.id,

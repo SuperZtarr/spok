@@ -1664,6 +1664,8 @@ interface AdminUsersListParams {
   pageSize?: number;
   search?: string;
   anomaly?: string;
+  /** Comptes actifs non admin, sans confiance ni parrain. */
+  toIdentify?: boolean;
 }
 
 interface AdminUsersListResponse {
@@ -1750,6 +1752,7 @@ export const adminApi = {
       if (params?.pageSize) searchParams.set('pageSize', params.pageSize.toString());
       if (params?.search) searchParams.set('search', params.search);
       if (params?.anomaly) searchParams.set('anomaly', params.anomaly);
+      if (params?.toIdentify) searchParams.set('toIdentify', '1');
       const query = searchParams.toString();
       return fetchApi<AdminUsersListResponse>(`/admin/users${query ? `?${query}` : ''}`);
     },
@@ -1781,6 +1784,13 @@ export const adminApi = {
     enable: (id: string) =>
       fetchApi<{ success: boolean }>(`/admin/users/${id}/enable`, {
         method: 'POST',
+      }),
+
+    /** Confiance, note admin, parrain : seuls les champs présents changent. */
+    setTrust: (id: string, data: import('@spok/shared').UpdateUserTrustInput) =>
+      fetchApi<Pick<AdminUser, 'trustedAt' | 'adminNote' | 'sponsoredBy'>>(`/admin/users/${id}/trust`, {
+        method: 'PATCH',
+        body: JSON.stringify(data),
       }),
 
     /** Accorde ou retire l'accès MCP distant (efface la demande en attente). */

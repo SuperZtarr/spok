@@ -2,6 +2,7 @@
    en transaction), transfert. Liste filtrable par nom, type, anomalie et communauté (communityId, 'none' = hors
    communauté — 2026-10-29). */
 import { FastifyPluginAsync } from 'fastify';
+import { recordSponsor } from '../../utils/sponsor.js';
 import type { SpaceDeletePreview } from '@spok/shared';
 import { runDeletion, deleteSpaceTree, releaseDeletedFiles } from '../../utils/spaceDeletion.js';
 
@@ -424,6 +425,8 @@ export const adminSpacesRoutes: FastifyPluginAsync = async (fastify) => {
           },
         },
       });
+
+      await recordSponsor(fastify.prisma, userId, request.user.userId);
 
       return reply.code(201).send({
         id: membership.id,
