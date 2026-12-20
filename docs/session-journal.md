@@ -8,6 +8,13 @@
 
 ## EN COURS
 
+- 2026-12-20 — MEP : 3 lots (« Toutes les vues » : rangement par usage, vues principales sur fond gris, « Process et schémas » ; Loupe : titres à la taille de l'importance, pastilles, traits pâles ; nouvelle vue « Contenus »). Annonce view-contents datée 2026-12-20. Pas de schéma.
+- 2026-12-20 — Nouvelle vue « Contenus » (ContentsView) : inscrit PRÊT POUR MEP, NON COMMITÉ, non vu à l'écran.
+
+- 2026-12-20 — Loupe : titres proportionnels, pastilles, traits pâles ; spec cmw4qaks5000113he7ao35to8 en to_validate : inscrit PRÊT POUR MEP, NON COMMITÉ.
+
+- 2026-12-20 — Panneau « Toutes les vues » rangé par usage, colonnes sur fond gris, « Process et schémas » : inscrit PRÊT POUR MEP, NON COMMITÉ.
+
 - 2026-12-20 — MEP : 5 lots (membres : plus de liste de tous les comptes ni d'e-mails hors mode admin, invitation par e-mail ; utilisateurs : confiance, note admin, parrain, filtre « À identifier », colonnes users.trustedAt / adminNote / sponsoredById par le db push, ajouts seulement ; vues en colonnes : colonnes vides masquées par défaut ; mode Projet : 5 vues retirées des favoris ; vues : catégorie « Par contenu », « Contenus » renommée « Lecture »). Annonce user-trust-sponsor datée 2026-12-20. Dev local : db push + redémarrage par la session Start.
 - 2026-12-20 — Vues : catégorie « Par contenu », « Contenus » → « Lecture » : inscrit PRÊT POUR MEP, NON COMMITÉ, non vu à l'écran.
 

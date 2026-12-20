@@ -55,6 +55,8 @@ const VIEW_DEFINITIONS = [
   { id: 'tree',       label: 'Arborescence',   icon: 'GitBranch',     category: 'content',       order: 5, visible: true, access: 'public' },
 
   // ── Par contenu : ce que portent les éléments, quel que soit leur type ──
+  // Contenus (2026-12-20, demande Thomas) : toutes les sortes réunies (ContentsView)
+  { id: 'contents',   label: 'Contenus',       icon: 'Files',         category: 'bycontent',     order: 0, visible: true, access: 'public' },
   { id: 'images',     label: 'Images',         icon: 'Image',         category: 'bycontent',     order: 1, visible: true, access: 'public' },
   { id: 'documents',  label: 'Documents',      icon: 'Paperclip',     category: 'bycontent',     order: 2, visible: true, access: 'public' },
   { id: 'links',      label: 'Liens',          icon: 'ExternalLink',  category: 'bycontent',     order: 3, visible: true, access: 'public' },

@@ -1,7 +1,7 @@
 /* Tests des entrées des vues Images / Documents / Liens (une entrée par contenu, lot 3a). */
 import { describe, it, expect } from 'vitest';
 import type { Item, ItemContent } from '@spok/shared';
-import { contentEntries, fileExtension } from './itemContentEntries';
+import { allContentEntries, contentEntries, fileExtension } from './itemContentEntries';
 
 let n = 0;
 const content = (kind: ItemContent['kind'], url: string | null, name: string | null = null): ItemContent => ({
@@ -30,6 +30,18 @@ describe('contentEntries', () => {
   it('élément sans contenus ou liste absente → aucune entrée', () => {
     expect(contentEntries(undefined, ['FILE'])).toEqual([]);
     expect(contentEntries([item('a', 'Vide', undefined as unknown as ItemContent[])], ['FILE'])).toEqual([]);
+  });
+});
+
+describe('allContentEntries', () => {
+  it('garde toutes les sortes, schéma sans aperçu et coordonnées compris', () => {
+    const phone = { ...content('PHONE', null, 'Accueil'), value: '01 02' };
+    const entries = allContentEntries([item('a', 'A', [content('LINK', 'https://x.fr', 'Site'), content('DIAGRAM', null), phone])]);
+    expect(entries.map((e) => [e.name, e.detail, e.href])).toEqual([['Site', undefined, 'https://x.fr'], ['Schéma', undefined, null], ['Accueil', '01 02', 'tel:0102']]);
+  });
+
+  it('écarte adresse non sûre et coordonnée vide', () => {
+    expect(allContentEntries([item('a', 'A', [content('LINK', 'javascript:alert(1)'), content('EMAIL', null)])])).toEqual([]);
   });
 });
 

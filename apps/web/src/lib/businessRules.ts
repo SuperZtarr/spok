@@ -398,6 +398,13 @@ export const PAGE_BUSINESS_RULES: PageBusinessRule[] = [
     location: 'apps/web/src/lib/itemContentEntries.ts, apps/web/src/components/views/ImagesView.tsx, DocumentsView.tsx, LinksView.tsx',
   },
   {
+    id: 'item-contents-all-view',
+    page: 'Vue Contenus',
+    trigger: "Affichage de la vue, interrupteurs de sortes, clic sur une carte ou sur son bouton",
+    effect: "Tous les contenus des éléments affichés (sous-espaces affichés compris), une section par sorte du registre, une vignette par contenu ; sorte absente non affichée. Un schéma sans aperçu et les coordonnées y figurent, une image, un fichier ou un lien sans adresse sûre est écarté. Les données sécurisées n'y figurent jamais. Vignette : fiche de l'élément ; bouton : le contenu. Interrupteurs non retenus ; la vue ne modifie rien (demande Thomas 2026-12-20)",
+    location: 'apps/web/src/components/views/ContentsView.tsx, apps/web/src/lib/itemContentEntries.ts (allContentEntries)',
+  },
+  {
     id: 'search-item-contents',
     page: 'Recherche (/search) et recherche du header',
     trigger: "Recherche d'un mot",

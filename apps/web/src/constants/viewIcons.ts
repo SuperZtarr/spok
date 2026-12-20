@@ -10,7 +10,7 @@
  */
 import {
   List, GitBranch, GitMerge, FileText, LayoutGrid, Users, MessageSquare, Table2, Clock,
-  ExternalLink, Image, Newspaper, CheckSquare, Tags, Paperclip,
+  ExternalLink, Image, Newspaper, CheckSquare, Tags, Paperclip, Files,
   Columns3, CalendarCheck, GanttChart, Calendar, TrendingDown, Layers, Flame,
   Share2, Network, CircleDot, Waypoints, Circle, Orbit, SquareStack, Disc, Grid3x3, Focus, Workflow, ZoomIn, Milestone,
   Home, FolderKanban, LayoutDashboard, ClipboardList, Activity, Sun, User, Building2, BarChart3, History,
@@ -21,7 +21,7 @@ import {
 const ICON_MAP: Record<string, LucideIcon> = {
   // vues d'espace
   List, GitBranch, GitMerge, FileText, LayoutGrid, Users, MessageSquare, Table2, Clock,
-  ExternalLink, Image, Newspaper, CheckSquare, Tags, Paperclip,
+  ExternalLink, Image, Newspaper, CheckSquare, Tags, Paperclip, Files,
   Columns3, CalendarCheck, GanttChart, Calendar, TrendingDown, Layers, Flame,
   Share2, Network, CircleDot, Waypoints, Circle, Orbit, SquareStack, Disc, Grid3x3, Focus, Workflow, ZoomIn, Milestone,
   // navigation globale (MENU_REGISTRY)

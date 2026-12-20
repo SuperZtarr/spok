@@ -120,6 +120,7 @@ import { LinksView } from '../components/views/LinksView';
 import { ArticlesView } from '../components/views/ArticlesView';
 import { ProcessesView } from '../components/views/ProcessesView';
 import type { CanvasItem } from '../components/views/process-utils';
+import { ContentsView } from '../components/views/ContentsView';
 import { DocumentsView } from '../components/views/DocumentsView';
 import { TagsView } from '../components/views/TagsView';
 import { TodoView } from '../components/views/TodoView';
@@ -325,7 +326,7 @@ const { startViewTour, pulseHelp } = useViewOnboarding(viewMode);
 
   // View mode categorization
   const isTreeView = viewMode === 'mindmap' || viewMode === 'tree' || viewMode === 'timeline' || viewMode === 'text' || viewMode === 'pert' || viewMode === 'process';
-  const isFlatView = viewMode === 'kanban' || viewMode === 'tags' || viewMode === 'types' || viewMode === 'list' || viewMode === 'planning' || viewMode === 'calendar' || viewMode === 'chronology' || viewMode === 'bubble' || viewMode === 'radialTree' || viewMode === 'treemap' || viewMode === 'burndown' || viewMode === 'cfd' || viewMode === 'chord' || viewMode === 'crossTable' || viewMode === 'heatmap' || viewMode === 'ego' || viewMode === 'loupe' ||viewMode === 'members' || viewMode === 'priority' || viewMode === 'images' || viewMode === 'links' || viewMode === 'documents' || viewMode === 'articles' || viewMode === 'todo';
+  const isFlatView = viewMode === 'kanban' || viewMode === 'tags' || viewMode === 'types' || viewMode === 'list' || viewMode === 'planning' || viewMode === 'calendar' || viewMode === 'chronology' || viewMode === 'bubble' || viewMode === 'radialTree' || viewMode === 'treemap' || viewMode === 'burndown' || viewMode === 'cfd' || viewMode === 'chord' || viewMode === 'crossTable' || viewMode === 'heatmap' || viewMode === 'ego' || viewMode === 'loupe' ||viewMode === 'members' || viewMode === 'priority' || viewMode === 'images' || viewMode === 'links' || viewMode === 'documents' || viewMode === 'contents' || viewMode === 'articles' || viewMode === 'todo';
   const isHighlightMode = isTreeView || viewMode === 'planning' || viewMode === 'calendar' || viewMode === 'chronology' || viewMode === 'graph' || viewMode === 'sunburst' || viewMode === 'relations' || viewMode === 'bubble' || viewMode === 'radialTree' || viewMode === 'treemap' || viewMode === 'heatmap' || viewMode === 'ego' || viewMode === 'loupe';
   const activeTypeFilter = filter.length > 0 ? filter : undefined;
   const activeStatusFilter = statusFilter.length > 0 ? statusFilter : undefined;
@@ -758,7 +759,7 @@ const { startViewTour, pulseHelp } = useViewOnboarding(viewMode);
         />
 
         {/* Items / Views */}
-        <div ref={viewContainerRef} className={`bg-card border rounded-lg flex-1 min-h-0${viewMode === 'list' || viewMode === 'kanban' || viewMode === 'members' || viewMode === 'types' || viewMode === 'priority' || viewMode === 'graph' || viewMode === 'mindmap' || viewMode === 'sunburst' || viewMode === 'relations' || viewMode === 'bubble' || viewMode === 'radialTree' || viewMode === 'treemap' || viewMode === 'burndown' || viewMode === 'cfd' || viewMode === 'chord' || viewMode === 'crossTable' || viewMode === 'heatmap' || viewMode === 'ego' || viewMode === 'loupe' ||viewMode === 'images' || viewMode === 'links' || viewMode === 'documents' || viewMode === 'pert' || viewMode === 'process' || viewMode === 'text' || viewMode === 'thread' || viewMode === 'tree' ? ' overflow-hidden flex flex-col' : ''}`}>
+        <div ref={viewContainerRef} className={`bg-card border rounded-lg flex-1 min-h-0${viewMode === 'list' || viewMode === 'kanban' || viewMode === 'members' || viewMode === 'types' || viewMode === 'priority' || viewMode === 'graph' || viewMode === 'mindmap' || viewMode === 'sunburst' || viewMode === 'relations' || viewMode === 'bubble' || viewMode === 'radialTree' || viewMode === 'treemap' || viewMode === 'burndown' || viewMode === 'cfd' || viewMode === 'chord' || viewMode === 'crossTable' || viewMode === 'heatmap' || viewMode === 'ego' || viewMode === 'loupe' ||viewMode === 'images' || viewMode === 'links' || viewMode === 'documents' || viewMode === 'contents' || viewMode === 'pert' || viewMode === 'process' || viewMode === 'text' || viewMode === 'thread' || viewMode === 'tree' ? ' overflow-hidden flex flex-col' : ''}`}>
           {itemsLoading ? (
             <div className="flex items-center justify-center gap-2 p-8 text-muted-foreground">
               <Loader2 className="h-5 w-5 animate-spin" />
@@ -1604,6 +1605,31 @@ const { startViewTour, pulseHelp } = useViewOnboarding(viewMode);
               onCreateTag={handleCreateTag}
               onSetTags={actions.handleSetTags}
               onBulkTags={actions.handleBulkTags}
+              onEdit={openItemFromView}
+              onDelete={actions.handleDelete}
+              onUpdateStatus={(id, status) => actions.handleInlineUpdate(id, { status })}
+              onAddChild={handleAddChild}
+              onMoveToSpace={(id) => setMoveItemId(id)}
+              onDuplicateToSpace={(id) => setDuplicateItemId(id)}
+              onConvertToSpace={actions.handleConvertToSpace}
+              onSelfAssign={handleSelfAssign}
+              onMerge={actions.handleMerge}
+              onAbsorbChildren={actions.handleAbsorbChildren}
+              onSplitDescription={actions.handleSplitDescription}
+              onOpen={actions.handleOpen}
+              onOpenInNewTab={actions.handleOpenInNewTab}
+              referentiels={referentiels}
+              canEdit={canEdit}
+              canEditItem={canEditItem}
+              spaceName={space?.name}
+              viewContainerRef={viewContainerRef}
+              onStartTour={() => startViewTour(viewMode)}
+              pulseHelp={pulseHelp}
+            />
+          ) : viewMode === 'contents' ? (
+              <ContentsView
+              items={filterBySearch(itemsData?.data)}
+              portalGroups={portalGroups}
               onEdit={openItemFromView}
               onDelete={actions.handleDelete}
               onUpdateStatus={(id, status) => actions.handleInlineUpdate(id, { status })}

@@ -6,11 +6,14 @@
  *   seuls les contenus qui ont une adresse sûre (isSafeUrl) — un schéma sans aperçu n'apparaît pas.
  *   Vue Images : ['IMAGE', 'DIAGRAM'] (schémas avec aperçu, comme avant) ; Documents : ['FILE'] ; Liens : ['LINK'].
  * - libellé : titre de l'élément ; si l'élément a plusieurs contenus de ces sortes, « titre — nom du contenu ».
+ * - allContentEntries(items) : toutes les sortes, pour la vue Contenus (2026-12-20) ; nom du contenu en titre (sinon la
+ *   valeur, l'adresse ou le nom de la sorte), href = adresse sûre ou lien tel: / mailto: / carte ; un schéma sans
+ *   aperçu est gardé sans href ; image, fichier ou lien sans adresse sûre : écarté.
  * - fileExtension : extension en capitales, depuis le nom du contenu, sinon depuis l'adresse.
  * Fonctions pures, sans DOM ni React. L'identifiant d'entrée (key) est celui du contenu : à utiliser comme clé React et
  * id de glisser-déposer ; le déplacement porte toujours sur l'élément (entry.item).
  */
-import type { Item, ItemContent, ItemContentKind } from '@spok/shared';
+import { CONTACT_CONTENT_KINDS, contactHref, itemContentKindDef, type Item, type ItemContent, type ItemContentKind } from '@spok/shared';
 import { isSafeUrl } from './sanitizeHtml';
 import { fileNameFromUrl } from './itemClipboard';
 
@@ -42,6 +45,40 @@ export function contentEntries<T extends Item>(items: T[] | undefined, kinds: re
         name,
         label: kept.length > 1 ? `${item.title} — ${name}` : item.title,
       });
+    }
+  }
+  return entries;
+}
+
+/** Entrée de la vue Contenus : un contenu de n'importe quelle sorte et l'élément qui le porte */
+export interface AnyContentEntry {
+  /** id du contenu — unique dans la vue */
+  key: string;
+  item: Item;
+  content: ItemContent;
+  name: string;
+  /** coordonnée en clair quand elle porte aussi un nom */
+  detail?: string;
+  /** cible du bouton d'action ; null = rien à ouvrir (schéma sans aperçu) */
+  href: string | null;
+}
+
+export function allContentEntries(items: Item[] | undefined): AnyContentEntry[] {
+  const contactKinds: readonly string[] = CONTACT_CONTENT_KINDS;
+  const entries: AnyContentEntry[] = [];
+  for (const item of items ?? []) {
+    for (const content of item.contents ?? []) {
+      const own = content.name?.trim();
+      if (contactKinds.includes(content.kind)) {
+        const value = (content.value ?? '').trim();
+        if (!value) continue;
+        entries.push({ key: content.id, item, content, name: own || value, detail: own ? value : undefined, href: contactHref(content.kind, value) });
+        continue;
+      }
+      const href = content.url && isSafeUrl(content.url) ? content.url : null;
+      if (!href && content.kind !== 'DIAGRAM') continue;
+      const name = own || (href && content.kind !== 'DIAGRAM' ? fileNameFromUrl(href) : '') || itemContentKindDef(content.kind)!.singular;
+      entries.push({ key: content.id, item, content, name, href });
     }
   }
   return entries;
