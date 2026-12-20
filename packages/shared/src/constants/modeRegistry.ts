@@ -14,6 +14,7 @@
  * Favoris (2026-11-27) : repris des tags de mode posés par Thomas sur la carte modèle (espace local « les menus et
  * vues ») ; le tag « Tous » = la vue est favorite dans tous les modes (Récents, Liste). Ordre = ordre du registre des
  * vues (catégorie puis rang). Documentation s'ouvre désormais sur l'Arborescence (Carte mentale non taguée Documentation).
+ * Projet : Process, Planning, Heatmap, À faire et Burndown retirés des favoris (demande Thomas 2026-12-20).
  * FIRST_FAVORITES (2026-12-18) : vues placées en premier favori de tous les modes (Vue d'ensemble d'un espace).
  */
 
@@ -62,7 +63,7 @@ export const MODE_REGISTRY = [
   {
     id: 'projet', label: 'Projet', context: 'PROJECT',
     description: 'Sous-projets et pilotage',
-    favorites: [...FIRST_FAVORITES, 'recent', 'list', 'process', 'mindmap', 'pert', 'members', 'todo', 'kanban', 'priority', 'timeline', 'calendar', 'planning', 'cfd', 'heatmap', 'burndown'],
+    favorites: [...FIRST_FAVORITES, 'recent', 'list', 'mindmap', 'pert', 'members', 'kanban', 'priority', 'timeline', 'calendar', 'cfd'],
     openingView: 'timeline',
     globalExcluded: ['global-sunburst', 'global-mindmap', 'global-graph', 'global-links'],
     itemModalCollapsed: false,
