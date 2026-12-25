@@ -19,6 +19,8 @@
  * suivant) → « Modifier le statut », sous-menu seul. Les vues passent { item, currentStatusId } pour que le bouton sache où aller.
  * « Absorber » / « Éclater » (2026-11-26) : ouvrent la modale de choix partie par partie (ItemPartsPickModal), rien n'est
  * fait sans confirmation ; « Éclater » affiché si canSplitItem (titres via hasDescriptionHeadings, @spok/shared, ou contenus).
+ * « Ajouter à mon agenda » (groupe Ouvrir, 2026-12-25) : calendarAction (lib/calendarLinks), même en lecture seule ; présent si
+ * la vue passe le titre de l'élément dans { item }. Item sans ses dates de début / fin : passer aussi loadCalendarItem.
  */
 import { hasDescriptionHeadings, nextStatusForType, statusesForType, type StatusConfig } from '@spok/shared';
 import { ArrowRight, CheckSquare, Circle } from 'lucide-react';
@@ -26,6 +28,7 @@ import { articleReturnState, type ItemOpenMode } from './itemOpenMode';
 import { workspaceOf } from './composeTargets';
 import { itemAction } from '../constants/itemActions';
 import { appNavigate } from './appNavigate';
+import { calendarAction, type CalendarItem } from './calendarLinks';
 import type { ItemActionGroup, ItemAction } from '../components/ui/ItemActionMenu';
 import { activityApi } from './api';
 import { queryClient } from './queryClient';
@@ -94,8 +97,10 @@ export interface ItemMenuOptions {
   extraSections?: Array<{ label?: string; actions: ItemAction[] }>;
   // spaceId de l'item courant (pour addChild multi-espace)
   itemSpaceId?: string;
-  // Élément du menu : son type et son espace (Lire / Composer d'un Article ou d'un Process)
-  item?: { type?: string; spaceId?: string | null };
+  // Élément du menu : son type et son espace (Lire / Composer d'un Article ou d'un Process), titre et dates (agenda)
+  item?: { spaceId?: string | null } & Partial<CalendarItem>;
+  // Lecture de l'élément complet au clic, quand { item } n'a pas toutes ses dates (page Ma journée)
+  loadCalendarItem?: () => Promise<CalendarItem>;
   // Permissions : false = masquer toutes les actions d'écriture (delete, move, merge...)
   canEdit?: boolean;
 }
@@ -143,6 +148,7 @@ export function buildItemMenuGroups(
     ...(canEdit && compose ? [itemAction('compose', compose)] : []),
     ...(onOpenInNewTab ? [itemAction('openNewTab', () => onOpenInNewTab(itemId), { id: 'open-new-tab' })] : []),
     ...(isLoggedIn ? [itemAction('markUnread', () => { void markItemUnread(itemId); }, { id: 'mark-unread' })] : []),
+    ...(item?.title !== undefined ? [calendarAction(itemId, { ...item, title: item.title }, options.loadCalendarItem)] : []),
   ];
 
   // Groupe 2 — Structure (écriture) : Absorber, Éclater, Fusionner (la fiche s'ouvre par « Modifier »)

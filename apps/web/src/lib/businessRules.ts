@@ -993,6 +993,13 @@ export const PAGE_BUSINESS_RULES: PageBusinessRule[] = [
     location: 'apps/api/src/routes/item-location.ts, apps/web/src/pages/ItemLinkPage.tsx, apps/web/src/lib/itemOpenMode.ts (itemShareUrl), apps/web/src/components/ItemEditModal.tsx (pied)',
   },
   {
+    id: 'add-to-calendar',
+    page: "Menu ⋮ d'un élément dans les vues et sur Ma journée ; menu Actions de la fiche",
+    trigger: "« Ajouter à mon agenda », puis le choix d'un agenda",
+    effect: "Un onglet s'ouvre sur l'agenda choisi, avec un événement prérempli (titre, dates, 500 premiers caractères de la description, lien vers l'élément) que l'utilisateur enregistre lui-même : ces informations sont transmises à Google ou Microsoft. Copie ponctuelle, jamais synchronisée ; rien n'est modifié dans SPOK, donc proposé aussi en lecture seule. Dates : début et fin, sinon l'échéance (journée entière) ; sans fin, une heure ; sans aucune date, action grisée. Heure gardée pour une réunion ; pour les autres types, seulement si elle paraît choisie (minutes multiples de 5, durée qui n'est pas en jours pleins), car un raccourci comme « Aujourd'hui » enregistre l'heure du clic. Minuit = pas d'heure (décision Thomas 2026-12-25)",
+    location: 'apps/web/src/lib/calendarLinks.ts, packages/shared/src/constants/calendarProviders.ts, apps/web/src/lib/itemMenuGroups.ts, apps/web/src/components/itemSheetActions.ts',
+  },
+  {
     id: 'item-draft-local',
     page: "Fiche d'un élément (ItemEditModal)",
     trigger: "Modification non enregistrée des champs (si l'on peut enregistrer) ou contribution en cours de saisie",

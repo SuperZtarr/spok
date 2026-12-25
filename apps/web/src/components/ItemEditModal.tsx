@@ -160,6 +160,7 @@ import { QuestionStatusField } from './question/QuestionStatusField';
 import { printArticle } from './article/printArticle';
 import { useSpace } from '../hooks/useSpaces';
 import { sanitizeHtml } from '../lib/sanitizeHtml';
+import { calendarAction } from '../lib/calendarLinks';
 import { itemShareUrl, itemUrl, resolveItemMode, type ItemOpenMode } from '../lib/itemOpenMode';
 import { composeButton, workspaceOf } from '../lib/composeTargets';
 import { useArticle } from '../hooks/useArticle';
@@ -1207,6 +1208,8 @@ export function ItemEditModal({
     exportPdf: () => { void exportItemPDF({ item: item as any, children: allItems.filter(i => i.parentId === item.id), spaceName, statuses: referentiels?.statuses, typeLabels: referentiels?.typeLabels }); },
     copySheet,
     copyThumbnail,
+    // Élément enregistré, comme les autres actions : une saisie en cours n'est pas envoyée
+    calendar: calendarAction(item.id, item),
     copyId: () => { void navigator.clipboard?.writeText(item.id).then(() => { setIdCopied(true); setTimeout(() => setIdCopied(false), 2000); }).catch(() => {}); },
     toggleBookmark: user ? toggleBookmark : undefined,
     // Marque personnelle : tout utilisateur connecté, comme le menu contextuel (registre itemActions, 2026-11-26)

@@ -6,6 +6,7 @@
    Export brut réimportable (JSON, XML) : rawExport.ts (registre du format, 2026-11-27).
    Priorités : priorityRegistry.ts (registre, 2026-12-02) — PRIORITY_LEVELS en est dérivé.
    Actions IA (résumé d'espace par Gemini) : aiActions.ts (registre, 2026-12-02).
+   Agendas externes (« Ajouter à mon agenda ») : calendarProviders.ts (registre, 2026-12-25).
    Cadrage des couvertures (bornes du zoom, format du bandeau) : cover.ts (2026-12-04). */
 export { ITEM_TYPES } from './typeRegistry.js';
 import { PRIORITY_REGISTRY, type PriorityConfig } from './priorityRegistry.js';
@@ -42,6 +43,7 @@ export * from './volumetry.js';
 export * from './adminStats.js';
 export * from './notificationTypes.js';
 export * from './storageTrash.js';
+export * from './calendarProviders.js';
 export {
   ITEM_TYPE_REGISTRY, DEFAULT_ITEM_TYPE, getItemTypeDef, isItemType, itemTypesWhere, isComposedType, typeHasStatus, isCanvasType, canvasGrouping, concretizeTargetTypes,
 } from './typeRegistry.js';

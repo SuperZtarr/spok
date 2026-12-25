@@ -10,7 +10,7 @@
  * family (2026-12-04) : les actions qui ajoutent des éléments portent family 'add' (icône bleue dans les menus).
  */
 import {
-  ArrowDownToLine, BookOpen, Bookmark, ClipboardCopy, Copy, ExternalLink, EyeOff, FileDown, FolderInput, FolderPlus, Hash,
+  ArrowDownToLine, BookOpen, Bookmark, CalendarPlus, ClipboardCopy, Copy, ExternalLink, EyeOff, FileDown, FolderInput, FolderPlus, Hash,
   Image as ImageIcon, LayoutTemplate, ListTree, Merge, PenLine, Pencil, Plus, Printer, Scissors, Trash2, UserPlus,
 } from 'lucide-react';
 import type { ItemAction } from '../components/ui/ItemActionMenu';
@@ -33,6 +33,7 @@ export const ITEM_ACTIONS = {
   exportPdf: { label: 'Exporter en PDF', icon: FileDown },
   copySheet: { label: 'Copier la fiche', icon: ClipboardCopy },
   copyThumbnail: { label: 'Copier la vignette', icon: ImageIcon },
+  addToCalendar: { label: 'Ajouter à mon agenda', icon: CalendarPlus },
   copyId: { label: 'Copier l\'identifiant', icon: Hash },
   // Organisation
   selfAssign: { label: 'M\'assigner', icon: UserPlus },

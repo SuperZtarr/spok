@@ -12,6 +12,8 @@
  * splitSubmenu d'une action (2026-11-20, « Passer à <statut suivant> ») : ligne à deux zones — le libellé exécute
  * l'action, la flèche (clic, tactile, clavier) ou le survol de la ligne ouvre le sous-menu.
  * family d'une action (2026-12-04) : colore son icône selon constants/actionColors (ajout bleu, réorganisation violet).
+ * Entrée grisée avec hint (2026-12-25) : aria-disabled au lieu de disabled, sinon le navigateur ignore le survol et la raison
+ * ne s'affiche jamais. Entrée à sous-menu : le clic l'ouvre aussi (tactile, clavier), pas seulement le survol.
  */
 import { useState, useRef, useEffect, useCallback } from 'react';
 import { MoreVertical, ChevronRight, Check } from 'lucide-react';
@@ -284,12 +286,16 @@ export function ItemActionMenu({ groups, triggerClassName, side = 'left', tourId
                     }}
                     onClick={(e) => {
                       e.stopPropagation();
-                      if (!hasSubmenu) {
+                      if (action.disabled) return;
+                      if (hasSubmenu) {
+                        openSubmenu(action.id, e.currentTarget.getBoundingClientRect());
+                      } else {
                         action.onClick();
                         setIsOpen(false);
                       }
                     }}
-                    disabled={action.disabled}
+                    disabled={action.disabled && !action.hint}
+                    aria-disabled={action.disabled || undefined}
                     className={`w-full px-3 py-1.5 text-sm flex items-center gap-2 transition-colors ${
                       action.variant === 'danger'
                         ? 'text-red-600 hover:bg-red-50 dark:hover:bg-red-950'

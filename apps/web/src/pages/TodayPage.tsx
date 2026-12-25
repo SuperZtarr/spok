@@ -11,6 +11,7 @@
  * Le placement (plannedStart/plannedDuration) vit sur DayPlanEntry, jamais sur l'item.
  * Section « À réviser » (spec 2026-07-19) : bac à trier + horizons dépassés, cf. ReviewQueueSection.
  * Menu des items : « Afficher » ouvre la modale en mode lecture (editingItem.mode → initialMode).
+ * « Ajouter à mon agenda » : les éléments de cette page n'ont que leur échéance, l'élément complet est lu au clic.
  */
 import { useState } from 'react';
 import { AlertTriangle, ChevronLeft, ChevronRight, Settings } from 'lucide-react';
@@ -158,7 +159,7 @@ export function TodayPage() {
         await itemsApi.delete(item.spaceId, item.id);
         invalidateAgenda();
       },
-    }, { item: item, canEdit: true, itemSpaceId: item.spaceId, statusOptions, currentStatusId: item.status ?? undefined });
+    }, { item: item, loadCalendarItem: () => itemsApi.get(item.spaceId, item.id), canEdit: true, itemSpaceId: item.spaceId, statusOptions, currentStatusId: item.status ?? undefined });
 
   // Drop depuis la liste : une tâche engagée est placée, une suggestion est engagée + placée
   const handleDropAt = (payload: DropPayload, startIso: string, durationMin: number) => {

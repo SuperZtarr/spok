@@ -10,6 +10,7 @@
  * Fonction pure : l'appelant fournit les droits, les gestionnaires et les textes ; un gestionnaire absent retire l'entrée.
  * Libellés et icônes : registre constants/itemActions.ts, le même que le menu contextuel (vocabulaire unique, 2026-11-26).
  * « Marquer comme non lu » : pour tout utilisateur connecté (marque personnelle), comme dans le menu contextuel.
+ * « Ajouter à mon agenda » (Partager, 2026-12-25) : entrée toute faite (calendarAction, lib/calendarLinks), pour tous.
  */
 import { itemAction, type ItemActionId } from '../constants/itemActions';
 import type { ItemAction, ItemActionGroup } from './ui/ItemActionMenu';
@@ -19,6 +20,8 @@ export interface SheetActionHandlers {
   exportPdf: () => void;
   copySheet: () => void;
   copyThumbnail: () => void;
+  /** « Ajouter à mon agenda » : entrée et sous-menu construits par calendarAction (lib/calendarLinks) */
+  calendar?: ItemAction;
   /** Copier l'identifiant technique (aussi affiché dans le pied de la fiche, à côté de « Copier le lien ») */
   copyId?: () => void;
   toggleBookmark?: () => void;
@@ -55,6 +58,7 @@ export function buildSheetActionGroups(h: SheetActionHandlers, o: SheetActionOpt
     ...entry('exportPdf', h.exportPdf),
     ...entry('copySheet', h.copySheet),
     ...entry('copyThumbnail', h.copyThumbnail, { disabled: o.thumbnailBusy }),
+    ...(h.calendar ? [h.calendar] : []),
     ...entry('copyId', h.copyId),
   ];
   const organise: ItemAction[] = [

@@ -399,7 +399,7 @@ export function ImagesView({ items, onEdit, onDelete, onUpdateStatus, onAddChild
                     <div className="absolute top-1 right-1 opacity-0 group-hover:opacity-100 transition-opacity">
                       <ItemActionMenu
                         groups={buildItemMenuGroups(img.id, { onEdit, onDelete, onUpdateStatus, onAddChild, onMoveToSpace, onDuplicateToSpace, onConvertToSpace, onSelfAssign, onMerge, onAbsorbChildren: hasChildItems(img.item) ? onAbsorbChildren : undefined, onSplitDescription: canSplitItem(img.item) ? onSplitDescription : undefined, onOpen,
-            onOpenInNewTab }, { canEdit: canEditItem ? canEditItem(img) : canEdit, statusOptions, currentStatusId: img.status || undefined })}
+            onOpenInNewTab }, { item: img.item, canEdit: canEditItem ? canEditItem(img) : canEdit, statusOptions, currentStatusId: img.status || undefined })}
                         triggerClassName="p-1 rounded bg-black/40 hover:bg-black/60 text-white transition-colors"
                       />
                     </div>
