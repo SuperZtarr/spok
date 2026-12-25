@@ -4,19 +4,22 @@
  * - Choix des espaces : cases à cocher rangées par communauté (lib/spaceScope) ; cocher un espace inclut ses
  *   sous-espaces (affichés cochés, grisés). Seuls les espaces lisibles sont proposés (GET /spaces) et l'API
  *   recoupe toujours avec eux. Choix, durée et ordre retenus dans le navigateur (localStorage, clés STORE_*).
+ * - Communautés repliées par défaut, ouvertes au clic sur leur nom (plusieurs à la fois, retenues dans le navigateur) ;
+ *   le nombre d'espaces retenus reste affiché sur le titre replié, pour qu'aucun choix ne soit caché.
  * - Données : GET /user/tasks?contentKind=IMAGE&spaceId=a,b,… par pages de PAGE_SIZE, TOUTES chargées
  *   automatiquement (aucune image écartée en silence) ; le total d'éléments restant est affiché pendant le chargement.
  *   Une image = un contenu Image (un élément à 3 images = 3 images).
  * - Ordre : chronologique (création de l'élément, puis position du contenu) ou aléatoire (mélangé à chaque choix).
  * - Lancer : depuis la première image, ou depuis la vignette cliquée.
+ * - Largeur : toute la place disponible (pas de largeur maximale) ; le nombre de vignettes par ligne suit la place.
  * Aide : pages/help/global-slideshow.help.ts (zones data-help-zone="global-slideshow:<clé>").
  */
 import { useCallback, useEffect, useMemo, useState } from 'react';
 import { useInfiniteQuery, useQuery } from '@tanstack/react-query';
-import { Building2, ImageIcon, Play, Presentation } from 'lucide-react';
+import { Building2, ChevronDown, ChevronRight, ImageIcon, Play, Presentation } from 'lucide-react';
 import { menuLabel } from '@spok/shared';
 import { spacesApi, userTasksApi } from '../lib/api';
-import { groupSpacesByCommunity, withDescendants } from '../lib/spaceScope';
+import { groupSpacesByCommunity, withDescendants, type SpaceScopeGroup } from '../lib/spaceScope';
 import { PageHelpButton } from '../help/PageHelpButton';
 import { HelpHint } from '../help/HelpHint';
 import { Slideshow, type SlideshowImage } from '../components/ui/Slideshow';
@@ -28,6 +31,7 @@ type Order = 'date' | 'random';
 const STORE_SPACES = 'spok-slideshow-spaces';
 const STORE_INTERVAL = 'spok-slideshow-interval';
 const STORE_ORDER = 'spok-slideshow-order';
+const STORE_OPEN = 'spok-slideshow-open-communities';
 const H = help.hints!;
 
 function readStored<T>(key: string, fallback: T): T {
@@ -36,6 +40,9 @@ function readStored<T>(key: string, fallback: T): T {
     return raw ? (JSON.parse(raw) as T) : fallback;
   } catch { return fallback; }
 }
+
+/** Clé de repli d'un groupe : la communauté, sinon le libellé (« Espaces personnels », « Sans communauté »). */
+const groupKey = (g: SpaceScopeGroup) => g.communityId ?? g.label;
 
 /** Mélange de Fisher-Yates (copie). */
 function shuffle<T>(list: T[]): T[] {
@@ -53,12 +60,14 @@ export function GlobalSlideshowPage() {
   const [checked, setChecked] = useState<string[]>(() => readStored<string[]>(STORE_SPACES, []));
   const [intervalSec, setIntervalSec] = useState<number>(() => readStored<number>(STORE_INTERVAL, 5));
   const [order, setOrder] = useState<Order>(() => readStored<Order>(STORE_ORDER, 'date'));
+  const [openGroups, setOpenGroups] = useState<string[]>(() => readStored<string[]>(STORE_OPEN, []));
   const [shuffleSeed, setShuffleSeed] = useState(0);
   const [startAt, setStartAt] = useState<number | null>(null);
 
   useEffect(() => { localStorage.setItem(STORE_SPACES, JSON.stringify(checked)); }, [checked]);
   useEffect(() => { localStorage.setItem(STORE_INTERVAL, JSON.stringify(intervalSec)); }, [intervalSec]);
   useEffect(() => { localStorage.setItem(STORE_ORDER, JSON.stringify(order)); }, [order]);
+  useEffect(() => { localStorage.setItem(STORE_OPEN, JSON.stringify(openGroups)); }, [openGroups]);
 
   const { data: allSpaces } = useQuery({ queryKey: ['spaces', 'all'], queryFn: () => spacesApi.list() });
   const groups = useMemo(() => groupSpacesByCommunity(allSpaces || []), [allSpaces]);
@@ -77,6 +86,9 @@ export function GlobalSlideshowPage() {
 
   const toggle = (id: string) =>
     setChecked((prev) => (prev.includes(id) ? prev.filter((x) => x !== id) : [...prev, id]));
+
+  const toggleGroup = (key: string) =>
+    setOpenGroups((prev) => (prev.includes(key) ? prev.filter((x) => x !== key) : [...prev, key]));
 
   const { data, isLoading, hasNextPage, fetchNextPage, isFetchingNextPage } = useInfiniteQuery({
     queryKey: ['global-slideshow', scopeIds],
@@ -122,7 +134,7 @@ export function GlobalSlideshowPage() {
 
   return (
     <div className="flex-1 overflow-auto p-6">
-      <div className="max-w-6xl mx-auto">
+      <div>
         <div className="flex flex-wrap items-center justify-between gap-3 mb-6">
           <div className="flex items-center gap-3">
             <Presentation className="w-6 h-6 text-primary" />
@@ -171,12 +183,29 @@ export function GlobalSlideshowPage() {
             aria-label="Espaces à montrer"
           >
             {groups.length === 0 && <p className="text-sm text-muted-foreground">Chargement des espaces…</p>}
-            {groups.map((g) => (
-              <div key={g.label} className="mb-3 last:mb-0">
-                <div className="flex items-center gap-1.5 px-1 mb-1 text-xs font-semibold uppercase tracking-wider text-muted-foreground">
-                  <Building2 className="w-3.5 h-3.5" />{g.label}
-                </div>
-                {g.spaces.map(({ space, depth }) => {
+            {groups.map((g) => {
+              const key = groupKey(g);
+              const open = openGroups.includes(key);
+              const Chevron = open ? ChevronDown : ChevronRight;
+              const selected = g.spaces.filter(({ space }) => scopeIds.includes(space.id)).length;
+              return (
+              <div key={key} className="mb-1 last:mb-0">
+                <button
+                  type="button"
+                  onClick={() => toggleGroup(key)}
+                  aria-expanded={open}
+                  className="flex w-full items-center gap-1.5 px-1 py-1 rounded text-left text-xs font-semibold uppercase tracking-wider text-muted-foreground hover:bg-accent"
+                >
+                  <Chevron className="w-3.5 h-3.5 flex-shrink-0" />
+                  <Building2 className="w-3.5 h-3.5 flex-shrink-0" />
+                  <span className="flex-1 min-w-0 truncate">{g.label}</span>
+                  {selected > 0 && (
+                    <span className="flex-shrink-0 text-foreground" aria-label={`${selected} espace${selected > 1 ? 's' : ''} retenu${selected > 1 ? 's' : ''}`}>
+                      {selected}
+                    </span>
+                  )}
+                </button>
+                {open && g.spaces.map(({ space, depth }) => {
                   const inc = included.has(space.id);
                   return (
                     <label
@@ -195,7 +224,8 @@ export function GlobalSlideshowPage() {
                   );
                 })}
               </div>
-            ))}
+              );
+            })}
           </aside>
 
           <section className="flex-1 min-w-0" data-help-zone="global-slideshow:vignettes">
@@ -218,7 +248,7 @@ export function GlobalSlideshowPage() {
                     Chargement : {remaining} élément{remaining > 1 ? 's' : ''} restant{remaining > 1 ? 's' : ''}…
                   </p>
                 )}
-                <div className="grid grid-cols-3 sm:grid-cols-4 lg:grid-cols-6 gap-2">
+                <div className="grid grid-cols-[repeat(auto-fill,minmax(6rem,1fr))] sm:grid-cols-[repeat(auto-fill,minmax(9rem,1fr))] gap-2">
                   {images.map((img, i) => (
                     <button
                         key={img.key}
