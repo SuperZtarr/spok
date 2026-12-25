@@ -6,13 +6,12 @@
 
 ## PRÊT POUR MEP
 
-- **Page Diaporama sur toute la largeur** — `apps/web/src/pages/GlobalSlideshowPage.tsx` (en-tête, conteneur sans `max-w-6xl`,
-  grille des vignettes en colonnes automatiques). Tests : typecheck web. Non vérifié : rendu à l'écran. Pas d'annonce, pas d'aide.
-
 ## EN COURS
 
+- 2026-12-25 — MEP : 2 lots (fiche : une croix pour effacer chaque champ, références longues contenues ; page Diaporama : toute la largeur, communautés repliables). Pas d'annonce, pas de schéma.
+- 2026-12-25 — Fiche : croix d'effacement par champ (Type → « Élément », Description, Statut, Priorité, Dates, Assigné, Parent, Tags, références externes, chaque dépendance) ; champ des références réduit, débordement corrigé : inscrit PRÊT POUR MEP, NON COMMITÉ.
 - 2026-12-25 — MEP : 3 lots (Gantt : « Aujourd'hui » violet, aujourd'hui aux 2/3 ; régie de séance dans la zone de vue ; « Ajouter à mon agenda » Google / Outlook). Pas d'annonce, pas de schéma.
-- 2026-12-25 — Page Diaporama : toute la largeur disponible, plus de vignettes par ligne : inscrit PRÊT POUR MEP, NON COMMITÉ, non vu à l'écran.
+- 2026-12-25 — Page Diaporama : toute la largeur disponible, plus de vignettes par ligne, communautés repliées et ouvrables : inscrit PRÊT POUR MEP, NON COMMITÉ, non vu à l'écran.
 
 - 2026-12-25 — « Ajouter à mon agenda » (menu ⋮ et fiche → Google / Outlook) : inscrit PRÊT POUR MEP, NON COMMITÉ, non vu à l'écran.
 
