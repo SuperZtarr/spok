@@ -1,7 +1,8 @@
 /*
  * LiveRegiePage — régie d'une séance pour l'animateur et les présentateurs (demande Thomas 2026-12-13 : la fenêtre
  * flottante servait peu en animation ; les éléments à projeter prennent toute la vue, présentés autrement).
- * Route /live/:spaceId/regie (spaceId = espace de la séance), hors Layout, plein écran. Ouverte par « Ouvrir la régie »
+ * Route /live/:spaceId/regie (spaceId = espace de la séance), dans la zone de vue du Layout (bandeau et barre latérale gardés, demande Thomas
+ * 2026-12-22 : elle prenait tout l'écran) — la page remplit la hauteur de cette zone (flex-1 min-h-0). Ouverte par « Ouvrir la régie »
  * (bandeau de la séance LiveSessionBar, pastille de la séance en direct LiveWindow). Usage type : la régie sur
  * l'ordinateur de l'animateur, la vue participant (LiveParticipantPage) castée sur la TV.
  * - En-tête : nom et état de la séance (LIVE_STATUS_STYLE), mode Confidentiel / Ouvert (DiffusionModeSwitch, animateur —
@@ -94,7 +95,7 @@ export function LiveRegiePage() {
   const tabBtn = (t: Side) => `px-2 py-1 text-xs rounded ${side === t ? 'bg-accent text-foreground font-semibold' : 'text-muted-foreground hover:bg-accent'}`;
 
   return (
-    <div data-testid="live-regie-page" className="flex h-screen flex-col bg-background text-foreground">
+    <div data-testid="live-regie-page" className="flex min-h-0 flex-1 flex-col bg-background text-foreground">
       <header data-help-zone="live-regie:entete" className="flex flex-wrap items-center gap-2 border-b border-border px-4 py-2">
         <Link to={`/spaces/${spaceId}`} aria-label="Retour à l'espace de la séance" title="Retour à l'espace de la séance" className="rounded p-1 hover:bg-accent">
           <ArrowLeft className="h-4 w-4" />

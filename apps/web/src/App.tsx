@@ -6,7 +6,7 @@
  * (aucune donnée de la session close ne reste affichée, bug cmx4ge1c201tkyzo5seoqsfzi).
  * LiveSessionHost (utilisateur connecté) : fenêtre de la séance live active, visible sur toutes les pages — sauf la vue
  * participant /live/:spaceId/participant (LiveParticipantPage, 2026-12-13 : onglet à caster sur une TV, hors Layout,
- * qui ouvre elle-même le seul flux de l'onglet). Régie /live/:spaceId/regie (LiveRegiePage, 2026-12-13) : hors Layout,
+ * qui ouvre elle-même le seul flux de l'onglet). Régie /live/:spaceId/regie (LiveRegiePage, 2026-12-13) : dans la zone de vue du Layout depuis le 2026-12-22,
  * LiveSessionHost monté (il tient le flux).
  * /admin/tags : TagsPage (tags globaux et doublons de tags, 2026-11-11).
  * /items/:itemId : ItemLinkPage, lien court d'un élément (« Copier le lien » de la fiche, règle item-share-link).
@@ -211,8 +211,6 @@ export default function App() {
     <Routes>
       {/* Vue participant d'une séance (onglet à caster) : plein écran, hors Layout */}
       <Route path="live/:spaceId/participant" element={isAuthenticated ? <LiveParticipantPage /> : <Navigate to="/login" replace />} />
-      {/* Régie de l'animateur et des présentateurs : plein écran, hors Layout (LiveSessionHost reste monté pour le flux) */}
-      <Route path="live/:spaceId/regie" element={isAuthenticated ? <LiveRegiePage /> : <Navigate to="/login" replace />} />
       <Route
         path="/"
         element={<HomeRoute />}
@@ -247,6 +245,8 @@ export default function App() {
         <Route path="spaces/:spaceId/history" element={<AdminRoute><SpaceHistoryPage /></AdminRoute>} />
         <Route path="spaces/:spaceId/articles/:itemId" element={<ArticlePage />} />
         <Route path="items/:itemId" element={<ItemLinkPage />} />
+        {/* Régie de l'animateur et des présentateurs : dans la zone de vue du Layout (2026-12-22) ; LiveSessionHost reste monté pour le flux */}
+        <Route path="live/:spaceId/regie" element={isAuthenticated ? <LiveRegiePage /> : <Navigate to="/login" replace />} />
         <Route path="communities/:communityId" element={<CommunityPage />} />
         <Route path="communities/:communityId/settings" element={<CommunitySettingsPage />} />
         <Route path="admin" element={<AdminRoute><Navigate to="/admin/users" replace /></AdminRoute>} />
