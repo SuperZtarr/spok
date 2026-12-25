@@ -6,7 +6,19 @@
 
 ## PRÊT POUR MEP
 
+- **Page Diaporama sur toute la largeur** — `apps/web/src/pages/GlobalSlideshowPage.tsx` (en-tête, conteneur sans `max-w-6xl`,
+  grille des vignettes en colonnes automatiques). Tests : typecheck web. Non vérifié : rendu à l'écran. Pas d'annonce, pas d'aide.
+
 ## EN COURS
+
+- 2026-12-25 — MEP : 3 lots (Gantt : « Aujourd'hui » violet, aujourd'hui aux 2/3 ; régie de séance dans la zone de vue ; « Ajouter à mon agenda » Google / Outlook). Pas d'annonce, pas de schéma.
+- 2026-12-25 — Page Diaporama : toute la largeur disponible, plus de vignettes par ligne : inscrit PRÊT POUR MEP, NON COMMITÉ, non vu à l'écran.
+
+- 2026-12-25 — « Ajouter à mon agenda » (menu ⋮ et fiche → Google / Outlook) : inscrit PRÊT POUR MEP, NON COMMITÉ, non vu à l'écran.
+
+- 2026-12-22 — Régie de séance : dans la zone de vue du Layout au lieu du plein écran : inscrit PRÊT POUR MEP, NON COMMITÉ, non vu à l'écran.
+
+- 2026-12-22 — Gantt : « Aujourd'hui » violet (ACTION_COLOR.reorganize), aujourd'hui placé aux 2/3 au chargement et au clic : inscrit PRÊT POUR MEP, NON COMMITÉ, non vu à l'écran.
 
 - 2026-12-20 — MEP : envoi d'images plus rapide, image lourde réencodée en WebP avant l'envoi (2a9aa1d)
 - 2026-12-20 — Envoi d'images lent : PNG lourds envoyés bruts, réencodage WebP au-delà de 300 Ko : inscrit PRÊT POUR MEP, NON COMMITÉ.
