@@ -91,6 +91,11 @@
  * une zone vide reste neutre. Zone modifiée et non enregistrée (2026-12-04) : orange, la couleur des boutons Enregistrer
  * (changedFields, calculé par lib/itemFormChanges.ts, d'où dérive aussi hasChanges) ; titre et références : contour orange. Chemin : l'espace est lu ici (useSpace, aucune page ne passe spaceName) et son nom est un
  * lien « ouvrir l'espace » (hints.openSpace) qui ferme la fiche — utile après une recherche ou une page globale.
+ * Croix d'effacement (2026-12-25, ui/ClearFieldButton) : à côté du libellé de Description, Statut, Priorité, Dates (les trois
+ * d'un coup), Assigné, Parent, Tags et Références externes, si le champ a une valeur et est modifiable ; vide la saisie, jamais l'enregistré.
+ * Statut passe par pickStatus (« Non défini » vide aussi début et fin). Type : la croix remet
+ * DEFAULT_ITEM_TYPE (un type est obligatoire), absente s'il y est déjà. Pas de croix : statut d'une Question.
+ * Dépendances : une croix par ligne, qui ouvre la confirmation de suppression (écriture directe, hors Enregistrer).
  * Identifiant et lien (2026-11-18, règle item-share-link) : dans le pied, à droite avant « Actions », pour un élément
  * enregistré : identifiant sélectionnable + « Copier le lien » (itemShareUrl, lien court /items/<id> qui retrouve
  * l'espace à l'ouverture). « Copier l'identifiant » reste aussi dans le menu Actions.
@@ -146,7 +151,7 @@ import { buildLiveItemActions } from '../lib/liveItemActions';
 import { useLiveSession } from '../hooks/useLiveSession';
 import { useActiveLiveSessionStore } from '../stores/activeLiveSession';
 import { ConfirmModal } from './ConfirmModal';
-import { DEFAULT_REFERENTIELS, getItemTypeDef, isCanvasType, isComposedType, defaultStatusForType, statusForType, statusesForType, typeHasStatus, getInterfaceMode } from '@spok/shared';
+import { DEFAULT_ITEM_TYPE, DEFAULT_REFERENTIELS, getItemTypeDef, isCanvasType, isComposedType, defaultStatusForType, statusForType, statusesForType, typeHasStatus, getInterfaceMode } from '@spok/shared';
 import { statusChangeFields } from '../lib/statusChange';
 import { Modal } from './ui/Modal';
 import { Input } from './ui/Input';
@@ -195,6 +200,7 @@ import { RichTextEditor } from './ui/RichTextEditor';
 import { ItemContentsSection, KIND_LABELS } from './contents/ItemContentsSection';
 import { ItemSecretsSection } from './contents/ItemSecretsSection';
 import { DateTimeField } from './ui/DateTimeField';
+import { ClearFieldButton } from './ui/ClearFieldButton';
 import { TimeRangePicker } from './ui/TimeRangePicker';
 import { diffMs, addHours, addDays, addMonths, toDatetimeLocal, fromDatetimeLocal } from '../lib/dateUtils';
 import { computeCascadeDependents, computeCascadeDescendants, type CascadeDependent } from '../lib/cascadeShift';
@@ -1297,6 +1303,13 @@ export function ItemEditModal({
     </>
   );
 
+  // Même croix que les dates soient dépliées ou repliées
+  const clearDatesButton = (
+    <ClearFieldButton show={canEdit && !!(startDate || endDate || dueDate)}
+      onClear={() => { setStartDate(''); setEndDate(''); setDueDate(''); }}
+      title="Effacer toutes les dates (début, fin, échéance)" />
+  );
+
   // Tags — toujours visibles (décision Thomas 2026-11-11 : une anomalie est une Tâche taguée « bug », une
   // configuration une Note taguée « config ») : fiche réduite sous la ligne de type, fiche complète en colonne droite.
   const tagsSection = (
@@ -1305,6 +1318,7 @@ export function ItemEditModal({
         <TagIcon className="w-4 h-4" />
         Tags
         <ElementHelp page="item-modal" element="tags" />
+        <ClearFieldButton show={canEditTags && selectedTagIds.length > 0} onClear={() => setSelectedTagIds([])} title="Retirer tous les tags" />
       </h2>
       {canEditTags ? (
         <TagSelector spaceId={spaceId} value={selectedTagIds} onChange={setSelectedTagIds} />
@@ -1403,9 +1417,10 @@ export function ItemEditModal({
                     complète, ou déjà renseignées), petite ligne grise en lecture si l'élément en a */}
                 {formMode && canEdit ? (
                   (showAll || externalRefsText.trim() !== '') && (
-                    <div className={`mt-1 flex items-center gap-1.5 ${changedFields.has('externalRefs') ? `${CHANGED_RING} px-1` : ''}`} data-tour="item-external-refs" data-devzone="item-references">
+                    <div className={`mt-1 max-w-2xl flex items-center gap-1.5 ${changedFields.has('externalRefs') ? `${CHANGED_RING} px-1` : ''}`} data-tour="item-external-refs" data-devzone="item-references">
                       <HelpHint text={itemFields?.externalRefs}><span className="text-xs text-muted-foreground whitespace-nowrap">Réf. externes</span></HelpHint>
                       <ElementHelp page="item-modal" element="references" />
+                      <ClearFieldButton show={externalRefsText.trim() !== ''} onClear={() => setExternalRefsText('')} title="Effacer les références externes" />
                       <div className="flex-1 min-w-0">
                         <ExternalRefsInput value={externalRefsText} onChange={setExternalRefsText} placeholder="Appli1 : Réf1 | appli2 : réf2" />
                       </div>
@@ -1586,7 +1601,10 @@ export function ItemEditModal({
                   complète) qui défile, jamais l'éditeur en plus — deux barres côte à côte sinon (2026-12-03,
                   remplace le plafond 80vh du 2026-11-25) */}
               <div className={`space-y-2 ${filledZone(hasText(description), changedFields.has('description'))}`} data-tour="item-description" data-devzone="item-description">
-                <label className="text-sm font-medium flex items-center gap-1.5">Description <ElementHelp page="item-modal" element="description" /></label>
+                <div className="flex items-center gap-1">
+                  <label className="text-sm font-medium flex items-center gap-1.5">Description <ElementHelp page="item-modal" element="description" /></label>
+                  <ClearFieldButton show={canEdit && hasText(description)} onClear={() => setDescription('')} title="Effacer la description" />
+                </div>
                 <RichTextEditor
                   key={itemId}
                   content={description}
@@ -1755,7 +1773,11 @@ export function ItemEditModal({
 
               {/* Type */}
               {showAll && <div className={`space-y-2 ${filledZone(!!type, changedFields.has('type'))}`} data-tour="item-type-selector" data-devzone="item-type">
-                <label className="text-sm font-medium flex items-center gap-1.5">Type <ElementHelp page="item-modal" element="type" /></label>
+                <div className="flex items-center gap-1">
+                  <label className="text-sm font-medium flex items-center gap-1.5">Type <ElementHelp page="item-modal" element="type" /></label>
+                  <ClearFieldButton show={canEdit && type !== DEFAULT_ITEM_TYPE} onClear={() => setType(DEFAULT_ITEM_TYPE)}
+                    title={`Remettre le type par défaut (${(referentiels?.typeLabels || DEFAULT_REFERENTIELS.typeLabels)[DEFAULT_ITEM_TYPE]?.labelShort ?? 'Élément'})`} />
+                </div>
                 {canEdit ? (
                   <>
                     {/* Mobile: select */}
@@ -1825,7 +1847,10 @@ export function ItemEditModal({
               )}
               {/* Type sans statut (typeHasStatus — aucun aujourd'hui) : champ absent */}
               {showAll && type !== 'QUESTION' && typeHasStatus(type) &&<div className={`space-y-2 ${filledZone(!!status, changedFields.has('status'))}`} data-tour="item-status" data-devzone="item-statut">
-                <label className="text-sm font-medium flex items-center gap-1.5">Statut <ElementHelp page="item-modal" element="statut" /></label>
+                <div className="flex items-center gap-1">
+                  <label className="text-sm font-medium flex items-center gap-1.5">Statut <ElementHelp page="item-modal" element="statut" /></label>
+                  <ClearFieldButton show={canEdit && !!status} onClear={() => pickStatus('undefined')} title="Effacer le statut (vide aussi le début et la fin)" />
+                </div>
                 {canEdit ? (
                   <>
                     {/* Mobile: select */}
@@ -1864,7 +1889,10 @@ export function ItemEditModal({
 
               {/* Priorité */}
               {showAll && <div className={`space-y-2 ${filledZone(priority !== null, changedFields.has('priority'))}`}>
-                <HelpHint text={itemFields?.priority}><label className="text-sm font-medium">Priorité</label></HelpHint>
+                <div className="flex items-center gap-1">
+                  <HelpHint text={itemFields?.priority}><label className="text-sm font-medium">Priorité</label></HelpHint>
+                  <ClearFieldButton show={canEdit && priority !== null} onClear={() => setPriority(null)} title="Effacer la priorité" />
+                </div>
                 {canEdit ? (
                   <>
                     {/* Mobile: select */}
@@ -1920,9 +1948,13 @@ export function ItemEditModal({
                         Heures
                       </button>
                     </div>
+                    {clearDatesButton}
                   </div>
                 ) : (
-                  <span className="text-sm font-medium flex items-center gap-1.5">Dates <ElementHelp page="item-modal" element="dates" /></span>
+                  <div className="flex items-center gap-1">
+                    <span className="text-sm font-medium flex items-center gap-1.5">Dates <ElementHelp page="item-modal" element="dates" /></span>
+                    {clearDatesButton}
+                  </div>
                 )}
                 {datesOpen && (<>
                 {/* Champs de dates + sélecteur heures à droite */}
@@ -2023,7 +2055,10 @@ export function ItemEditModal({
               {/* Assigné à */}
               {showAll && spaceMembers && spaceMembers.length > 0 && (
                 <div className={`space-y-2 ${filledZone(!!(assignedToId || assignedToName?.trim()), changedFields.has('assignee'))}`}>
-                  <HelpHint text={itemFields?.assignee}><label className="text-sm font-medium">Assigné à</label></HelpHint>
+                  <div className="flex items-center gap-1">
+                    <HelpHint text={itemFields?.assignee}><label className="text-sm font-medium">Assigné à</label></HelpHint>
+                    <ClearFieldButton show={canEdit && !!(assignedToId || assignedToName.trim())} onClear={() => { setAssignedToId(''); setAssignedToName(''); }} title="Retirer l'assigné" />
+                  </div>
                   {canEdit ? (
                     <div className="flex items-center gap-2">
                       {/* Menu + saisie libre : un nom identique à celui d'un membre l'assigne, tout autre nom reste un simple nom */}
@@ -2074,7 +2109,10 @@ export function ItemEditModal({
               {showAll && canEdit && (
               <div className={`space-y-2 ${filledZone(!!parentId, changedFields.has('parent'))}`}>
                 <div className="flex items-center justify-between">
-                  <HelpHint text={itemFields?.parent}><label className="text-sm font-medium">Parent</label></HelpHint>
+                  <div className="flex items-center gap-1">
+                    <HelpHint text={itemFields?.parent}><label className="text-sm font-medium">Parent</label></HelpHint>
+                    <ClearFieldButton show={!!parentId} onClear={() => setParentId('')} title="Retirer le parent (élément à la racine)" />
+                  </div>
                     <button type="button" onClick={toggleParentSortMode}
                       className="flex items-center gap-1 text-xs text-muted-foreground hover:text-foreground transition-colors"
                       title={parentSortMode === 'tree' ? 'Tri par arborescence' : 'Tri alphabétique'}>
@@ -2158,6 +2196,9 @@ export function ItemEditModal({
                           <span className={`text-xs px-2 py-0.5 rounded flex-shrink-0 ${typeClass}`}>{typeLabel}</span>
                           <ArrowRight className="w-3 h-3 text-muted-foreground flex-shrink-0" />
                           <span className="truncate">{relation.toItem?.title || 'Élément inconnu'}</span>
+                          <span className="ml-auto flex-shrink-0" onClick={(e) => e.stopPropagation()}>
+                            <ClearFieldButton show={canEdit} onClear={() => setPendingDeleteRelationId(relation.id)} title="Supprimer cette dépendance" />
+                          </span>
                         </div>
                       );
                     })}
@@ -2173,6 +2214,9 @@ export function ItemEditModal({
                           <span className="truncate">{relation.fromItem?.title || 'Élément inconnu'}</span>
                           <ArrowRight className="w-3 h-3 text-muted-foreground flex-shrink-0" />
                           <span className={`text-xs px-2 py-0.5 rounded flex-shrink-0 ${typeClass}`}>{typeLabel}</span>
+                          <span className="ml-auto flex-shrink-0" onClick={(e) => e.stopPropagation()}>
+                            <ClearFieldButton show={canEdit} onClear={() => setPendingDeleteRelationId(relation.id)} title="Supprimer cette dépendance" />
+                          </span>
                         </div>
                       );
                     })}

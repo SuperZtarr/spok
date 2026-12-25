@@ -4,18 +4,20 @@
  * showTime=true : affiche toujours les selects H:MM (grisés si pas de date). Ne jamais conditionner sur currentDate.
  * Le calendrier s'ouvre via createPortal pour échapper aux overflow/z-index de la modale parente.
  * Utilise toDatetimeLocal/fromDatetimeLocal (heure locale) — ne pas utiliser toISOString() ici.
+ * Croix d'effacement : ClearFieldButton, la même que les autres champs de la fiche.
  * En-tête du calendrier : flèches pour le mois, liste pour l'année (±10 ans autour de l'année affichée, recentrée à
  * chaque choix). Changer de mois ou d'année ne déplace que la vue : la date change au clic sur un jour.
  */
 import { useState, useRef, useEffect, useLayoutEffect, useCallback } from 'react';
 import { createPortal } from 'react-dom';
-import { Calendar, ChevronLeft, ChevronRight, X } from 'lucide-react';
+import { Calendar, ChevronLeft, ChevronRight } from 'lucide-react';
 import {
   addDays, addWeeks, addMonths,
   roundToQuarter, getCalendarDays,
   formatDateShort, toDatetimeLocal, fromDatetimeLocal,
   isSameDay, DAY_NAMES_SHORT_FR, MONTH_NAMES_FR,
 } from '../../lib/dateUtils';
+import { ClearFieldButton } from './ClearFieldButton';
 
 interface DateTimeFieldProps {
   value: string;
@@ -174,17 +176,7 @@ export function DateTimeField({
               {preset.label}
             </button>
           ))}
-          {value && (
-            <button
-              type="button"
-              disabled={disabled}
-              onClick={clear}
-              className="p-1 text-muted-foreground hover:text-destructive transition-colors disabled:opacity-50"
-              title="Effacer"
-            >
-              <X className="w-3.5 h-3.5" />
-            </button>
-          )}
+          <ClearFieldButton show={!!value} onClear={clear} disabled={disabled} title="Effacer" />
         </div>
       )}
 
@@ -234,17 +226,7 @@ export function DateTimeField({
         )}
 
         {/* Clear button (when no presets shown) */}
-        {!showPresets && value && (
-          <button
-            type="button"
-            disabled={disabled}
-            onClick={clear}
-            className="p-1 text-muted-foreground hover:text-destructive transition-colors disabled:opacity-50"
-            title="Effacer"
-          >
-            <X className="w-3.5 h-3.5" />
-          </button>
-        )}
+        <ClearFieldButton show={!showPresets && !!value} onClear={clear} disabled={disabled} title="Effacer" />
       </div>
 
       {/* Calendar dropdown — portail pour échapper overflow/z-index de la modale */}
