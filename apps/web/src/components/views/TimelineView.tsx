@@ -38,6 +38,8 @@
  * (phrases « A bloque B » + explication du type) — ne pas recréer de modale inline ici.
  * Colonne des éléments : GANTT_LABEL_WIDTH (400 px), badge de l'assigné sur chaque ligne (2026-11-05).
  * « Réordonner chronologiquement » : violet, famille « réorganisation » de constants/actionColors (décision Thomas 2026-12-04).
+ * « Aujourd'hui » : violet (même famille, recadrage) ; aujourd'hui placé aux 2/3 de la frise, au chargement comme au clic
+ *   (centerForToday, demande Thomas 2026-12-22 ; ex-1/4).
  */
 import { matchesCriteria, matchesStatus, matchesType } from '../../lib/itemHighlight';
 import React, { useMemo, useState, useRef, useCallback, useEffect } from 'react';
@@ -46,6 +48,7 @@ import { ChevronLeft, ChevronRight, ChevronDown, CalendarOff, ArrowUpDown, GitBr
 import { FitViewButton } from '../ui/FitViewButton';
 import { ACTION_COLOR } from '../../constants/actionColors';
 import { ViewToggle } from '../ui/ViewToggle';
+
 import { ViewHelpButton } from '../ViewHelpButton';
 import { CollapseToggleButton } from '../ui/CollapseToggleButton';
 import { ExportDropdownButton } from '../ui/ExportDropdownButton';
@@ -79,6 +82,11 @@ import { useCollapsedIds } from '../../lib/useCollapsedIds';
 import { EmptyHelp } from '../../help/EmptyHelp';
 import { HelpHint } from '../../help/HelpHint';
 import { help as timelineHelp } from './help/timeline.help';
+
+/** Date centrale qui place aujourd'hui aux 2/3 de la frise (début = centre − V/2, donc centre = aujourd'hui − V/6). */
+function centerForToday(visibleDays: number): Date {
+  return startOfDay(addDays(new Date(), -Math.floor(visibleDays / 6)));
+}
 
 // Largeur de la colonne des éléments (élargie à 400 px le 2026-11-05 pour laisser la place au badge de l'assigné)
 const GANTT_LABEL_WIDTH = 400;
@@ -600,7 +608,7 @@ treeSort: treeSortProp,
   };
   // Largeur du thumb proportionnelle à la fenêtre visible vs plage totale
   const thumbPercent = Math.max(2, Math.round((visibleDays / SCROLL_RANGE_DAYS) * 100));
-  const goToToday = () => setCenterDate(startOfDay(addDays(new Date(), Math.floor(visibleDays / 4))));
+  const goToToday = () => setCenterDate(centerForToday(visibleDays));
 
   // « Tout le projet » : niveau le plus détaillé où tous les éléments datés affichés tiennent, centré sur la période
   // (fitProjectZoom). Jours visibles d'un niveau : même calcul que visibleDays.
@@ -1041,11 +1049,11 @@ treeSort: treeSortProp,
     const observer = new ResizeObserver(entries => {
       const w = entries[0].contentRect.width;
       setContainerWidth(w);
-      // Au premier rendu sans valeur sauvegardée : positionne aujourd'hui au 1/4 gauche
+      // Au premier rendu sans valeur sauvegardée : positionne aujourd'hui aux 2/3 (centerForToday)
       if (!initialOffsetApplied.current && !hasSavedCenter && w > GANTT_LABEL_WIDTH) {
         initialOffsetApplied.current = true;
         const days = Math.max(7, Math.floor((w - GANTT_LABEL_WIDTH) / ZOOM_CONFIGS[zoomLevel].dayWidth));
-        setCenterDate(startOfDay(addDays(new Date(), Math.floor(days / 4))));
+        setCenterDate(centerForToday(days));
       }
     });
     observer.observe(container);
@@ -1158,7 +1166,7 @@ treeSort: treeSortProp,
           </Button>
         </HelpHint>
         <HelpHint text={TH.today}>
-          <Button variant="bordered" size="sm" onClick={goToToday} data-tour="timeline-today">
+          <Button variant="bordered" size="sm" onClick={goToToday} data-tour="timeline-today" className={ACTION_COLOR.reorganize}>
             Aujourd'hui
           </Button>
         </HelpHint>
